@@ -176,7 +176,7 @@ private struct JumpRow: View {
                 }
             }
             Spacer()
-            if case .surah(let s) = jump {
+            if case .surah(let s) = jump, !locale.isArabicUI {
                 Text(verbatim: s.nameArabic).font(.title3).foregroundStyle(.primary)
             }
         }
@@ -194,11 +194,11 @@ private struct JumpRow: View {
     private var title: Text {
         switch jump {
         case .ayah(let a, _):
-            let name = store?.surahs.first { $0.number == a.surah }?.nameSimple ?? ""
+            let name = store?.surahs.first { $0.number == a.surah }?.displayName(locale) ?? ""
             return Text(verbatim: "\(name) \(Digits.format(a.surah, locale: locale)):\(Digits.format(a.ayah, locale: locale))")
         case .page(let p): return Text("Page \(p)")
         case .juz(let j, _): return Text("Juz \(j)")
-        case .surah(let s): return Text(verbatim: "\(Digits.format(s.number, locale: locale)). \(s.nameSimple)")
+        case .surah(let s): return Text(verbatim: "\(Digits.format(s.number, locale: locale)). \(s.displayName(locale))")
         }
     }
 }

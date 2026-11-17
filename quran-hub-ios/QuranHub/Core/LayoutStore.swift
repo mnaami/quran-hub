@@ -55,6 +55,16 @@ enum LayoutLine: Hashable {
     case basmalah
 }
 
+extension Locale {
+    /// True when the app UI is in Arabic.
+    var isArabicUI: Bool { language.languageCode == .arabic }
+}
+
+extension SurahInfo {
+    /// The name in the UI language: Arabic in the Arabic UI, the transliteration otherwise.
+    func displayName(_ locale: Locale) -> String { locale.isArabicUI ? nameArabic : nameSimple }
+}
+
 struct SurahInfo: Hashable, Identifiable {
     let number: Int
     let nameArabic: String

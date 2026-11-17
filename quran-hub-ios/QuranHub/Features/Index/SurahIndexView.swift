@@ -92,29 +92,40 @@ private struct MushafIndexList: View {
 
 private struct SurahRow: View {
     let surah: SurahInfo
+    @Environment(\.locale) private var locale
 
     var body: some View {
+        // Arabic UI: the Arabic name is the title; the transliteration and English meaning are hidden.
+        let arabic = locale.isArabicUI
         HStack(spacing: 12) {
             NumberBadge(number: surah.number)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: surah.nameSimple)
-                    .font(.body.weight(.semibold))
+                Text(verbatim: arabic ? surah.nameArabic : surah.nameSimple)
+                    .font(arabic ? .title3.weight(.semibold) : .body.weight(.semibold))
                     .foregroundStyle(.primary)
                 Group {
-                    Text(verbatim: surah.translatedName)
-                    + Text(verbatim: " · ")
-                    + Text(surah.isMadani ? "Madani" : "Makki")
-                    + Text(verbatim: " · ")
-                    + Text("\(surah.versesCount) ayat")
+                    if arabic {
+                        Text(surah.isMadani ? "Madani" : "Makki")
+                        + Text(verbatim: " · ")
+                        + Text("\(surah.versesCount) ayat")
+                    } else {
+                        Text(verbatim: surah.translatedName)
+                        + Text(verbatim: " · ")
+                        + Text(surah.isMadani ? "Madani" : "Makki")
+                        + Text(verbatim: " · ")
+                        + Text("\(surah.versesCount) ayat")
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(verbatim: surah.nameArabic)
-                    .font(.title3)
-                    .foregroundStyle(.primary)
+                if !arabic {
+                    Text(verbatim: surah.nameArabic)
+                        .font(.title3)
+                        .foregroundStyle(.primary)
+                }
                 if let page = surah.startPage {
                     Text("Page \(page)")
                         .font(.caption.monospacedDigit())
@@ -141,7 +152,7 @@ private struct JuzRow: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                 if let surahName {
-                    Text(verbatim: "\(surahName.nameSimple) \(Digits.format(juz.start.surah, locale: locale)):\(Digits.format(juz.start.ayah, locale: locale))")
+                    Text(verbatim: "\(surahName.displayName(locale)) \(Digits.format(juz.start.surah, locale: locale)):\(Digits.format(juz.start.ayah, locale: locale))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

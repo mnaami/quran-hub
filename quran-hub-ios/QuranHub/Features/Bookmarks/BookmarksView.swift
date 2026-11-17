@@ -55,7 +55,7 @@ private struct BookmarkRow: View {
                 .fill(Color.accentColor)
                 .frame(width: 12, height: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "\(surah?.nameSimple ?? "") \(Digits.format(bookmark.surah, locale: locale)):\(Digits.format(bookmark.ayah, locale: locale))")
+                Text(verbatim: "\(surah?.displayName(locale) ?? "") \(Digits.format(bookmark.surah, locale: locale)):\(Digits.format(bookmark.ayah, locale: locale))")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                 Text(bookmark.createdAt, format: .relative(presentation: .named))
@@ -64,9 +64,11 @@ private struct BookmarkRow: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(verbatim: surah?.nameArabic ?? "")
-                    .font(.title3)
-                    .foregroundStyle(.primary)
+                if !locale.isArabicUI {
+                    Text(verbatim: surah?.nameArabic ?? "")
+                        .font(.title3)
+                        .foregroundStyle(.primary)
+                }
                 Text("Page \(bookmark.page)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
