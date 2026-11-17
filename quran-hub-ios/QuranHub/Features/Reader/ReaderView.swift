@@ -4,6 +4,7 @@ import SwiftUI
 /// whatever the UI language. A single tap shows or hides the chrome.
 struct ReaderView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(Router.self) private var router
     @State private var page: Int = 1
     @State private var showsChrome = false
 
@@ -36,6 +37,9 @@ struct ReaderView: View {
         }
         .onChange(of: page) { _, newValue in
             settings.lastPage[riwayah] = newValue
+        }
+        .onChange(of: router.pageRequest) { _, request in
+            if let request { page = min(max(request.page, 1), riwayah.pageCount) }
         }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
@@ -78,5 +82,5 @@ struct PaperBackground: View {
 }
 
 #Preview {
-    ReaderView().environment(AppSettings())
+    ReaderView().environment(AppSettings()).environment(Router())
 }

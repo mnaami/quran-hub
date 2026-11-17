@@ -41,13 +41,51 @@ final class LayoutStoreTests: XCTestCase {
     }
 
     func testMissingPageReturnsNil() throws {
-        XCTAssertNil(try store().page(604))
+        XCTAssertNil(try store().page(0))
+        XCTAssertNil(try store().page(605))
     }
 
     func testPageFontRegisters() {
         let name = PageFontLoader.postScriptName(forPage: 1)
         XCTAssertNotNil(name)
         XCTAssertNotNil(name.flatMap { UIFont(name: $0, size: 20) })
-        XCTAssertNil(PageFontLoader.postScriptName(forPage: 604))
+        XCTAssertEqual(PageFontLoader.postScriptName(forPage: 1), name, "second lookup is cached")
+        XCTAssertNil(PageFontLoader.postScriptName(forPage: 0))
+    }
+
+    func testSurahsAndJuz() throws {
+        let store = try store()
+        XCTAssertEqual(store.surahs.map(\.number), Array(1...114))
+        XCTAssertEqual(store.surahs.map(\.versesCount).reduce(0, +), 6236)
+        let fatiha = store.surahs[0]
+        XCTAssertEqual(fatiha.nameArabic, "الفاتحة")
+        XCTAssertEqual(fatiha.startPage, 1)
+        XCTAssertFalse(fatiha.isMadani)
+        XCTAssertTrue(store.surahs[1].isMadani)
+        XCTAssertEqual(store.surahs[1].startPage, 2)
+        XCTAssertEqual(store.surahs[113].startPage, 604)
+        XCTAssertEqual(store.juz.map(\.number), Array(1...30))
+        XCTAssertEqual(store.juz[1].start, AyahRef(surah: 2, ayah: 142))
+    }
+
+    func testSurahSearch() throws {
+        let surahs = try store().surahs
+        XCTAssertEqual(SurahSearch.filter(surahs, query: "").count, 114)
+        XCTAssertEqual(SurahSearch.filter(surahs, query: "18").map(\.number), [18])
+        XCTAssertEqual(SurahSearch.filter(surahs, query: "al fatiha").map(\.number), [1])
+        XCTAssertEqual(SurahSearch.filter(surahs, query: "الفاتحه").map(\.number), [1])
+        XCTAssertTrue(SurahSearch.filter(surahs, query: "the cave").map(\.number).contains(18))
+        XCTAssertTrue(SurahSearch.filter(surahs, query: "zzzz").isEmpty)
+    }
+
+    func testRouterOpensReaderAtPage() {
+        let router = Router()
+        router.tab = .index
+        router.open(page: 293)
+        XCTAssertEqual(router.tab, .read)
+        XCTAssertEqual(router.pageRequest?.page, 293)
+        let first = router.pageRequest
+        router.open(page: 293)
+        XCTAssertNotEqual(router.pageRequest, first, "repeated requests stay distinct")
     }
 }

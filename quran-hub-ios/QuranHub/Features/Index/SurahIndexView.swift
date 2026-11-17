@@ -1,20 +1,191 @@
 import SwiftUI
 
-/// Surah / juz index. Placeholder until the metadata pack (surah names,
-/// start pages per riwayah) is available.
+/// Surah / juz index for the Hafs mushaf. Tapping a row opens the reader at
+/// its first page. Warsh shows a placeholder until its data is available.
 struct SurahIndexView: View {
+    @Environment(AppSettings.self) private var settings
+
     var body: some View {
         NavigationStack {
-            ContentUnavailableView(
-                "Index coming soon",
-                systemImage: "list.bullet",
-                description: Text("Surahs, juz and hizb will appear here once the Quran data is installed.")
-            )
+            Group {
+                if settings.riwayah == .hafs, let store = LayoutStore.hafsDevPack, !store.surahs.isEmpty {
+                    HafsIndexList(store: store)
+                } else {
+                    ContentUnavailableView(
+                        "Index coming soon",
+                        systemImage: "list.bullet",
+                        description: Text("Surahs, juz and hizb will appear here once the Quran data is installed.")
+                    )
+                }
+            }
             .navigationTitle("Index")
         }
     }
 }
 
+private struct HafsIndexList: View {
+    enum Section: Hashable { case surahs, juz }
+
+    let store: LayoutStore
+    @Environment(AppSettings.self) private var settings
+    @Environment(Router.self) private var router
+    @State private var section: Section = .surahs
+    @State private var query = ""
+
+    var body: some View {
+        List {
+            switch section {
+            case .surahs:
+                ForEach(filteredSurahs) { surah in
+                    Button { open(surah.startPage) } label: { SurahRow(surah: surah) }
+                        .disabled(surah.startPage == nil)
+                }
+            case .juz:
+                ForEach(filteredJuz) { juz in
+                    Button { open(juz.startPage) } label: {
+                        JuzRow(juz: juz, surahName: store.surahs.first { $0.number == juz.start.surah })
+                    }
+                }
+            }
+        }
+        .listStyle(.plain)
+        .overlay {
+            if section == .surahs && filteredSurahs.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
+        .safeAreaInset(edge: .top) {
+            Picker("Index", selection: $section) {
+                Text("Surahs").tag(Section.surahs)
+                if !store.juz.isEmpty { Text("Juz").tag(Section.juz) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            .background(.bar)
+        }
+        .searchable(text: $query, prompt: Text("Surah name or number"))
+    }
+
+    private var filteredSurahs: [SurahInfo] { SurahSearch.filter(store.surahs, query: query) }
+
+    private var filteredJuz: [JuzInfo] {
+        let q = SurahSearch.key(query)
+        guard let number = Int(q) else { return store.juz }
+        return store.juz.filter { $0.number == number }
+    }
+
+    private func open(_ page: Int?) {
+        guard let page else { return }
+        settings.lastPage[.hafs] = page
+        router.open(page: page)
+    }
+}
+
+private struct SurahRow: View {
+    let surah: SurahInfo
+
+    var body: some View {
+        HStack(spacing: 12) {
+            NumberBadge(number: surah.number)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: surah.nameSimple)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Group {
+                    Text(verbatim: surah.translatedName)
+                    + Text(verbatim: " · ")
+                    + Text(surah.isMadani ? "Madani" : "Makki")
+                    + Text(verbatim: " · ")
+                    + Text("\(surah.versesCount) ayat")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(verbatim: surah.nameArabic)
+                    .font(.title3)
+                    .foregroundStyle(.primary)
+                if let page = surah.startPage {
+                    Text("Page \(page)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct JuzRow: View {
+    let juz: JuzInfo
+    let surahName: SurahInfo?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            NumberBadge(number: juz.number)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Juz \(juz.number)")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                if let surahName {
+                    Text(verbatim: "\(surahName.nameSimple) \(juz.start.surah):\(juz.start.ayah)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            Text("Page \(juz.startPage)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct NumberBadge: View {
+    let number: Int
+
+    var body: some View {
+        Text(number, format: .number)
+            .font(.footnote.monospacedDigit().weight(.medium))
+            .foregroundStyle(.secondary)
+            .frame(width: 36, height: 36)
+            .background(Circle().strokeBorder(.secondary.opacity(0.4)))
+    }
+}
+
 #Preview {
     SurahIndexView()
+        .environment(AppSettings())
+        .environment(Router())
+}
+
+/// Surah search by number or by Arabic, transliterated or English name.
+enum SurahSearch {
+    static func filter(_ surahs: [SurahInfo], query: String) -> [SurahInfo] {
+        let q = key(query)
+        guard !q.isEmpty else { return surahs }
+        if let number = Int(q) { return surahs.filter { $0.number == number } }
+        return surahs.filter { surah in
+            [surah.nameArabic, surah.nameSimple, surah.translatedName].contains { key($0).contains(q) }
+        }
+    }
+
+    /// Case-, diacritic- and punctuation-insensitive form for matching,
+    /// so "al fatiha" finds "Al-Fatihah" and "الفاتحه" finds "الفاتحة".
+    static func key(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .replacingOccurrences(of: "ة", with: "ه")
+            .replacingOccurrences(of: "ٱ", with: "ا")
+            .replacingOccurrences(of: "أ", with: "ا")
+            .replacingOccurrences(of: "إ", with: "ا")
+            .replacingOccurrences(of: "آ", with: "ا")
+            .filter { $0.isLetter || $0.isNumber }
+    }
 }

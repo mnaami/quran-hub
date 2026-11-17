@@ -2,25 +2,45 @@ import SwiftUI
 
 /// Top-level navigation. The reader is the home screen; everything else is one tap away.
 struct RootView: View {
-    @State private var selection: Destination = .read
-
-    enum Destination: Hashable { case read, index, settings }
+    @State private var router = Router()
 
     var body: some View {
-        TabView(selection: $selection) {
+        @Bindable var router = router
+
+        TabView(selection: $router.tab) {
             ReaderView()
                 .tabItem { Label("Read", systemImage: "book") }
-                .tag(Destination.read)
+                .tag(Router.Tab.read)
 
             SurahIndexView()
                 .tabItem { Label("Index", systemImage: "list.bullet") }
-                .tag(Destination.index)
+                .tag(Router.Tab.index)
 
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
-                .tag(Destination.settings)
+                .tag(Router.Tab.settings)
+        }
+        .environment(router)
+        #if DEBUG
+        .task { applyDebugLaunchArguments() }
+        #endif
+    }
+
+    #if DEBUG
+    /// Screenshot / UI-check hooks, e.g. `-debug.tab index` or `-debug.openSurah 18`.
+    private func applyDebugLaunchArguments() {
+        let defaults = UserDefaults.standard
+        switch defaults.string(forKey: "debug.tab") {
+        case "index": router.tab = .index
+        case "settings": router.tab = .settings
+        default: break
+        }
+        let surah = defaults.integer(forKey: "debug.openSurah")
+        if surah > 0, let page = LayoutStore.hafsDevPack?.surahs.first(where: { $0.number == surah })?.startPage {
+            router.open(page: page)
         }
     }
+    #endif
 }
 
 #Preview {

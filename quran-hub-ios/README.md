@@ -22,21 +22,38 @@ open QuranHub.xcodeproj
 
 Then pick an iPhone simulator and run (Cmd+R). Run tests with Cmd+U.
 
+### Mushaf data (dev only)
+
+Out of the box the app has a small committed sample (Hafs pages 1-3, plus the
+surah and juz index). Other pages show a placeholder. To get all 604 pages,
+build and install the full dev pack (about 205 MB: 200 MB of fonts plus a
+5.6 MB database; git-ignored):
+
+```sh
+cd ../quran-hub-data
+/usr/bin/python3 scripts/build_hafs_layout.py --pages 1-604
+scripts/install_devpack.sh
+cd ../quran-hub-ios && xcodegen generate
+```
+
+This data is for development only and must not ship; see `QuranHub/Resources/DevPack/README.md`.
+
 ## Structure
 
 ```
 QuranHub/
-  App/         App entry point and tab navigation
-  Core/        Models (Riwayah, MushafMode, AyahRef) and AppSettings
+  App/         App entry point, tab navigation, Router (shared navigation state)
+  Core/        Models, AppSettings, LayoutStore (SQLite page layout), PageFontLoader
   Features/
     Reader/    Full-screen mushaf reader (right-to-left paging) and page view
-    Index/     Surah / juz index (placeholder)
+    Index/     Surah / juz index with search (Hafs)
     Settings/  Riwayah, display mode, theme
-  Resources/   Assets and String Catalog (en, ar)
+  Resources/   Assets, String Catalog (en, ar), DevPack (dev-only layout data and fonts)
 QuranHubTests/ Unit tests
 ```
 
 ## Status
 
-Skeleton only: mushaf pages are placeholders until the resource packs
-(page layout DB, fonts, images) exist.
+Hafs text mode renders pages from the dev pack (QPC V2 per-page fonts).
+Image mode and Warsh are still placeholders. The dev pack is not licensed
+for release.
