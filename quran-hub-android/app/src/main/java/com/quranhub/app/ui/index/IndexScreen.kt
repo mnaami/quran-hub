@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.quranhub.app.AppState
@@ -38,6 +39,8 @@ import com.quranhub.app.data.JuzInfo
 import com.quranhub.app.data.MushafStore
 import com.quranhub.app.data.SurahInfo
 import com.quranhub.app.ui.localized
+import com.quranhub.app.ui.isArabicUi
+import com.quranhub.app.ui.displayName
 import java.text.Normalizer
 
 /** Surah index from the layout DB, with search by number or name. Tap opens the reader. */
@@ -104,17 +107,21 @@ private fun SurahRow(surah: SurahInfo, onClick: () -> Unit) {
                 Text(surah.number.localized(), style = MaterialTheme.typography.labelMedium)
             }
         }
+        val arabicUi = isArabicUi()
         Column(Modifier.weight(1f)) {
-            Text(surah.nameSimple, style = MaterialTheme.typography.titleMedium)
+            // Arabic UI: the Arabic name is the title and the transliteration is hidden.
+            Text(if (arabicUi) surah.nameArabic else surah.nameSimple,
+                style = if (arabicUi) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
             val place = stringResource(if (surah.isMadani) R.string.madani else R.string.makki)
+            val ayat = pluralStringResource(R.plurals.ayat_count, surah.versesCount, surah.versesCount)
             Text(
-                "${surah.translatedName} · $place · ${stringResource(R.string.ayat_count, surah.versesCount)}",
+                if (arabicUi) "$place · $ayat" else "${surah.translatedName} · $place · $ayat",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(surah.nameArabic, style = MaterialTheme.typography.titleLarge)
+            if (!arabicUi) Text(surah.nameArabic, style = MaterialTheme.typography.titleLarge)
             surah.startPage?.let {
                 Text(stringResource(R.string.page_n, it), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -138,7 +145,7 @@ private fun JuzRow(juz: JuzInfo, surah: SurahInfo?, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.juz_n, juz.number), style = MaterialTheme.typography.titleMedium)
             surah?.let {
-                Text("${it.nameSimple} ${juz.start.surah.localized()}:${juz.start.ayah.localized()}", style = MaterialTheme.typography.bodySmall,
+                Text("${it.displayName()} ${juz.start.surah.localized()}:${juz.start.ayah.localized()}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

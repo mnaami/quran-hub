@@ -71,6 +71,8 @@ import com.quranhub.app.data.RecentSearches
 import com.quranhub.app.data.SearchHit
 import com.quranhub.app.data.SearchResult
 import com.quranhub.app.ui.localized
+import com.quranhub.app.ui.isArabicUi
+import com.quranhub.app.ui.displayName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -204,10 +206,10 @@ private fun Header(text: String) {
 private fun JumpRow(jump: QuickJump, store: MushafStore?, onClick: () -> Unit) {
     val (icon: ImageVector, title: String) = when (jump) {
         is QuickJump.Ayah -> Icons.Outlined.FormatQuote to
-            "${store?.surahs?.firstOrNull { it.number == jump.ayah.surah }?.nameSimple.orEmpty()} ${jump.ayah.surah.localized()}:${jump.ayah.ayah.localized()}"
+            "${store?.surahs?.firstOrNull { it.number == jump.ayah.surah }?.displayName().orEmpty()} ${jump.ayah.surah.localized()}:${jump.ayah.ayah.localized()}"
         is QuickJump.Page -> Icons.Outlined.Description to stringResource(R.string.page_n, jump.page)
         is QuickJump.Juz -> Icons.Outlined.Layers to stringResource(R.string.juz_n, jump.juz)
-        is QuickJump.Surah -> Icons.AutoMirrored.Outlined.MenuBook to "${jump.surah.number.localized()}. ${jump.surah.nameSimple}"
+        is QuickJump.Surah -> Icons.AutoMirrored.Outlined.MenuBook to "${jump.surah.number.localized()}. ${jump.surah.displayName()}"
     }
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +219,7 @@ private fun JumpRow(jump: QuickJump, store: MushafStore?, onClick: () -> Unit) {
             jump.page?.let { Text(stringResource(R.string.page_n, it), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        if (jump is QuickJump.Surah) Text(jump.surah.nameArabic, style = MaterialTheme.typography.titleLarge)
+        if (jump is QuickJump.Surah && !isArabicUi()) Text(jump.surah.nameArabic, style = MaterialTheme.typography.titleLarge)
     }
     HorizontalDivider(Modifier.padding(start = 56.dp))
 }

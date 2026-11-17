@@ -24,7 +24,14 @@
     <string name="search_hint">اسم السورة أو رقمها</string>
     <string name="makki">مكية</string>
     <string name="madani">مدنية</string>
-    <string name="ayat_count">%1$d آية</string>
+    <plurals name="ayat_count">
+        <item quantity="zero">%1$d آية</item>
+        <item quantity="one">آية واحدة</item>
+        <item quantity="two">آيتان</item>
+        <item quantity="few">%1$d آيات</item>
+        <item quantity="many">%1$d آية</item>
+        <item quantity="other">%1$d آية</item>
+    </plurals>
     <string name="index_unavailable">ستظهر السور هنا بعد تثبيت بيانات القرآن.</string>
     <string name="bookmarks_empty_title">لا توجد علامات بعد</string>
     <string name="bookmarks_empty_body">اضغط مطولًا على آية في القارئ لإضافة علامة عليها.</string>

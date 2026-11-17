@@ -24,7 +24,10 @@
     <string name="search_hint">Surah name or number</string>
     <string name="makki">Makki</string>
     <string name="madani">Madani</string>
-    <string name="ayat_count">%1$d ayat</string>
+    <plurals name="ayat_count">
+        <item quantity="one">%1$d ayah</item>
+        <item quantity="other">%1$d ayat</item>
+    </plurals>
     <string name="index_unavailable">Surahs will appear here once the Quran data is installed.</string>
     <string name="bookmarks_empty_title">No bookmarks yet</string>
     <string name="bookmarks_empty_body">Long-press an ayah in the reader to bookmark it.</string>
