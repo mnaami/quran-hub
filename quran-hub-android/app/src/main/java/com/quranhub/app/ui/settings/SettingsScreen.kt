@@ -85,7 +85,14 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
                 } else {
                     Intent(Settings.ACTION_LOCALE_SETTINGS)
                 }
-                context.startActivity(intent)
+                // The Compose context can be a locale wrapper rather than the Activity (MIUI crashed
+                // without NEW_TASK); fall back to the system language list if the app page is missing.
+                runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_LOCALE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }
             }.padding(vertical = 8.dp),
         )
         Text(stringResource(R.string.language_footer), style = MaterialTheme.typography.bodySmall,

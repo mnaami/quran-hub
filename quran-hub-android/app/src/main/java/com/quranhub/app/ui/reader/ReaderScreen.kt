@@ -242,7 +242,7 @@ private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack,
                 }
                 SheetAction(R.string.share, { Icon(Icons.Outlined.Share, null) }, Modifier.weight(1f)) {
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
-                    context.startActivity(Intent.createChooser(send, shareTitle))
+                    context.startActivity(Intent.createChooser(send, shareTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
                 SheetAction(
                     if (isBookmarked) R.string.remove_bookmark else R.string.bookmark,
