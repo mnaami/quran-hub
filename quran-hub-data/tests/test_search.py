@@ -12,9 +12,23 @@ from arabic_normalize import normalize, search_key  # noqa: E402
 CLITICS = ["", "و", "ف", "ب", "ل", "ك", "وب", "ول", "وك", "فب", "فل", "فك"]
 
 
+def terms(text: str) -> list[str]:
+    """As the apps: a standalone يا joins the next word (يا أيها -> يأيها)."""
+    out, vocative = [], False
+    for w in search_key(text).split():
+        if vocative:
+            out.append("ي" + w)
+            vocative = False
+        elif w == "ي":
+            vocative = True
+        else:
+            out.append(w)
+    return out + (["ي"] if vocative else [])
+
+
 def fts_query(text: str) -> str:
     """Same query shape as the apps: every term must match, as a prefix, with optional clitics."""
-    return " ".join("(" + " OR ".join(f"{c}{t}*" for c in CLITICS) + ")" for t in search_key(text).split())
+    return " ".join("(" + " OR ".join(f"{c}{t}*" for c in CLITICS) + ")" for t in terms(text))
 
 
 class NormalizeTests(unittest.TestCase):
@@ -42,6 +56,8 @@ class SearchIndexTests(unittest.TestCase):
         self.assertIn((112, 1), self.search("hafs_layout.db", "قل هو الله احد"))
         hits = self.search("hafs_layout.db", "الذين")  # also والذين, فالذين ...
         self.assertGreater(len(hits), 800)
+        self.check_spellings("hafs_layout.db")
+        self.check_alt_aligned("hafs_layout.db")
 
     @unittest.skipUnless((ROOT / "out" / "warsh_text.db").exists(), "build first")
     def test_warsh(self):
@@ -49,6 +65,29 @@ class SearchIndexTests(unittest.TestCase):
         self.assertEqual(con.execute("SELECT COUNT(*) FROM search_ayahs").fetchone()[0], 6214)
         self.assertIn((1, 1), self.search("warsh_text.db", "الحمد لله رب العالمين"))
         self.assertIn((112, 1), self.search("warsh_text.db", "قل هو الله احد"))
+        self.check_spellings("warsh_text.db")
+        self.check_alt_aligned("warsh_text.db")
+
+    # Everyday (imla'i) spelling -> an ayah where the mushaf spells it the Uthmani way.
+    SPELLINGS = [
+        ("يقيمون الصلاة", (2, 3)), ("الصلوة", (2, 3)), ("وآتوا الزكاة", (2, 43)), ("الحياة الدنيا", (2, 85)),
+        ("السماوات والأرض", (2, 164)), ("إبراهيم", (2, 124)), ("ذلك الكتاب", (2, 2)),
+        ("يا أيها الذين آمنوا", (2, 104)), ("يأيها الذين ءامنوا", (2, 104)), ("الربا", (2, 275)),
+        ("كمشكاة", (24, 35)), ("النبيين", (2, 61)), ("هذا", (2, 25)), ("أولئك", (2, 5)),
+    ]
+
+    def check_spellings(self, db):
+        for text, ref in self.SPELLINGS:
+            hits = self.search(db, text)
+            if db.startswith("hafs"):
+                self.assertIn(ref, hits, f"{db}: {text}")
+            else:  # Warsh numbers some ayat differently; the surah is enough here
+                self.assertIn(ref[0], {s for s, _ in hits}, f"{db}: {text}")
+
+    def check_alt_aligned(self, db):
+        con = sqlite3.connect(ROOT / "out" / db)
+        for text, alt in con.execute("SELECT text, alt FROM search_ayahs"):
+            self.assertEqual(len(text.split(" ")), len(alt.split(" ")), text)
 
 
 if __name__ == "__main__":

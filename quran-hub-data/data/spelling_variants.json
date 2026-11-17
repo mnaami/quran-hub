@@ -1,0 +1,23 @@
+{
+ "_comment": "Uthmani (rasm) spellings that search should also find by their everyday (imla'i) spelling. Fallback only: Hafs uses Quran.com's per-word imla'i text, Warsh uses the Uthmani->imla'i pairs learnt from Hafs; this table fills gaps and overrides both. Keys are compared after search_key() normalisation, with و ف ب ل ك prefixes allowed.",
+ "variants": [
+  {"uthmani": "ٱلصَّلَوٰةَ", "imlaei": "الصلاة"},
+  {"uthmani": "ٱلزَّكَوٰةَ", "imlaei": "الزكاة"},
+  {"uthmani": "ٱلْحَيَوٰةُ", "imlaei": "الحياة"},
+  {"uthmani": "حَيَوٰةٌ", "imlaei": "حياة"},
+  {"uthmani": "صَلَوٰةٌ", "imlaei": "صلاة"},
+  {"uthmani": "زَكَوٰةٌ", "imlaei": "زكاة"},
+  {"uthmani": "كَمِشْكَوٰةٍ", "imlaei": "كمشكاة"},
+  {"uthmani": "ٱلنَّجَوٰةِ", "imlaei": "النجاة"},
+  {"uthmani": "ٱلْغَدَوٰةِ", "imlaei": "الغداة"},
+  {"uthmani": "وَمَنَوٰةَ", "imlaei": "ومناة"},
+  {"uthmani": "ٱلرِّبَوٰا۟", "imlaei": "الربا"},
+  {"uthmani": "يَـٰٓأَيُّهَا", "imlaei": "يا أيها"},
+  {"uthmani": "يَـٰبَنِىٓ", "imlaei": "يا بني"},
+  {"uthmani": "يَـٰقَوْمِ", "imlaei": "يا قوم"},
+  {"uthmani": "يَـٰمُوسَىٰ", "imlaei": "يا موسى"},
+  {"uthmani": "إِبْرَٰهِـۧمَ", "imlaei": "إبراهيم"},
+  {"uthmani": "ٱلنَّبِيِّـۧنَ", "imlaei": "النبيين"},
+  {"uthmani": "ٱلْأُمِّيِّـۧنَ", "imlaei": "الأميين"}
+ ]
+}
