@@ -38,6 +38,11 @@ class AppState(context: Context) {
     var digitStyle by mutableStateOf(enumPref(KEY_DIGITS, DigitStyle.Automatic))
         private set
 
+    /** The first-launch download prompt was shown (answered or postponed). */
+    var didShowWelcome: Boolean
+        get() = prefs.getBoolean(KEY_WELCOME, false)
+        set(value) = prefs.edit().putBoolean(KEY_WELCOME, value).apply()
+
     var pageRequest by mutableStateOf<PageRequest?>(null)
         private set
     private var nextRequestId by mutableIntStateOf(0)
@@ -72,6 +77,7 @@ class AppState(context: Context) {
         const val KEY_RIWAYAH = "settings.riwayah"
         const val KEY_PROGRESS = "settings.progressStyle"
         const val KEY_DIGITS = "settings.digitStyle"
+        const val KEY_WELCOME = "packs.didShowWelcome"
         const val KEY_LAST_PAGE = "reading.lastPage"
     }
 }

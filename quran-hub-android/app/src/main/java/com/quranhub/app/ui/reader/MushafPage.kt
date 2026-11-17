@@ -51,6 +51,8 @@ import com.quranhub.app.data.LayoutLine
 import com.quranhub.app.data.PageGeometry
 import com.quranhub.app.data.PageLayout
 import com.quranhub.app.data.Riwayah
+import com.quranhub.app.data.packs.PackManager
+import com.quranhub.app.ui.downloads.MissingPage
 import com.quranhub.app.ui.localized
 
 /**
@@ -71,14 +73,17 @@ fun MushafPage(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(R.string.page_n, page)
+    val packs = remember { PackManager.get(pack.context) }
+    // Reload when packs are installed or removed.
+    val revision = packs.revision
     val store = pack.store(riwayah)
-    val layout = remember(page, riwayah) { store?.page(page) }
-    val typeface = remember(page, riwayah) {
+    val layout = remember(page, riwayah, revision) { store?.page(page) }
+    val typeface = remember(page, riwayah, revision) {
         if (riwayah == Riwayah.Hafs) pack.pageTypeface(page) else pack.warshTypeface
     }
     Box(modifier.fillMaxSize().semantics { contentDescription = label }) {
         if (layout == null || typeface == null) {
-            Placeholder(page, riwayah, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
+            MissingPage(page, riwayah, packs, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
         } else {
             TextPage(layout, riwayah, pack, FontFamily(typeface), highlight, bookmarked, onTap, onLongPressAyah)
         }

@@ -31,6 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.quranhub.app.data.DevPack
+import com.quranhub.app.data.packs.PackManager
+import com.quranhub.app.ui.downloads.WelcomeSheet
+import androidx.compose.runtime.mutableStateOf
 import com.quranhub.app.ui.bookmarks.BookmarksScreen
 import com.quranhub.app.ui.index.IndexScreen
 import com.quranhub.app.ui.reader.ReaderScreen
@@ -89,6 +92,24 @@ fun QuranHubApp() {
                 Tab.Bookmarks -> BookmarksScreen(state, pack, bookmarksVersion, modifier)
                 Tab.Settings -> SettingsScreen(state, modifier)
             }
+        }
+        // First launch with nothing downloaded: offer the riwayah download.
+        val packs = remember { PackManager.get(context) }
+        var showsWelcome by remember {
+            mutableStateOf(!state.didShowWelcome && packs.storage.installed.isEmpty())
+        }
+        if (showsWelcome) {
+            WelcomeSheet(
+                packs, state.riwayah,
+                onChoose = { riwayah ->
+                    state.updateRiwayah(riwayah)
+                    packs.ensure(state.lastPage(riwayah), riwayah)
+                    packs.downloadAll(packs.packs(riwayah) + packs.packs(null))
+                    state.didShowWelcome = true
+                    showsWelcome = false
+                },
+                onLater = { state.didShowWelcome = true; showsWelcome = false },
+            )
         }
     }
 }

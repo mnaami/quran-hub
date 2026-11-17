@@ -15,6 +15,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        // Dev pack server. 127.0.0.1 works on a phone or emulator after `adb reverse tcp:8080 tcp:8080`.
+        buildConfigField("String", "DEFAULT_MANIFEST_URL", "\"http://127.0.0.1:8080/manifest.json\"")
     }
 
     buildTypes {
@@ -28,6 +30,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     androidResources {
         // The SQLite pack is read as a raw file; keep it uncompressed.
@@ -38,6 +41,7 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.work.runtime)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
@@ -48,4 +52,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.sqlite.jdbc)
+    // Android's org.json is a stub in local unit tests; use the real one.
+    testImplementation(libs.json)
 }

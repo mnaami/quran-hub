@@ -28,16 +28,23 @@ on, and the install confirmed on the phone.
 
 ## Mushaf data (dev only)
 
-The committed samples have Hafs and Warsh pages 1-3 (plus all surahs and juz for the
-index); other pages show a placeholder. For all 604 pages (about 205 MB, the
-debug APK grows to about 170 MB):
+The APK bundles only the pages 1-3 samples (about 21 MB in total). The rest
+is downloaded as **resource packs** (Settings › Downloads, and a prompt on
+first launch) with WorkManager: at most 3 at a time, resumable (HTTP Range,
+guarded by the ETag), verified with SHA-256, unpacked into `files/packs`.
+
+For development, build the packs and run the local server
+(`quran-hub-server/README.md`), then forward the port to the device:
 
 ```sh
-cd ../quran-hub-data && /usr/bin/python3 scripts/build_hafs_layout.py --pages 1-604
-cd ../quran-hub-android && scripts/install_devpack.sh
+cd ../quran-hub-data && /usr/bin/python3 scripts/build_packs.py
+cd ../quran-hub-server && /usr/bin/python3 dev_server.py     # 127.0.0.1:8080
+adb reverse tcp:8080 tcp:8080                                 # phone or emulator
 ```
 
-This data must not ship; see `app/src/main/assets/devpack/README.md`.
+The debug default manifest URL is `http://127.0.0.1:8080/manifest.json`
+(editable in Settings › Downloads). This data must not ship; see
+`app/src/main/assets/devpack/README.md`.
 
 ## Structure
 
@@ -45,13 +52,15 @@ This data must not ship; see `app/src/main/assets/devpack/README.md`.
 app/src/main/java/com/quranhub/app/
   MainActivity.kt   tabs (NavigationBar)
   AppState.kt       tab, theme, last page, page requests (SharedPreferences)
+  data/packs/       PackManager (WorkManager), PackDownloadWorker (resume), PackStorage (sha256, unzip)
   data/             MushafStore: LayoutStore (Hafs) and WarshStore; PageGeometry (layout,
                     hit testing, highlights); PageProgress; BookmarkStore; DevPack (assets, fonts)
   ui/reader/        ReaderScreen (HorizontalPager, chrome, ayah sheet), MushafPage (Canvas
                     drawing), PageProgressBar (styles A/B/C)
   ui/index/         surah / juz index + search
   ui/bookmarks/     bookmarks (swipe to delete, tap to open with flash)
-  ui/settings/      riwayah, theme, page progress style, app language
+  ui/downloads/     Settings › Downloads, first-launch sheet, missing-page view
+  ui/settings/      riwayah, theme, numbers, page progress style, app language
 app/src/test/       unit tests on the committed samples (SQLite JDBC): layout, geometry,
                     progress, bookmarks, Warsh
 ```

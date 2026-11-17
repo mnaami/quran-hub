@@ -75,7 +75,17 @@ those glyphs with the unmodified font.
 sources, licence notes and what is missing (word-level layout, page images) are
 in `docs/warsh-sources.md`.
 
-## Installing into the iOS app
+## Resource packs (what the apps download)
+
+```bash
+/usr/bin/python3 scripts/build_packs.py          # -> ../quran-hub-server/public (manifest.json + packs/*.zip)
+/usr/bin/python3 -m unittest tests.test_packs
+```
+
+Packs: `core`, `hafs-layout`, `hafs-fonts-01`…`30` (one per juz) and
+`warsh-text`, about 141 MB zipped. See `../quran-hub-server/README.md`.
+
+## Installing into the iOS app (old bundled flow)
 
 `scripts/install_devpack.sh` copies `out/hafs_layout.db` and `out/fonts/*.ttf` into
 `quran-hub-ios/QuranHub/Resources/DevPack/`. Run `xcodegen generate` in

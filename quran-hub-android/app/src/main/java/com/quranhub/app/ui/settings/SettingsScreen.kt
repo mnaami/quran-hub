@@ -24,7 +24,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.quranhub.app.AppState
 import com.quranhub.app.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.quranhub.app.ProgressStyle
+import com.quranhub.app.data.packs.PackManager
+import com.quranhub.app.ui.downloads.DownloadsScreen
 import com.quranhub.app.ThemeChoice
 import com.quranhub.app.data.DigitStyle
 import com.quranhub.app.data.Riwayah
@@ -32,6 +43,12 @@ import com.quranhub.app.data.Riwayah
 @Composable
 fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val packs = remember { PackManager.get(context) }
+    var showsDownloads by rememberSaveable { mutableStateOf(false) }
+    if (showsDownloads) {
+        DownloadsScreen(packs, onBack = { showsDownloads = false }, modifier = modifier)
+        return
+    }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
@@ -40,6 +57,14 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
         if (state.riwayah == Riwayah.Warsh) {
             Text(stringResource(R.string.warsh_dev_note), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
+        Row(
+            Modifier.fillMaxWidth().clickable { showsDownloads = true }.padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.CloudDownload, null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.downloads), modifier = Modifier.weight(1f).padding(start = 16.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Section(R.string.theme)
         Choices(listOf(ThemeChoice.System to R.string.theme_system, ThemeChoice.Light to R.string.theme_light,
