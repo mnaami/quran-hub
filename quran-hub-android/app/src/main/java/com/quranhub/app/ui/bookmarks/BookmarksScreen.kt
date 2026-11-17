@@ -1,33 +1,107 @@
 package com.quranhub.app.ui.bookmarks
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.quranhub.app.AppState
 import com.quranhub.app.R
+import com.quranhub.app.data.Bookmark
+import com.quranhub.app.data.DevPack
+import android.text.format.DateUtils
 
-/** Placeholder until ayah long-press and bookmarks are ported from iOS. */
+/** Bookmarked ayat, newest first. Tap opens the reader at the ayah; swipe deletes. */
 @Composable
-fun BookmarksScreen(modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+fun BookmarksScreen(state: AppState, pack: DevPack, bookmarksVersion: Int, modifier: Modifier = Modifier) {
+    val bookmarks = remember(bookmarksVersion) { pack.bookmarks.all() }
+    Column(modifier.fillMaxSize()) {
+        Text(stringResource(R.string.tab_bookmarks), style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp))
+        if (bookmarks.isEmpty()) {
+            Column(
+                Modifier.fillMaxSize().padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            ) {
+                Icon(Icons.Outlined.BookmarkBorder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.bookmarks_empty_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.bookmarks_empty_body), textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            return
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(bookmarks, key = { "${it.riwayah}-${it.ayah.surah}-${it.ayah.ayah}" }) { bookmark ->
+                val dismiss = rememberSwipeToDismissBoxState()
+                LaunchedEffect(dismiss.currentValue) {
+                    if (dismiss.currentValue != SwipeToDismissBoxValue.Settled) {
+                        pack.bookmarks.remove(bookmark.ayah, bookmark.riwayah)
+                    }
+                }
+                SwipeToDismissBox(
+                    state = dismiss,
+                    backgroundContent = {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
+                            contentAlignment = Alignment.CenterEnd) {
+                            Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                    },
+                ) {
+                    BookmarkRow(bookmark, pack) { state.openPage(bookmark.page, bookmark.ayah, bookmark.riwayah) }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookmarkRow(bookmark: Bookmark, pack: DevPack, onClick: () -> Unit) {
+    val surah = pack.store(bookmark.riwayah)?.surahs?.firstOrNull { it.number == bookmark.ayah.surah }
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Icons.Outlined.BookmarkBorder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(R.string.bookmarks_empty_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.bookmarks_empty_body), textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.Filled.Bookmark, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${surah?.nameSimple.orEmpty()} ${bookmark.ayah.surah}:${bookmark.ayah.ayah}",
+                style = MaterialTheme.typography.titleMedium)
+            Text(DateUtils.getRelativeTimeSpanString(bookmark.createdAt).toString(),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(surah?.nameArabic.orEmpty(), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.page_n, bookmark.page), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

@@ -5,11 +5,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.quranhub.app.data.AyahRef
 import com.quranhub.app.data.LayoutStore
+import com.quranhub.app.data.Riwayah
 
 enum class Tab { Read, Index, Bookmarks, Settings }
 
 enum class ThemeChoice { System, Light, Sepia, Dark }
+
+/** How the reader chrome shows and scrubs the page position. */
+enum class ProgressStyle { Books, MushafMap, Filmstrip }
+
+/** A request to jump the reader to a page, optionally flashing an ayah. */
+data class PageRequest(val page: Int, val highlight: AyahRef?, val id: Int)
 
 /** App-wide UI state, persisted in SharedPreferences. Mirrors iOS AppSettings + Router. */
 class AppState(context: Context) {
@@ -17,40 +25,48 @@ class AppState(context: Context) {
 
     var tab by mutableStateOf(Tab.Read)
 
-    var theme by mutableStateOf(
-        runCatching { ThemeChoice.valueOf(prefs.getString(KEY_THEME, null) ?: "") }.getOrDefault(ThemeChoice.System),
-    )
+    /** Reader chrome (top bar, page progress, tab bar) visible. */
+    var readerChrome by mutableStateOf(false)
+
+    var theme by mutableStateOf(enumPref(KEY_THEME, ThemeChoice.System))
+        private set
+    var riwayah by mutableStateOf(enumPref(KEY_RIWAYAH, Riwayah.Hafs))
+        private set
+    var progressStyle by mutableStateOf(enumPref(KEY_PROGRESS, ProgressStyle.Books))
         private set
 
-    /** Last page read (Hafs). */
-    var lastPage by mutableIntStateOf(prefs.getInt(KEY_LAST_PAGE, 1).coerceIn(1, LayoutStore.PAGE_COUNT))
+    var pageRequest by mutableStateOf<PageRequest?>(null)
         private set
+    private var nextRequestId by mutableIntStateOf(0)
 
-    /** A request from another tab to jump the reader; [requestId] makes repeats distinct. */
-    var requestedPage by mutableIntStateOf(0)
-        private set
-    var requestId by mutableIntStateOf(0)
-        private set
+    fun lastPage(riwayah: Riwayah): Int =
+        prefs.getInt("$KEY_LAST_PAGE.${riwayah.name}", 1).coerceIn(1, LayoutStore.PAGE_COUNT)
 
-    fun updateTheme(choice: ThemeChoice) {
-        theme = choice
-        prefs.edit().putString(KEY_THEME, choice.name).apply()
+    fun pageShown(riwayah: Riwayah, page: Int) {
+        prefs.edit().putInt("$KEY_LAST_PAGE.${riwayah.name}", page).apply()
     }
 
-    fun pageShown(page: Int) {
-        if (page == lastPage) return
-        lastPage = page
-        prefs.edit().putInt(KEY_LAST_PAGE, page).apply()
-    }
+    fun updateTheme(choice: ThemeChoice) { theme = choice; save(KEY_THEME, choice.name) }
+    fun updateRiwayah(choice: Riwayah) { riwayah = choice; save(KEY_RIWAYAH, choice.name) }
+    fun updateProgressStyle(choice: ProgressStyle) { progressStyle = choice; save(KEY_PROGRESS, choice.name) }
 
-    fun openPage(page: Int) {
-        requestedPage = page.coerceIn(1, LayoutStore.PAGE_COUNT)
-        requestId++
+    /** Switch to the reader and show [page], optionally flashing [highlight]. */
+    fun openPage(page: Int, highlight: AyahRef? = null, riwayah: Riwayah = this.riwayah) {
+        if (riwayah != this.riwayah) updateRiwayah(riwayah)
+        nextRequestId++
+        pageRequest = PageRequest(page.coerceIn(1, LayoutStore.PAGE_COUNT), highlight, nextRequestId)
         tab = Tab.Read
     }
 
+    private fun save(key: String, value: String) = prefs.edit().putString(key, value).apply()
+
+    private inline fun <reified E : Enum<E>> enumPref(key: String, default: E): E =
+        runCatching { enumValueOf<E>(prefs.getString(key, null) ?: "") }.getOrDefault(default)
+
     private companion object {
         const val KEY_THEME = "settings.theme"
-        const val KEY_LAST_PAGE = "reading.lastPage.hafs"
+        const val KEY_RIWAYAH = "settings.riwayah"
+        const val KEY_PROGRESS = "settings.progressStyle"
+        const val KEY_LAST_PAGE = "reading.lastPage"
     }
 }

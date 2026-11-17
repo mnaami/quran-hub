@@ -29,14 +29,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.quranhub.app.AppState
 import com.quranhub.app.R
-import com.quranhub.app.data.LayoutStore
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import com.quranhub.app.data.JuzInfo
+import com.quranhub.app.data.MushafStore
 import com.quranhub.app.data.SurahInfo
+import com.quranhub.app.ui.localized
 import java.text.Normalizer
 
 /** Surah index from the layout DB, with search by number or name. Tap opens the reader. */
 @Composable
-fun IndexScreen(state: AppState, store: LayoutStore?, modifier: Modifier = Modifier) {
+fun IndexScreen(state: AppState, store: MushafStore?, modifier: Modifier = Modifier) {
     var query by rememberSaveable { mutableStateOf("") }
+    var showsJuz by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
         Text(
             stringResource(R.string.tab_index),
@@ -45,6 +51,23 @@ fun IndexScreen(state: AppState, store: LayoutStore?, modifier: Modifier = Modif
         )
         if (store == null || store.surahs.isEmpty()) {
             Text(stringResource(R.string.index_unavailable), modifier = Modifier.padding(16.dp))
+            return
+        }
+        if (store.juz.isNotEmpty()) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                SegmentedButton(selected = !showsJuz, onClick = { showsJuz = false },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.surahs)) }
+                SegmentedButton(selected = showsJuz, onClick = { showsJuz = true },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.juz)) }
+            }
+        }
+        if (showsJuz) {
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(store.juz, key = { it.number }) { juz ->
+                    JuzRow(juz, store.surahs.firstOrNull { it.number == juz.start.surah }) { state.openPage(juz.startPage) }
+                    HorizontalDivider()
+                }
+            }
             return
         }
         OutlinedTextField(
@@ -74,7 +97,7 @@ private fun SurahRow(surah: SurahInfo, onClick: () -> Unit) {
     ) {
         Surface(shape = CircleShape, tonalElevation = 2.dp, modifier = Modifier.size(36.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                Text(surah.number.toString(), style = MaterialTheme.typography.labelMedium)
+                Text(surah.number.localized(), style = MaterialTheme.typography.labelMedium)
             }
         }
         Column(Modifier.weight(1f)) {
@@ -93,6 +116,30 @@ private fun SurahRow(surah: SurahInfo, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun JuzRow(juz: JuzInfo, surah: SurahInfo?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(shape = CircleShape, tonalElevation = 2.dp, modifier = Modifier.size(36.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(juz.number.localized(), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.juz_n, juz.number), style = MaterialTheme.typography.titleMedium)
+            surah?.let {
+                Text("${it.nameSimple} ${juz.start.surah}:${juz.start.ayah}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text(stringResource(R.string.page_n, juz.startPage), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

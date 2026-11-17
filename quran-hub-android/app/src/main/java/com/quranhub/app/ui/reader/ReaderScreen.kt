@@ -1,62 +1,122 @@
 package com.quranhub.app.ui.reader
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.quranhub.app.AppState
 import com.quranhub.app.R
+import com.quranhub.app.data.AyahRef
+import com.quranhub.app.data.AyahText
 import com.quranhub.app.data.DevPack
 import com.quranhub.app.data.LayoutStore
+import com.quranhub.app.data.PageProgress
+import com.quranhub.app.data.Riwayah
 import com.quranhub.app.ui.theme.LocalPaperColor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private data class AyahSelection(val page: Int, val ayah: AyahRef)
 
 /**
  * Full-screen mushaf reader. Pages turn right to left like a printed mushaf
- * whatever the UI language: the pager is laid out left to right with
- * reverseLayout, so page 1 is on the right. A tap shows or hides the page bar.
+ * whatever the UI language (left-to-right pager with reverseLayout, so page 1
+ * is on the right). HorizontalPager is lazy, so launch is instant and opens
+ * the saved page. Tap toggles the chrome; long-press selects an ayah.
  */
 @Composable
-fun ReaderScreen(state: AppState, pack: DevPack, modifier: Modifier = Modifier) {
-    val pagerState = rememberPagerState(initialPage = state.lastPage - 1) { LayoutStore.PAGE_COUNT }
-    var showsChrome by remember { mutableStateOf(false) }
+fun ReaderScreen(state: AppState, pack: DevPack, bookmarksVersion: Int, bottomInset: Dp) {
+    val riwayah = state.riwayah
+    key(riwayah) {
+        Reader(state, pack, riwayah, bookmarksVersion, bottomInset)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVersion: Int, bottomInset: Dp) {
+    val pagerState = rememberPagerState(initialPage = state.lastPage(riwayah) - 1) { LayoutStore.PAGE_COUNT }
+    val scope = rememberCoroutineScope()
+    var selection by remember { mutableStateOf<AyahSelection?>(null) }
+    var flash by remember { mutableStateOf<AyahSelection?>(null) }
+    var autoHide by remember { mutableStateOf<Job?>(null) }
+    val store = pack.store(riwayah)
+    val progress = remember(store) { store?.let { PageProgress.of(it) } ?: PageProgress(LayoutStore.PAGE_COUNT, emptyList()) }
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { state.pageShown(it + 1) }
+        snapshotFlow { pagerState.currentPage }.collect { state.pageShown(riwayah, it + 1) }
     }
-    LaunchedEffect(state.requestId) {
-        if (state.requestId > 0) pagerState.scrollToPage(state.requestedPage - 1)
+    LaunchedEffect(state.pageRequest?.id) {
+        val request = state.pageRequest ?: return@LaunchedEffect
+        pagerState.scrollToPage(request.page - 1)
+        request.highlight?.let { ayah ->
+            val f = AyahSelection(request.page, ayah)
+            flash = f
+            delay(1800)
+            if (flash == f) flash = null
+        }
     }
 
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(LocalPaperColor.current)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                showsChrome = !showsChrome
-            },
-    ) {
+    val bookmarkedByPage = remember(bookmarksVersion, riwayah) {
+        pack.bookmarks.all(riwayah).groupBy({ it.page }, { it.ayah }).mapValues { it.value.toSet() }
+    }
+
+    Box(Modifier.fillMaxSize().background(LocalPaperColor.current)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             HorizontalPager(
                 state = pagerState,
@@ -65,30 +125,140 @@ fun ReaderScreen(state: AppState, pack: DevPack, modifier: Modifier = Modifier) 
                 key = { it },
                 modifier = Modifier.fillMaxSize(),
             ) { index ->
-                MushafPage(page = index + 1, pack = pack)
-            }
-        }
-        if (showsChrome) {
-            val page = pagerState.currentPage + 1
-            val store = pack.store
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                tonalElevation = 3.dp,
-                shadowElevation = 4.dp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
-            ) {
-                val surah = store?.surahForPage(page)?.nameArabic.orEmpty()
-                val juz = store?.juzForPage(page)
-                Text(
-                    text = listOfNotNull(
-                        surah.ifEmpty { null },
-                        juz?.let { stringResource(R.string.juz_n, it) },
-                        stringResource(R.string.page_of, page, LayoutStore.PAGE_COUNT),
-                    ).joinToString("  ·  "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                val page = index + 1
+                val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah
+                MushafPage(
+                    page = page, riwayah = riwayah, pack = pack, highlight = highlight,
+                    bookmarked = bookmarkedByPage[page].orEmpty(),
+                    onTap = { state.readerChrome = !state.readerChrome },
+                    onLongPressAyah = { selection = AyahSelection(page, it) },
                 )
             }
+        }
+
+        AnimatedVisibility(
+            visible = state.readerChrome,
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it },
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1)?.nameArabic,
+                store?.juzForPage(pagerState.currentPage + 1))
+        }
+        AnimatedVisibility(
+            visible = state.readerChrome,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
+        ) {
+            PageProgressBar(
+                style = state.progressStyle,
+                page = pagerState.currentPage + 1,
+                progress = progress,
+                pack = pack,
+                riwayah = riwayah,
+                onPageChange = { scope.launch { pagerState.scrollToPage(it - 1) } },
+                onScrubbing = { scrubbing ->
+                    autoHide?.cancel()
+                    if (!scrubbing) autoHide = scope.launch { delay(2500); state.readerChrome = false }
+                },
+            )
+        }
+    }
+
+    selection?.let { sel ->
+        AyahSheet(sel, riwayah, pack, onDismiss = { selection = null })
+    }
+}
+
+@Composable
+private fun TopBar(page: Int, surahName: String?, juz: Int?) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        tonalElevation = 3.dp,
+        shadowElevation = 4.dp,
+        modifier = Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(surahName.orEmpty(), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.weight(1f))
+            juz?.let {
+                Text(stringResource(R.string.juz_n, it), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val store = pack.store(riwayah)
+    val ayah = selection.ayah
+    val words = remember(ayah, riwayah) { store?.ayahWords(ayah).orEmpty() }
+    val text = AyahText.copyText(words, ayah)
+    var isBookmarked by remember { mutableStateOf(pack.bookmarks.isBookmarked(ayah, riwayah)) }
+    var copied by remember { mutableStateOf(false) }
+    val shareTitle = stringResource(R.string.share)
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text("سورة ${store?.surahName(ayah.surah).orEmpty()}", style = MaterialTheme.typography.titleLarge)
+            }
+            Text(stringResource(R.string.ayah_n, ayah.ayah), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(words.joinToString(" "), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                SheetAction(
+                    if (copied) R.string.copied else R.string.copy,
+                    { Icon(if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, null) },
+                    Modifier.weight(1f),
+                ) {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("ayah", text))
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    copied = true
+                }
+                SheetAction(R.string.share, { Icon(Icons.Outlined.Share, null) }, Modifier.weight(1f)) {
+                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+                    context.startActivity(Intent.createChooser(send, shareTitle))
+                }
+                SheetAction(
+                    if (isBookmarked) R.string.remove_bookmark else R.string.bookmark,
+                    { Icon(if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, null) },
+                    Modifier.weight(1f),
+                ) {
+                    isBookmarked = pack.bookmarks.toggle(ayah, selection.page, riwayah)
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetAction(label: Int, icon: @Composable () -> Unit, modifier: Modifier, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, shape = RoundedCornerShape(16.dp), modifier = modifier.height(72.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            icon()
+            Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
         }
     }
 }

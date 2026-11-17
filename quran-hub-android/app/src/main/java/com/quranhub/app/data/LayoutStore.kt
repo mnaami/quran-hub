@@ -4,9 +4,11 @@ package com.quranhub.app.data
  * Read-only access to the Hafs page layout pack (`hafs_layout.db`, built by
  * quran-hub-data/scripts/build_hafs_layout.py). Same rules as the iOS app.
  */
-class LayoutStore(private val db: SqlDb) {
-    val surahs: List<SurahInfo>
-    val juz: List<JuzInfo>
+class LayoutStore(private val db: SqlDb) : MushafStore {
+    override val riwayah = Riwayah.Hafs
+    override val surahs: List<SurahInfo>
+    override val juz: List<JuzInfo>
+    override val rubStartPages: List<Int>
     private val basmalahPre: Map<Int, Boolean>
     private val pageCache = HashMap<Int, PageLayout?>()
 
@@ -30,23 +32,11 @@ class LayoutStore(private val db: SqlDb) {
         juz = db.query("SELECT number, start_page, start_surah, start_ayah FROM juz ORDER BY number") { r ->
             JuzInfo(r.int(0), r.int(1), AyahRef(r.int(2), r.int(3)))
         }
+        rubStartPages = runCatching { db.query("SELECT start_page FROM rub ORDER BY number") { it.int(0) } }
+            .getOrDefault(emptyList())
     }
 
-    fun surahName(surah: Int): String? = surahs.firstOrNull { it.number == surah }?.nameArabic
-
-    fun juzForPage(page: Int): Int? = juz.lastOrNull { it.startPage <= page }?.number
-
-    /** Surah of the page's first line. */
-    fun surahForPage(page: Int): SurahInfo? {
-        page(page)?.lines?.forEach { line ->
-            when (line) {
-                is LayoutLine.SurahHeader -> return surahs.firstOrNull { it.number == line.surah }
-                is LayoutLine.Words -> line.words.firstOrNull()?.let { w -> return surahs.firstOrNull { it.number == w.surah } }
-                LayoutLine.Basmalah -> Unit
-            }
-        }
-        return surahs.lastOrNull { (it.startPage ?: Int.MAX_VALUE) <= page }
-    }
+    override fun surahName(surah: Int): String? = surahs.firstOrNull { it.number == surah }?.nameArabic
 
     /** Words of al-Fatiha 1:1 (no number marker), drawn with the page 1 font as the basmalah. */
     val basmalahGlyphs: List<String> by lazy {
@@ -57,7 +47,12 @@ class LayoutStore(private val db: SqlDb) {
 
     /** Lines for [page], or null when the pack has no data for it. Cached. */
     @Synchronized
-    fun page(page: Int): PageLayout? = pageCache.getOrPut(page) { loadPage(page) }
+    override fun page(page: Int): PageLayout? = pageCache.getOrPut(page) { loadPage(page) }
+
+    override fun ayahWords(ayah: AyahRef): List<String> = db.query(
+        "SELECT text_uthmani FROM words WHERE surah = ? AND ayah = ? AND char_type = 'word' ORDER BY word_index",
+        listOf(ayah.surah, ayah.ayah),
+    ) { it.string(0) }.filterNotNull()
 
     private fun loadPage(page: Int): PageLayout? {
         val byLine = sortedMapOf<Int, MutableList<LayoutWord>>()
@@ -80,46 +75,11 @@ class LayoutStore(private val db: SqlDb) {
         const val LINES_PER_PAGE = 15
         const val PAGE_COUNT = 604
 
-        /**
-         * Lines with no words are surah headers or basmalah lines: empty lines
-         * right above a line starting a surah become header (then basmalah when
-         * the surah has one); empty lines at the bottom belong to the next surah.
-         */
         fun fillLines(
             byLine: Map<Int, List<LayoutWord>>,
             count: Int,
             hasBasmalah: (Int) -> Boolean,
             name: (Int) -> String,
-        ): List<LayoutLine> {
-            val lines = arrayOfNulls<LayoutLine>(count)
-            for ((line, words) in byLine) if (line <= count) lines[line - 1] = LayoutLine.Words(words)
-            for ((line, words) in byLine) {
-                val first = words.firstOrNull() ?: continue
-                if (line > count || first.ayah != 1 || first.wordIndex != 1) continue
-                val above = buildList {
-                    if (hasBasmalah(first.surah)) add(LayoutLine.Basmalah)
-                    add(LayoutLine.SurahHeader(first.surah, name(first.surah)))
-                }
-                var i = line - 2
-                for (item in above) {
-                    if (i < 0 || lines[i] != null) break
-                    lines[i] = item
-                    i--
-                }
-            }
-            val lastSurah = byLine.values.flatten().maxOfOrNull { it.surah }
-            if (lastSurah != null && lastSurah < 114) {
-                val next = lastSurah + 1
-                val trailing = buildList {
-                    add(LayoutLine.SurahHeader(next, name(next)))
-                    if (hasBasmalah(next)) add(LayoutLine.Basmalah)
-                }
-                val firstEmpty = lines.indexOfLast { it != null } + 1
-                trailing.forEachIndexed { offset, item ->
-                    if (firstEmpty + offset < count) lines[firstEmpty + offset] = item
-                }
-            }
-            return lines.map { it ?: LayoutLine.Basmalah }
-        }
+        ): List<LayoutLine> = PageLines.fill(byLine, count, hasBasmalah, name)
     }
 }

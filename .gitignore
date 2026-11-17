@@ -27,7 +27,10 @@ quran-hub-android/local.properties
 quran-hub-android/**/build/
 quran-hub-android/.idea/
 quran-hub-android/app/src/main/assets/devpack/hafs_layout.db
+quran-hub-android/app/src/main/assets/devpack/warsh_text.db
 quran-hub-android/app/src/main/assets/devpack/fonts/*
 !quran-hub-android/app/src/main/assets/devpack/fonts/p1.ttf
 !quran-hub-android/app/src/main/assets/devpack/fonts/p2.ttf
 !quran-hub-android/app/src/main/assets/devpack/fonts/p3.ttf
+!quran-hub-android/app/src/main/assets/devpack/fonts/warsh.10.ttf
+!quran-hub-android/app/src/main/assets/devpack/fonts/sura_names.ttf

@@ -1,6 +1,9 @@
 package com.quranhub.app.ui.reader
 
+import android.graphics.Paint
+import android.os.Build
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,12 +22,19 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -35,78 +45,133 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.quranhub.app.R
+import com.quranhub.app.data.AyahRef
 import com.quranhub.app.data.DevPack
 import com.quranhub.app.data.LayoutLine
-import com.quranhub.app.data.LayoutStore
+import com.quranhub.app.data.PageGeometry
 import com.quranhub.app.data.PageLayout
+import com.quranhub.app.data.Riwayah
+import com.quranhub.app.ui.localized
 
 /**
- * One mushaf page in Hafs text mode: each line's QPC glyphs drawn with the
- * page's font, all lines at one size (the largest that fits the widest line),
- * right to left, justified on regular pages and centred on pages 1-2.
- * Falls back to a placeholder when the dev pack has no data for the page.
+ * One mushaf page in text mode. Layout comes from [PageGeometry] (shared with
+ * hit testing and highlights): Hafs words are QPC glyph codes drawn with the
+ * page's font; Warsh words are HarfBuzz-shaped glyph ids drawn with the
+ * unmodified KFGQPC Warsh font. Long-press selects an ayah; tap toggles chrome.
  */
 @Composable
-fun MushafPage(page: Int, pack: DevPack, modifier: Modifier = Modifier) {
+fun MushafPage(
+    page: Int,
+    riwayah: Riwayah,
+    pack: DevPack,
+    highlight: AyahRef?,
+    bookmarked: Set<AyahRef>,
+    onTap: () -> Unit,
+    onLongPressAyah: (AyahRef) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val label = stringResource(R.string.page_n, page)
-    val layout = remember(page) { pack.store?.page(page) }
-    val typeface = remember(page) { pack.pageTypeface(page) }
+    val store = pack.store(riwayah)
+    val layout = remember(page, riwayah) { store?.page(page) }
+    val typeface = remember(page, riwayah) {
+        if (riwayah == Riwayah.Hafs) pack.pageTypeface(page) else pack.warshTypeface
+    }
     Box(modifier.fillMaxSize().semantics { contentDescription = label }) {
         if (layout == null || typeface == null) {
-            Placeholder(page)
+            Placeholder(page, riwayah, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
         } else {
-            val page1 = remember { pack.pageTypeface(1) }
-            TextPage(
-                layout = layout,
-                font = FontFamily(typeface),
-                basmalahFont = page1?.let { FontFamily(it) },
-                basmalah = pack.store?.basmalahGlyphs.orEmpty(),
-            )
+            TextPage(layout, riwayah, pack, FontFamily(typeface), highlight, bookmarked, onTap, onLongPressAyah)
         }
     }
 }
 
 @Composable
-private fun TextPage(layout: PageLayout, font: FontFamily, basmalahFont: FontFamily?, basmalah: List<String>) {
+private fun TextPage(
+    layout: PageLayout,
+    riwayah: Riwayah,
+    pack: DevPack,
+    font: FontFamily,
+    highlight: AyahRef?,
+    bookmarked: Set<AyahRef>,
+    onTap: () -> Unit,
+    onLongPressAyah: (AyahRef) -> Unit,
+) {
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
     val ink = MaterialTheme.colorScheme.onBackground
     val accent = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val store = pack.store(riwayah)
+    val hafsPage1 = remember { pack.pageTypeface(1) }
+    val basmalah = remember { pack.hafs?.basmalahGlyphs.orEmpty() }
+    val namesFont = remember { pack.surahNamesTypeface?.let { FontFamily(it) } }
 
     Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 8.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+        BoxWithConstraints(Modifier.weight(1f)) {
             val widthPx = with(density) { maxWidth.toPx() }
             val heightPx = with(density) { maxHeight.toPx() }
+            val insetPx = with(density) { 16.dp.toPx() }
             val geometry = remember(layout, widthPx, heightPx, font) {
-                PageGeometry.compute(layout, widthPx, heightPx, density, measurer, font)
+                val ref = TextStyle(fontFamily = font, fontSize = with(density) { 100f.toSp() })
+                val unit = layout.lines.map { line ->
+                    (line as? LayoutLine.Words)?.words?.map { w ->
+                        w.shaped?.unitWidth ?: (measurer.measure(w.glyph, ref).size.width / 100f)
+                    }.orEmpty()
+                }
+                PageGeometry(layout, unit, widthPx, heightPx, PageGeometry.Metrics(horizontalInset = insetPx))
             }
-            Canvas(Modifier.fillMaxSize()) {
-                geometry.rows.forEach { row ->
-                    when (val line = row.line) {
-                        is LayoutLine.Words -> row.words.forEach { word ->
-                            drawText(word.layout, color = ink, topLeft = Offset(word.x, row.midY - word.layout.size.height / 2f))
-                        }
-                        is LayoutLine.SurahHeader -> {
-                            val h = minOf(row.height * 0.9f, geometry.fontPx * 1.6f)
-                            val top = row.midY - h / 2
-                            drawRoundRect(accent.copy(alpha = 0.08f), Offset(0f, top), Size(widthPx, h), CornerRadius(h / 2))
-                            drawRoundRect(secondary.copy(alpha = 0.7f), Offset(0f, top), Size(widthPx, h), CornerRadius(h / 2), style = Stroke(2f))
-                            val text = measurer.measure(
-                                "سورة ${line.name}",
-                                TextStyle(fontSize = with(density) { (h * 0.45f).toSp() }, fontWeight = FontWeight.SemiBold,
-                                    textDirection = TextDirection.Rtl),
-                            )
-                            drawText(text, color = ink, topLeft = Offset((widthPx - text.size.width) / 2, row.midY - text.size.height / 2f))
-                        }
-                        LayoutLine.Basmalah -> drawBasmalah(this, measurer, density, basmalah, basmalahFont,
-                            geometry.fontPx * 0.9f, widthPx, row.midY, ink)
+            // Text words measured at the final size, once per page/size.
+            val wordLayouts = remember(geometry) {
+                val style = TextStyle(fontFamily = font, fontSize = with(density) { geometry.fontSize.toSp() })
+                geometry.placedWords.filter { it.word.shaped == null }.associate { it to measurer.measure(it.word.glyph, style) }
+            }
+            Canvas(
+                Modifier.fillMaxSize().pointerInput(geometry) {
+                    detectTapGestures(
+                        onTap = { onTap() },
+                        onLongPress = { pos ->
+                            geometry.ayahAt(pos.x, pos.y)?.let {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onLongPressAyah(it)
+                            }
+                        },
+                    )
+                },
+            ) {
+                highlight?.let { ayah ->
+                    geometry.highlightRects(ayah).forEach { r ->
+                        val padY = geometry.lineHeight * 0.06f
+                        drawRoundRect(accent.copy(alpha = 0.22f), Offset(r.left - 6f, r.top + padY),
+                            Size(r.width + 12f, r.height - 2 * padY), CornerRadius(18f))
                     }
+                }
+                wordLayouts.forEach { (placed, text) ->
+                    drawText(text, color = ink, topLeft = Offset(placed.frame.midX - text.size.width / 2f,
+                        placed.frame.midY - text.size.height / 2f))
+                }
+                drawShapedWords(geometry, pack, ink)
+                geometry.rowRects.zip(geometry.rows).forEach { (rect, row) ->
+                    when (row) {
+                        is PageGeometry.Row.SurahHeader -> drawSurahHeader(
+                            measurer, density, row.surah, store?.surahName(row.surah).orEmpty(), namesFont,
+                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, accent, secondary,
+                        )
+                        PageGeometry.Row.Basmalah -> drawBasmalah(
+                            measurer, density, basmalah, hafsPage1?.let { FontFamily(it) },
+                            geometry.fontSize * 0.9f, rect.left, rect.width, rect.midY, ink,
+                        )
+                        is PageGeometry.Row.Words -> Unit
+                    }
+                }
+                bookmarked.forEach { ayah ->
+                    val row = geometry.markerRow(ayah) ?: return@forEach
+                    drawRibbon(accent, row.right + 4f, row.midY - 18f, 14f, 36f)
                 }
             }
         }
         Text(
-            text = layout.page.toString(),
+            text = layout.page.localized(),
             style = MaterialTheme.typography.labelMedium,
             color = secondary,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
@@ -114,21 +179,81 @@ private fun TextPage(layout: PageLayout, font: FontFamily, basmalahFont: FontFam
     }
 }
 
-private fun drawBasmalah(
-    scope: androidx.compose.ui.graphics.drawscope.DrawScope, measurer: TextMeasurer, density: Density,
-    glyphs: List<String>, font: FontFamily?, sizePx: Float, width: Float, midY: Float, color: Color,
-) = with(scope) {
+/** Warsh words: draw HarfBuzz glyph ids directly (API 31+), else lay out the text. */
+private fun DrawScope.drawShapedWords(geometry: PageGeometry, pack: DevPack, ink: Color) {
+    val shaped = geometry.placedWords.filter { it.word.shaped != null }
+    if (shaped.isEmpty()) return
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ink.toArgb()
+        textSize = geometry.fontSize
+        typeface = pack.warshTypeface
+    }
+    val metrics = paint.fontMetrics
+    val font = pack.warshFont
+    drawIntoCanvas { canvas ->
+        for (placed in shaped) {
+            val glyphs = placed.word.shaped ?: continue
+            val baseline = placed.frame.midY - (metrics.ascent + metrics.descent) / 2
+            if (font != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val scale = geometry.fontSize / glyphs.unitsPerEm
+                val positions = FloatArray(glyphs.ids.size * 2)
+                var pen = placed.frame.left
+                for (i in glyphs.ids.indices) {
+                    positions[2 * i] = pen + glyphs.dx[i] * scale
+                    positions[2 * i + 1] = baseline - glyphs.dy[i] * scale
+                    pen += glyphs.advance[i] * scale
+                }
+                canvas.nativeCanvas.drawGlyphs(glyphs.ids, 0, positions, 0, glyphs.ids.size, font, paint)
+            } else {
+                // Android's text stack (HarfBuzz) shapes this font correctly too.
+                paint.textAlign = Paint.Align.CENTER
+                canvas.nativeCanvas.drawText(placed.word.glyph, placed.frame.midX, baseline, paint)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawSurahHeader(
+    measurer: TextMeasurer, density: Density, surah: Int, name: String, namesFont: FontFamily?,
+    left: Float, width: Float, midY: Float, rowHeight: Float, fontSize: Float,
+    ink: Color, accent: Color, secondary: Color,
+) {
+    val h = minOf(rowHeight * 0.92f, fontSize * 1.6f)
+    val top = midY - h / 2
+    drawRoundRect(accent.copy(alpha = 0.07f), Offset(left, top), Size(width, h), CornerRadius(h / 2))
+    drawRoundRect(secondary.copy(alpha = 0.7f), Offset(left, top), Size(width, h), CornerRadius(h / 2), style = Stroke(2.4f))
+    drawRoundRect(secondary.copy(alpha = 0.45f), Offset(left + 10f, top + 8f), Size(width - 20f, h - 16f),
+        CornerRadius((h - 16f) / 2), style = Stroke(1.2f))
+    for (x in listOf(left + h * 0.55f, left + width - h * 0.55f)) {
+        val d = h * 0.16f
+        drawPath(Path().apply {
+            moveTo(x, midY - d); lineTo(x + d, midY); lineTo(x, midY + d); lineTo(x - d, midY); close()
+        }, secondary.copy(alpha = 0.6f))
+    }
+    val text = if (namesFont != null) {
+        measurer.measure(String.format(java.util.Locale.ROOT, "%03d", surah),
+            TextStyle(fontFamily = namesFont, fontSize = with(density) { minOf(h * 1.25f, width * 0.22f).toSp() }))
+    } else {
+        measurer.measure("سورة $name", TextStyle(fontSize = with(density) { (h * 0.45f).toSp() },
+            fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Rtl))
+    }
+    drawText(text, color = ink, topLeft = Offset(left + (width - text.size.width) / 2, midY - text.size.height / 2f))
+}
+
+private fun DrawScope.drawBasmalah(
+    measurer: TextMeasurer, density: Density, glyphs: List<String>, font: FontFamily?,
+    sizePx: Float, left: Float, width: Float, midY: Float, color: Color,
+) {
     if (font == null || glyphs.isEmpty()) {
         val text = measurer.measure("بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
             TextStyle(fontSize = with(density) { (sizePx * 0.65f).toSp() }, textDirection = TextDirection.Rtl))
-        drawText(text, color = color, topLeft = Offset((width - text.size.width) / 2, midY - text.size.height / 2f))
-        return@with
+        drawText(text, color = color, topLeft = Offset(left + (width - text.size.width) / 2, midY - text.size.height / 2f))
+        return
     }
     val style = TextStyle(fontFamily = font, fontSize = with(density) { sizePx.toSp() })
     val parts = glyphs.map { measurer.measure(it, style) }
     val gap = sizePx * 0.18f
-    val total = parts.sumOf { it.size.width } + gap * (parts.size - 1)
-    var x = (width + total) / 2
+    var x = left + (width + parts.sumOf { it.size.width } + gap * (parts.size - 1)) / 2
     for (part in parts) { // right to left
         x -= part.size.width
         drawText(part, color = color, topLeft = Offset(x, midY - part.size.height / 2f))
@@ -136,68 +261,25 @@ private fun drawBasmalah(
     }
 }
 
-/** Where every word goes. Mirrors the iOS PageGeometry. */
-private class PageGeometry(val fontPx: Float, val rows: List<Row>) {
-    class Word(val x: Float, val layout: TextLayoutResult)
-    class Row(val line: LayoutLine, val midY: Float, val height: Float, val words: List<Word>)
-
-    companion object {
-        private const val WORD_GAP = 0.12f
-        private const val MAX_FONT_TO_ROW = 0.62f
-
-        fun compute(
-            layout: PageLayout, width: Float, height: Float, density: Density,
-            measurer: TextMeasurer, font: FontFamily,
-        ): PageGeometry {
-            val opening = layout.page <= 2
-            val rowCount = if (opening) layout.lines.size + 4 else LayoutStore.LINES_PER_PAGE
-            val rowHeight = height / rowCount
-            fun style(px: Float) = TextStyle(fontFamily = font, fontSize = with(density) { px.toSp() })
-
-            // Widths at 100 px, scaled linearly to find the size that fits the widest line.
-            val ref = style(100f)
-            val unit = layout.lines.map { line ->
-                if (line is LayoutLine.Words) line.words.map { measurer.measure(it.glyph, ref).size.width / 100f } else emptyList()
-            }
-            val fits = unit.filter { it.isNotEmpty() }.map { w -> width / (w.sum() + WORD_GAP * (w.size - 1)) }
-            val fontPx = minOf(fits.minOrNull() ?: rowHeight, rowHeight * MAX_FONT_TO_ROW)
-            val final = style(fontPx)
-
-            val blockHeight = rowHeight * layout.lines.size
-            val top = (height - blockHeight) / 2
-            val rows = layout.lines.mapIndexed { index, line ->
-                val midY = top + rowHeight * (index + 0.5f)
-                val words = if (line is LayoutLine.Words) {
-                    val measured = line.words.map { measurer.measure(it.glyph, final) }
-                    val natural = measured.sumOf { it.size.width }.toFloat()
-                    val minGap = fontPx * WORD_GAP
-                    val gaps = maxOf(measured.size - 1, 1)
-                    val spacing = if (opening) minGap else maxOf((width - natural) / gaps, minGap)
-                    val total = natural + spacing * (measured.size - 1)
-                    var x = (width + total) / 2 // first word at the right
-                    measured.map { m ->
-                        x -= m.size.width
-                        Word(x, m).also { x -= spacing }
-                    }
-                } else emptyList()
-                Row(line, midY, rowHeight, words)
-            }
-            return PageGeometry(fontPx, rows)
-        }
-    }
+/** Small bookmark ribbon in the page margin. */
+fun DrawScope.drawRibbon(color: Color, x: Float, y: Float, w: Float, h: Float) {
+    drawPath(Path().apply {
+        moveTo(x, y); lineTo(x + w, y); lineTo(x + w, y + h); lineTo(x + w / 2, y + h - w / 2); lineTo(x, y + h); close()
+    }, color)
 }
 
 @Composable
-private fun Placeholder(page: Int) {
+private fun Placeholder(page: Int, riwayah: Riwayah, modifier: Modifier) {
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(stringResource(R.string.hafs), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(if (riwayah == Riwayah.Hafs) R.string.hafs else R.string.warsh),
+            style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.no_page_data), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(24.dp))
-        Text(page.toString(), style = MaterialTheme.typography.labelMedium)
+        Text(page.localized(), style = MaterialTheme.typography.labelMedium)
     }
 }

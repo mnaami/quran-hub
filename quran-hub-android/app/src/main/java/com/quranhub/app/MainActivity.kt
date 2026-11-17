@@ -17,7 +17,11 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -41,11 +45,17 @@ fun QuranHubApp() {
     val context = LocalContext.current
     val state = remember { AppState(context) }
     val pack = remember { DevPack.get(context) }
+    var bookmarksVersion by remember { mutableIntStateOf(0) }
+    DisposableEffect(pack) {
+        pack.bookmarks.onChange = { bookmarksVersion++ }
+        onDispose { pack.bookmarks.onChange = null }
+    }
     QuranHubTheme(state.theme) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             bottomBar = {
-                NavigationBar {
+                // The reader is full-bleed: the tab bar shows with its chrome.
+                if (state.tab != Tab.Read || state.readerChrome) NavigationBar {
                     TabItem(state, Tab.Read, R.string.tab_read) { Icon(Icons.AutoMirrored.Filled.MenuBook, null) }
                     TabItem(state, Tab.Index, R.string.tab_index) { Icon(Icons.AutoMirrored.Filled.FormatListBulleted, null) }
                     TabItem(state, Tab.Bookmarks, R.string.tab_bookmarks) { Icon(Icons.Filled.Bookmark, null) }
@@ -55,9 +65,10 @@ fun QuranHubApp() {
         ) { padding ->
             val modifier = Modifier.padding(padding)
             when (state.tab) {
-                Tab.Read -> ReaderScreen(state, pack, modifier)
-                Tab.Index -> IndexScreen(state, pack.store, modifier)
-                Tab.Bookmarks -> BookmarksScreen(modifier)
+                // Full-bleed: the chrome overlays the page instead of resizing it.
+                Tab.Read -> ReaderScreen(state, pack, bookmarksVersion, padding.calculateBottomPadding())
+                Tab.Index -> IndexScreen(state, pack.store(state.riwayah), modifier)
+                Tab.Bookmarks -> BookmarksScreen(state, pack, bookmarksVersion, modifier)
                 Tab.Settings -> SettingsScreen(state, modifier)
             }
         }

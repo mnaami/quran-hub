@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -22,32 +24,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.quranhub.app.AppState
 import com.quranhub.app.R
+import com.quranhub.app.ProgressStyle
 import com.quranhub.app.ThemeChoice
+import com.quranhub.app.data.Riwayah
 
 @Composable
 fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    Column(modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
-        Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary)
-        val labels = mapOf(
-            ThemeChoice.System to R.string.theme_system, ThemeChoice.Light to R.string.theme_light,
-            ThemeChoice.Sepia to R.string.theme_sepia, ThemeChoice.Dark to R.string.theme_dark,
-        )
-        ThemeChoice.entries.forEach { choice ->
-            Row(
-                Modifier.fillMaxWidth().selectable(selected = state.theme == choice) { state.updateTheme(choice) }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = state.theme == choice, onClick = null)
-                Text(stringResource(labels.getValue(choice)), modifier = Modifier.padding(start = 12.dp))
-            }
+        Section(R.string.mushaf)
+        Choices(listOf(Riwayah.Hafs to R.string.hafs, Riwayah.Warsh to R.string.warsh), state.riwayah, state::updateRiwayah)
+        if (state.riwayah == Riwayah.Warsh) {
+            Text(stringResource(R.string.warsh_dev_note), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
-        Text(stringResource(R.string.language), style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
+        Section(R.string.theme)
+        Choices(listOf(ThemeChoice.System to R.string.theme_system, ThemeChoice.Light to R.string.theme_light,
+            ThemeChoice.Sepia to R.string.theme_sepia, ThemeChoice.Dark to R.string.theme_dark), state.theme, state::updateTheme)
+        Section(R.string.page_progress_style)
+        Choices(listOf(ProgressStyle.Books to R.string.style_books, ProgressStyle.MushafMap to R.string.style_map,
+            ProgressStyle.Filmstrip to R.string.style_filmstrip), state.progressStyle, state::updateProgressStyle)
+        Section(R.string.language)
         Text(
             stringResource(R.string.change_language),
             color = MaterialTheme.colorScheme.primary,
@@ -62,5 +61,24 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
         )
         Text(stringResource(R.string.language_footer), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Section(title: Int) {
+    Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun <T> Choices(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
+    options.forEach { (value, label) ->
+        Row(
+            Modifier.fillMaxWidth().selectable(selected = selected == value) { onSelect(value) }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selected == value, onClick = null)
+            Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
+        }
     }
 }
