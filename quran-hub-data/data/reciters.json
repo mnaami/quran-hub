@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "note": "DEV ONLY - not licensed for redistribution",
+  "reciters": [
+    {
+      "id": "alafasy",
+      "name_en": "Mishary Rashid Alafasy",
+      "name_ar": "مشاري راشد العفاسي",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Alafasy_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala). SSS001 of other surahs starts at the ayah text. Folder also has SSS000.mp3 for surahs 2-114 except 9 (presumably the per-surah basmala; not ear-checked) and bismillah.mp3 / audhubillah.mp3.",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-17",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "husary",
+      "name_en": "Mahmoud Khalil Al-Husary (Murattal)",
+      "name_ar": "محمود خليل الحصري",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Husary_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "001001.mp3 is the basmala and is byte-identical to bismillah.mp3; 001000.mp3 is byte-identical to audhubillah.mp3 (isti'adha). No SSS000 for other surahs: reuse 001001 (or bismillah.mp3) before surahs 2-114 except 9.",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-17",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "minshawi",
+      "name_en": "Mohamed Siddiq Al-Minshawi (Murattal)",
+      "name_ar": "محمد صديق المنشاوي",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Minshawy_Murattal_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "001001.mp3 is the basmala. SSS000.mp3 exists for every surah except 9 (content not ear-checked; 001000 is longer than the basmala, likely isti'adha). Ignore stray file 000_test_008006.mp3.",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-17",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "abdulbasit",
+      "name_en": "Abdul Basit Abdus Samad (Murattal)",
+      "name_ar": "عبد الباسط عبد الصمد",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/",
+      "bitrate_kbps": 192,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "001001.mp3 is the basmala. SSS000.mp3 exists for all 114 surahs including 9, so SSS000 is not purely a basmala (009000 cannot be one); not ear-checked - safest is to reuse 001001 as the basmala.",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-17",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "abdulbasit_warsh",
+      "name_en": "Abdul Basit Abdus Samad (Warsh)",
+      "name_ar": "عبد الباسط عبد الصمد - ورش",
+      "riwayah": "warsh",
+      "base_url": "https://everyayah.com/data/warsh/warsh_Abdul_Basit_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "warsh",
+      "numbering_exceptions": [
+        "Surah 26: 227 files vs 226 ayat in our Warsh text - one extra split, misalignment starts around ayah ~205-210 (size vs text-length analysis), exact point needs an ear check.",
+        "Surah 67: 30 files (Kufi split) vs 31 ayat in our Warsh text - our 67:9 and 67:10 are both in 067009.mp3; our 67:N (N>=11) is file 067(N-1)."
+      ],
+      "basmala": "No basmala file at all: 001001.mp3 is al-hamdu lillah (Madani count, basmala not an ayah), no SSS000, no bismillah.mp3; SSS001 of other surahs starts at the ayah text. Basmala audio must come from elsewhere or be skipped.",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-17",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "001007.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002285.mp3": "200 audio/mpeg",
+          "002286.mp3": "404",
+          "067030.mp3": "200 audio/mpeg",
+          "067031.mp3": "404"
+        }
+      }
+    },
+    {
+      "id": "aldosary_warsh",
+      "name_en": "Ibrahim Al-Dosary (Warsh)",
+      "name_ar": "إبراهيم الدوسري - ورش",
+      "riwayah": "warsh",
+      "base_url": "https://everyayah.com/data/warsh/warsh_ibrahim_aldosary_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "Files are cut on Kufi/Hafs boundaries: 001001.mp3 is the basmala, 001007.mp3 is the Hafs 1:7 (sirat... dallin). No SSS000 / bismillah files. Needs a Madani->Kufi ayah map to play against our 6214-ayah Warsh text.",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-17",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "001007.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002285.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "067030.mp3": "200 audio/mpeg",
+          "067031.mp3": "404"
+        }
+      }
+    },
+    {
+      "id": "aljazaery_warsh",
+      "name_en": "Yassin Al-Jazaery (Warsh)",
+      "name_ar": "ياسين الجزائري - ورش",
+      "riwayah": "warsh",
+      "base_url": "https://everyayah.com/data/warsh/warsh_yassin_al_jazaery_64kbps/",
+      "bitrate_kbps": 64,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "Files are cut on Kufi/Hafs boundaries (6236 files). 001000.mp3 exists (content not ear-checked). Pause analysis suggests SSS001 of other surahs begins with the basmala (002001 = ~3.6s phrase + alif-lam-mim). Needs a Madani->Kufi ayah map.",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-17",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "001007.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002285.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "067030.mp3": "200 audio/mpeg",
+          "067031.mp3": "404"
+        }
+      }
+    }
+  ]
+}
