@@ -4,6 +4,8 @@ import SwiftUI
 struct RootView: View {
     @State private var router = Router()
     @Environment(AppSettings.self) private var settings
+    @Environment(PackManager.self) private var packs
+    @State private var showsWelcome = false
 
     var body: some View {
         @Bindable var router = router
@@ -26,6 +28,17 @@ struct RootView: View {
                 .tag(Router.Tab.settings)
         }
         .environment(router)
+        .sheet(isPresented: $showsWelcome) {
+            WelcomeDownloadView()
+                .presentationDetents([.large])
+        }
+        .task {
+            // First launch, nothing downloaded yet: offer the riwayah download.
+            if !settings.didShowWelcome && packs.storage.installed.isEmpty
+                && !UserDefaults.standard.bool(forKey: "debug.skipWelcome") {
+                showsWelcome = true
+            }
+        }
         #if DEBUG
         .task { applyDebugLaunchArguments() }
         #endif

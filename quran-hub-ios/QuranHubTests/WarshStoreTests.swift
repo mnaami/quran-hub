@@ -76,7 +76,7 @@ final class WarshStoreTests: XCTestCase {
     }
 
     func testWordsWithoutNumberForCopy() throws {
-        let words = try store().ayahWords(AyahRef(surah: 112, ayah: 1))
+        let words = try store().ayahWords(AyahRef(surah: 1, ayah: 2)) // in the bundled pages 1-3 sample
         XCTAssertFalse(words.isEmpty)
         XCTAssertFalse(words.joined().contains { "٠١٢٣٤٥٦٧٨٩".contains($0) })
         XCTAssertEqual(WarshStore.wordsWithoutNumber("قُلْ هُوَ\u{00A0}١"), ["قُلْ", "هُوَ"])

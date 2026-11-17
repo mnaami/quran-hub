@@ -10,15 +10,18 @@ import UIKit
 /// breaks by balancing word widths (see `WarshLineBreaker`).
 final class WarshStore: MushafStore, @unchecked Sendable {
     /// The full pack installed by install_devpack.sh, else the committed pages 1-3 sample.
-    static let devPack: WarshStore? = {
-        for name in ["warsh_text", "warsh_text_sample"] {
-            if let url = Bundle.main.url(forResource: name, withExtension: "db"),
-               let store = try? WarshStore(url: url) {
-                return store
-            }
+    /// The Warsh store: the downloaded `warsh-text` pack when installed, else a
+    /// bundled dev pack (full, or the pages 1-3 sample as an offline fallback).
+    static var devPack: WarshStore? { Mushaf.warsh }
+
+    static func openBest() -> WarshStore? {
+        let candidates = [PackStorage.shared.file(named: "warsh_text.db", kind: "text")]
+            + ["warsh_text", "warsh_text_sample"].map { Bundle.main.url(forResource: $0, withExtension: "db") }
+        for case let url? in candidates {
+            if let store = try? WarshStore(url: url) { return store }
         }
         return nil
-    }()
+    }
 
     static let fontResource = "warsh.10"
 
@@ -103,7 +106,7 @@ final class WarshStore: MushafStore, @unchecked Sendable {
     }
 
     func fontName(forPage page: Int) -> String? {
-        PageFontLoader.postScriptName(resource: Self.fontResource)
+        PageFontLoader.postScriptName(file: "\(Self.fontResource).ttf", packKind: "text")
     }
 
     /// Words of the ayah without the trailing ayah number.

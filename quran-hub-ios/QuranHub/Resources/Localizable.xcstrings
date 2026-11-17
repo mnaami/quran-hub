@@ -2,6 +2,16 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "%@ in total": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ إجمالًا"
+          }
+        }
+      }
+    },
     "%lld ayat": {
       "localizations": {
         "ar": {
@@ -18,6 +28,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld صفحات متبقية في السورة"
+          }
+        }
+      }
+    },
+    "%lld%% of %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld٪ من %@"
           }
         }
       }
@@ -92,12 +112,72 @@
         }
       }
     },
+    "Can't reach the download server": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الوصول إلى خادم التنزيل"
+          }
+        }
+      }
+    },
+    "Can't reach the download server. You can download later in Settings › Downloads.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الوصول إلى خادم التنزيل. يمكنك التنزيل لاحقًا من الإعدادات › التنزيلات."
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء"
+          }
+        }
+      }
+    },
+    "Cancel downloads": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء التنزيلات"
+          }
+        }
+      }
+    },
     "Change app language": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تغيير لغة التطبيق"
+          }
+        }
+      }
+    },
+    "Choose your mushaf. It downloads once and then works offline.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر مصحفك. يُنزَّل مرة واحدة ثم يعمل دون اتصال."
+          }
+        }
+      }
+    },
+    "Connect to the internet and open Settings › Downloads.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصل بالإنترنت وافتح الإعدادات › التنزيلات."
           }
         }
       }
@@ -132,12 +212,112 @@
         }
       }
     },
+    "Delete": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف"
+          }
+        }
+      }
+    },
+    "Delete %@ downloads": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف تنزيلات %@"
+          }
+        }
+      }
+    },
+    "Delete downloaded pages?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف الصفحات المنزّلة؟"
+          }
+        }
+      }
+    },
     "Display": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "طريقة العرض"
+          }
+        }
+      }
+    },
+    "Download": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل"
+          }
+        }
+      }
+    },
+    "Download all (%@)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل الكل (%@)"
+          }
+        }
+      }
+    },
+    "Download failed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فشل التنزيل"
+          }
+        }
+      }
+    },
+    "Downloaded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التنزيل"
+          }
+        }
+      }
+    },
+    "Downloading this page…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تنزيل هذه الصفحة…"
+          }
+        }
+      }
+    },
+    "Downloads": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنزيلات"
+          }
+        }
+      }
+    },
+    "Failed: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فشل: %@"
           }
         }
       }
@@ -202,6 +382,16 @@
         }
       }
     },
+    "Installing…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التثبيت…"
+          }
+        }
+      }
+    },
     "Juz": {
       "localizations": {
         "ar": {
@@ -228,6 +418,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "آخر صفحة في السورة"
+          }
+        }
+      }
+    },
+    "Later": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لاحقًا"
           }
         }
       }
@@ -262,6 +462,26 @@
         }
       }
     },
+    "Madinah mushaf, read in most of the world": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مصحف المدينة، يُقرأ في معظم أنحاء العالم"
+          }
+        }
+      }
+    },
+    "Madinah mushaf, read in North and West Africa": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مصحف المدينة، يُقرأ في شمال أفريقيا وغربها"
+          }
+        }
+      }
+    },
     "Makki": {
       "localizations": {
         "ar": {
@@ -272,12 +492,32 @@
         }
       }
     },
+    "Manifest URL": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رابط ملف البيان"
+          }
+        }
+      }
+    },
     "Mushaf": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "المصحف"
+          }
+        }
+      }
+    },
+    "Mushaf data not downloaded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُنزَّل المصحف بعد"
           }
         }
       }
@@ -342,12 +582,32 @@
         }
       }
     },
+    "Page fonts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خطوط الصفحات"
+          }
+        }
+      }
+    },
     "Page progress style": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "شكل شريط التقدم"
+          }
+        }
+      }
+    },
+    "Pages 1-3 are always available offline. Downloads continue in the background.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفحات ١-٣ متاحة دائمًا دون اتصال. يستمر التنزيل في الخلفية."
           }
         }
       }
@@ -422,6 +682,26 @@
         }
       }
     },
+    "Shared": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشترك"
+          }
+        }
+      }
+    },
+    "Storage": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التخزين"
+          }
+        }
+      }
+    },
     "Surah name or number": {
       "localizations": {
         "ar": {
@@ -482,6 +762,66 @@
         }
       }
     },
+    "Try again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أعد المحاولة"
+          }
+        }
+      }
+    },
+    "Update": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث"
+          }
+        }
+      }
+    },
+    "Update all (%@)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث الكل (%@)"
+          }
+        }
+      }
+    },
+    "Update available · %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتوفر تحديث · %@"
+          }
+        }
+      }
+    },
+    "Used": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المستخدم"
+          }
+        }
+      }
+    },
+    "Waiting…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في الانتظار…"
+          }
+        }
+      }
+    },
     "Warsh": {
       "localizations": {
         "ar": {
@@ -492,12 +832,32 @@
         }
       }
     },
+    "Welcome to Quran Hub": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرحبًا بك في Quran Hub"
+          }
+        }
+      }
+    },
     "Western (123)": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "غربية (123)"
+          }
+        }
+      }
+    },
+    "You can download them again at any time.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك تنزيلها مجددًا في أي وقت."
           }
         }
       }

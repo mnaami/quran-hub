@@ -24,30 +24,34 @@ Then pick an iPhone simulator and run (Cmd+R). Run tests with Cmd+U.
 
 ### Mushaf data (dev only)
 
-Out of the box the app has a small committed sample (Hafs pages 1-3, plus the
-surah and juz index). Other pages show a placeholder. To get all 604 pages,
-build and install the full dev pack (about 205 MB: 200 MB of fonts plus a
-5.6 MB database; git-ignored):
+The app bundles only a small offline sample (Hafs and Warsh pages 1-3, plus the
+surah and juz index). Everything else comes as **downloadable resource packs**
+(Settings › Downloads, and a prompt on first launch). For development, build
+the packs and run the local server (see `quran-hub-server/README.md`):
 
 ```sh
-cd ../quran-hub-data
-/usr/bin/python3 scripts/build_hafs_layout.py --pages 1-604
-scripts/install_devpack.sh
-cd ../quran-hub-ios && xcodegen generate
+cd ../quran-hub-data && /usr/bin/python3 scripts/build_packs.py
+cd ../quran-hub-server && /usr/bin/python3 dev_server.py     # http://127.0.0.1:8080
 ```
 
-This data is for development only and must not ship; see `QuranHub/Resources/DevPack/README.md`.
+The simulator reaches it at `http://localhost:8080/manifest.json` (the debug
+default; change it in Settings › Downloads). Downloads use a background
+URLSession, resume after interruption, are verified with SHA-256 and unpacked
+into Application Support. This data is for development only and must not ship;
+see `QuranHub/Resources/DevPack/README.md`.
 
 ## Structure
 
 ```
 QuranHub/
   App/         App entry point, tab navigation, Router (shared navigation state)
-  Core/        Models, AppSettings, LayoutStore (SQLite page layout), PageFontLoader
+  Core/        Models, AppSettings, LayoutStore / WarshStore (SQLite), PageFontLoader
+    Packs/     PackManager (downloads), PackStorage (install, sha256), ZipArchive
   Features/
     Reader/    Full-screen mushaf reader (right-to-left paging) and page view
     Index/     Surah / juz index with search (Hafs)
-    Settings/  Riwayah, display mode, theme
+    Settings/  Riwayah, display mode, theme, numbers, progress style
+    Downloads/ Settings › Downloads and the first-launch prompt
   Resources/   Assets, String Catalog (en, ar), DevPack (dev-only layout data and fonts)
 QuranHubTests/ Unit tests
 ```

@@ -58,7 +58,11 @@ private struct MushafPageContent: View {
         _bookmarks = Query(filter: #Predicate<Bookmark> { $0.page == pageNumber && $0.riwayah == key })
     }
 
+    @Environment(PackManager.self) private var packs
+
     var body: some View {
+        // Reading `packs.revision` re-renders the page when a pack is installed.
+        let _ = packs.revision
         if mode == .text,
            let store = Mushaf.store(for: riwayah),
            let layout = store.page(pageNumber),
@@ -69,6 +73,8 @@ private struct MushafPageContent: View {
                            highlight: highlight,
                            bookmarked: Set(bookmarks.map(\.ayahRef)),
                            onLongPressAyah: onLongPressAyah)
+        } else if mode == .text {
+            MissingPageView(page: pageNumber, riwayah: riwayah)
         } else {
             placeholder
         }
@@ -77,7 +83,7 @@ private struct MushafPageContent: View {
     private var placeholder: some View {
         VStack(spacing: 12) {
             Spacer()
-            Image(systemName: mode == .text ? "textformat" : "photo")
+            Image(systemName: "photo")
                 .font(.system(size: 40, weight: .light))
                 .foregroundStyle(.secondary)
             Text(riwayah.localizedName)
@@ -86,6 +92,65 @@ private struct MushafPageContent: View {
                 .foregroundStyle(.secondary)
             Spacer()
             PageNumber(page: pageNumber)
+        }
+    }
+}
+
+/// Shown for a page whose data isn't downloaded yet: fetches the packs it
+/// needs ahead of everything else and shows their progress.
+private struct MissingPageView: View {
+    let page: Int
+    let riwayah: Riwayah
+    @Environment(PackManager.self) private var packs
+
+    var body: some View {
+        let needed = packs.requiredPacks(page: page, riwayah: riwayah).filter { !packs.isInstalled($0.id) }
+        let progress = needed.isEmpty ? nil : needed.map { fraction(packs.state(of: $0.id)) }.reduce(0, +) / Double(needed.count)
+        let failed = needed.contains { if case .failed = packs.state(of: $0.id) { return true }; return false }
+        VStack(spacing: 16) {
+            Spacer()
+            ZStack {
+                Circle().stroke(.secondary.opacity(0.18), lineWidth: 4)
+                Circle()
+                    .trim(from: 0, to: progress ?? 0)
+                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.easeOut(duration: 0.25), value: progress)
+                Image(systemName: failed ? "exclamationmark.icloud" : "arrow.down")
+                    .font(.title2.weight(.medium))
+                    .foregroundStyle(failed ? Color.orange : Color.accentColor)
+            }
+            .frame(width: 64, height: 64)
+            if packs.packs.isEmpty {
+                Text("Mushaf data not downloaded")
+                    .font(.headline)
+                Text("Connect to the internet and open Settings › Downloads.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text(failed ? "Download failed" : "Downloading this page…")
+                    .font(.headline)
+                if failed {
+                    Button("Try again") { packs.ensure(page: page, riwayah: riwayah) }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
+            Spacer()
+            PageNumber(page: page)
+        }
+        .padding(.horizontal, 32)
+        .task(id: packs.packs.count) {
+            if packs.manifest == nil { await packs.loadManifest() }
+            packs.ensure(page: page, riwayah: riwayah)
+        }
+    }
+
+    private func fraction(_ state: PackManager.State) -> Double {
+        switch state {
+        case .downloading(let f): return f
+        case .installing, .installed: return 1
+        default: return 0
         }
     }
 }

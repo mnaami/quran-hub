@@ -3,9 +3,9 @@
 downloads), ETag / Last-Modified (so clients can validate a resume), HEAD and
 basic access logging. Serves ./public by default.
 
-DEV ONLY - the packs contain unlicensed Quran data; bind to your LAN only.
+DEV ONLY - the packs contain unlicensed Quran data; it binds to localhost by default.
 
-    /usr/bin/python3 dev_server.py                 # 0.0.0.0:8080
+    /usr/bin/python3 dev_server.py                 # 127.0.0.1:8080
     /usr/bin/python3 dev_server.py --port 9000 --dir public
     /usr/bin/python3 dev_server.py --throttle 2    # simulate a slow link (MB/s)
 """
@@ -28,6 +28,10 @@ CHUNK = 64 * 1024
 
 class RangeHandler(SimpleHTTPRequestHandler):
     throttle_bps = 0  # bytes per second, 0 = unlimited
+
+    def log_request(self, code="-", size="-"):
+        rng = self.headers.get("Range")
+        self.log_message('"%s" %s %s%s', self.requestline, str(code), str(size), f" range={rng}" if rng else "")
 
     def end_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -109,7 +113,8 @@ class RangeHandler(SimpleHTTPRequestHandler):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--host", default="0.0.0.0")
+    # Localhost by default: the packs hold unlicensed data. Use --host 0.0.0.0 only on a trusted LAN.
+    ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--dir", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "public"))
     ap.add_argument("--throttle", type=float, default=0, help="limit to N MB/s per download")

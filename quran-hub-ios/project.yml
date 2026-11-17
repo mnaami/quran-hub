@@ -17,6 +17,14 @@ targets:
       - path: QuranHub
         excludes:
           - "**/README.md"
+    info:
+      path: QuranHub/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Dev pack server on the Mac / LAN (http). Release builds will use an HTTPS CDN.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.quranhub.app

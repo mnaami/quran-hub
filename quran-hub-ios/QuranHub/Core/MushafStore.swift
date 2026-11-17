@@ -41,9 +41,39 @@ extension MushafStore {
 enum Mushaf {
     static func store(for riwayah: Riwayah) -> MushafStore? {
         switch riwayah {
-        case .hafs: return LayoutStore.hafsDevPack
-        case .warsh: return WarshStore.devPack
+        case .hafs: return hafs
+        case .warsh: return warsh
         }
+    }
+
+    // Recursive: opening the Warsh store reads surah meanings from the Hafs store.
+    private static let lock = NSRecursiveLock()
+    private static var hafsCache: LayoutStore??
+    private static var warshCache: WarshStore??
+
+    static var hafs: LayoutStore? {
+        lock.lock(); defer { lock.unlock() }
+        if let hafsCache { return hafsCache }
+        let store = LayoutStore.openBest()
+        hafsCache = .some(store)
+        return store
+    }
+
+    static var warsh: WarshStore? {
+        lock.lock(); defer { lock.unlock() }
+        if let warshCache { return warshCache }
+        let store = WarshStore.openBest()
+        warshCache = .some(store)
+        return store
+    }
+
+    /// Reopen the stores (after packs are installed or removed).
+    static func invalidate() {
+        lock.lock()
+        hafsCache = nil
+        warshCache = nil
+        lock.unlock()
+        PageFontLoader.invalidate()
     }
 }
 

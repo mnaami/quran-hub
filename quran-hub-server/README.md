@@ -53,7 +53,7 @@ cd quran-hub-data
 /usr/bin/python3 -m unittest tests.test_packs      # sizes, sha256, zip contents, page coverage
 
 cd ../quran-hub-server
-/usr/bin/python3 dev_server.py                     # http://0.0.0.0:8080/manifest.json
+/usr/bin/python3 dev_server.py                     # http://127.0.0.1:8080/manifest.json (localhost only)
 /usr/bin/python3 dev_server.py --throttle 1        # 1 MB/s, to watch progress and resume
 /usr/bin/python3 -m unittest test_dev_server       # Range / If-Range / 416 behaviour
 ```
@@ -63,7 +63,9 @@ Pointing the apps at it:
 - **iOS simulator:** `http://localhost:8080/manifest.json` (the default in debug builds).
 - **Android emulator:** `http://10.0.2.2:8080/manifest.json`.
 - **A phone over USB:** `adb reverse tcp:8080 tcp:8080`, then `http://127.0.0.1:8080/manifest.json`
-  (the Android default). Or use the Mac's LAN address, e.g.
+  (the Android default). This keeps the server on localhost.
+- **Over Wi-Fi (not recommended while the data is unlicensed):** start with
+  `--host 0.0.0.0` on a trusted network and enter the Mac's LAN address, e.g.
   `http://192.168.1.20:8080/manifest.json`, in Settings › Downloads › Server
   (the Mac firewall must allow incoming connections for Python).
 

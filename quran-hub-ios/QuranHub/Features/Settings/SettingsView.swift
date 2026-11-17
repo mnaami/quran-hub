@@ -2,11 +2,13 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
+    /// `-debug.openDownloads 1` (screenshots / UI checks) opens Settings › Downloads.
+    @State private var path: [String] = UserDefaults.standard.bool(forKey: "debug.openDownloads") ? ["downloads"] : []
 
     var body: some View {
         @Bindable var settings = settings
 
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Section("Mushaf") {
                     Picker("Riwayah", selection: $settings.riwayah) {
@@ -14,6 +16,11 @@ struct SettingsView: View {
                     }
                     Picker("Display", selection: $settings.mode) {
                         ForEach(MushafMode.allCases) { Text($0.localizedName).tag($0) }
+                    }
+                }
+                Section {
+                    NavigationLink(value: "downloads") {
+                        Label("Downloads", systemImage: "arrow.down.circle")
                     }
                 }
                 Section("Appearance") {
@@ -38,10 +45,11 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .navigationDestination(for: String.self) { _ in DownloadsView() }
         }
     }
 }
 
 #Preview {
-    SettingsView().environment(AppSettings())
+    SettingsView().environment(AppSettings()).environment(PackManager.shared)
 }

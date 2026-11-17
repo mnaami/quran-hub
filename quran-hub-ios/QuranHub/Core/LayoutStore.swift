@@ -97,15 +97,18 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
     /// The dev-only Hafs pack bundled under Resources/DevPack, if present:
     /// the full pack installed by quran-hub-data/scripts/install_devpack.sh,
     /// else the committed pages 1-3 sample.
-    static let hafsDevPack: LayoutStore? = {
-        for name in ["hafs_layout", "hafs_layout_sample"] {
-            if let url = Bundle.main.url(forResource: name, withExtension: "db"),
-               let store = try? LayoutStore(url: url) {
-                return store
-            }
+    /// The Hafs store: the downloaded `hafs-layout` pack when installed, else a
+    /// bundled dev pack (full, or the pages 1-3 sample as an offline fallback).
+    static var hafsDevPack: LayoutStore? { Mushaf.hafs }
+
+    static func openBest() -> LayoutStore? {
+        let candidates = [PackStorage.shared.file(named: "hafs_layout.db", kind: "layout")]
+            + ["hafs_layout", "hafs_layout_sample"].map { Bundle.main.url(forResource: $0, withExtension: "db") }
+        for case let url? in candidates {
+            if let store = try? LayoutStore(url: url) { return store }
         }
         return nil
-    }()
+    }
 
     private var db: OpaquePointer?
     private let lock = NSLock()
