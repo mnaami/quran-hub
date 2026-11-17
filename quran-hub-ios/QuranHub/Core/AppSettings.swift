@@ -1,0 +1,63 @@
+import SwiftUI
+import Observation
+
+/// User preferences, persisted in UserDefaults.
+@Observable
+final class AppSettings {
+    enum Theme: String, CaseIterable, Identifiable {
+        case system, light, sepia, dark
+        var id: String { rawValue }
+
+        var colorScheme: ColorScheme? {
+            switch self {
+            case .system: return nil
+            case .light, .sepia: return .light
+            case .dark: return .dark
+            }
+        }
+
+        var localizedName: LocalizedStringResource {
+            switch self {
+            case .system: return "System"
+            case .light: return "Light"
+            case .sepia: return "Sepia"
+            case .dark: return "Dark"
+            }
+        }
+    }
+
+    private let defaults: UserDefaults
+
+    var riwayah: Riwayah { didSet { defaults.set(riwayah.rawValue, forKey: Keys.riwayah) } }
+    var mode: MushafMode { didSet { defaults.set(mode.rawValue, forKey: Keys.mode) } }
+    var theme: Theme { didSet { defaults.set(theme.rawValue, forKey: Keys.theme) } }
+    /// Last page read, per riwayah.
+    var lastPage: [Riwayah: Int] { didSet { saveLastPage() } }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        riwayah = Riwayah(rawValue: defaults.string(forKey: Keys.riwayah) ?? "") ?? .hafs
+        mode = MushafMode(rawValue: defaults.string(forKey: Keys.mode) ?? "") ?? .text
+        theme = Theme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
+        let stored = defaults.dictionary(forKey: Keys.lastPage) as? [String: Int] ?? [:]
+        lastPage = Dictionary(uniqueKeysWithValues: stored.compactMap { key, value in
+            Riwayah(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    func currentPage(for riwayah: Riwayah) -> Int {
+        min(max(lastPage[riwayah] ?? 1, 1), riwayah.pageCount)
+    }
+
+    private func saveLastPage() {
+        let dict = Dictionary(uniqueKeysWithValues: lastPage.map { ($0.key.rawValue, $0.value) })
+        defaults.set(dict, forKey: Keys.lastPage)
+    }
+
+    private enum Keys {
+        static let riwayah = "settings.riwayah"
+        static let mode = "settings.mode"
+        static let theme = "settings.theme"
+        static let lastPage = "reading.lastPage"
+    }
+}
