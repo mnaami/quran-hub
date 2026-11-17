@@ -74,12 +74,33 @@ private struct MushafTextPage: View {
     init(layout: PageLayout, fontName: String) {
         self.layout = layout
         self.fontName = fontName
+        unitWidths = Self.measure(layout, fontName: fontName)
+    }
+
+    /// Glyph measurements per page, kept so swiping back and forth (and parent
+    /// re-renders) don't measure the same page again.
+    private static let widthCache: NSCache<NSNumber, Box> = {
+        let cache = NSCache<NSNumber, Box>()
+        cache.countLimit = 40
+        return cache
+    }()
+
+    private final class Box {
+        let value: [[CGFloat]]
+        init(_ value: [[CGFloat]]) { self.value = value }
+    }
+
+    private static func measure(_ layout: PageLayout, fontName: String) -> [[CGFloat]] {
+        let key = NSNumber(value: layout.page)
+        if let cached = widthCache.object(forKey: key) { return cached.value }
         let reference: CGFloat = 100
         let font = UIFont(name: fontName, size: reference) ?? .systemFont(ofSize: reference)
-        unitWidths = layout.lines.map { line in
+        let widths = layout.lines.map { line -> [CGFloat] in
             guard case .words(let words) = line else { return [] }
             return words.map { ($0.glyph as NSString).size(withAttributes: [.font: font]).width / reference }
         }
+        widthCache.setObject(Box(widths), forKey: key)
+        return widths
     }
 
     private var isOpeningPage: Bool { layout.page <= 2 }

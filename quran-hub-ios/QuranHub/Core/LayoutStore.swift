@@ -23,6 +23,29 @@ enum LayoutLine: Hashable {
     case basmalah
 }
 
+struct SurahInfo: Hashable, Identifiable {
+    let number: Int
+    let nameArabic: String
+    /// English transliteration, e.g. "Al-Fatihah".
+    let nameSimple: String
+    /// English meaning, e.g. "The Opener".
+    let translatedName: String
+    let isMadani: Bool
+    let versesCount: Int
+    /// Nil when the pack has no layout for the surah's first page.
+    let startPage: Int?
+
+    var id: Int { number }
+}
+
+struct JuzInfo: Hashable, Identifiable {
+    let number: Int
+    let startPage: Int
+    let start: AyahRef
+
+    var id: Int { number }
+}
+
 struct PageLayout: Hashable {
     let page: Int
     /// Index 0 is line 1, at the top of the page.
@@ -39,15 +62,26 @@ final class LayoutStore: @unchecked Sendable {
     /// Lines on a regular Madinah page. Pages 1 and 2 are shorter.
     static let linesPerPage = 15
 
-    /// The dev-only Hafs pack bundled under Resources/DevPack, if present.
+    /// The dev-only Hafs pack bundled under Resources/DevPack, if present:
+    /// the full pack installed by quran-hub-data/scripts/install_devpack.sh,
+    /// else the committed pages 1-3 sample.
     static let hafsDevPack: LayoutStore? = {
-        guard let url = Bundle.main.url(forResource: "hafs_layout", withExtension: "db") else { return nil }
-        return try? LayoutStore(url: url)
+        for name in ["hafs_layout", "hafs_layout_sample"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "db"),
+               let store = try? LayoutStore(url: url) {
+                return store
+            }
+        }
+        return nil
     }()
 
     private var db: OpaquePointer?
     private let lock = NSLock()
     private var surahNames: [Int: (name: String, basmalah: Bool)] = [:]
+    /// Pages already read; nil entries mean "no data for this page".
+    private var pageCache: [Int: PageLayout?] = [:]
+    private(set) var surahs: [SurahInfo] = []
+    private(set) var juz: [JuzInfo] = []
 
     init(url: URL) throws {
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
@@ -56,18 +90,49 @@ final class LayoutStore: @unchecked Sendable {
             sqlite3_close(db)
             throw LayoutStoreError.open(message)
         }
-        try query("SELECT surah, name_arabic, bismillah_pre FROM surahs") { stmt in
-            surahNames[Int(sqlite3_column_int(stmt, 0))] =
-                (Self.text(stmt, 1) ?? "", sqlite3_column_int(stmt, 2) != 0)
+        var surahs: [SurahInfo] = []
+        var juz: [JuzInfo] = []
+        let surahSQL = """
+            SELECT number, name_arabic, name_simple, translated_name_en, revelation_place,
+                   verses_count, bismillah_pre, start_page
+            FROM surahs ORDER BY number
+            """
+        try query(surahSQL) { stmt in
+            surahs.append(SurahInfo(
+                number: Int(sqlite3_column_int(stmt, 0)),
+                nameArabic: Self.text(stmt, 1) ?? "",
+                nameSimple: Self.text(stmt, 2) ?? "",
+                translatedName: Self.text(stmt, 3) ?? "",
+                isMadani: Self.text(stmt, 4) == "madinah",
+                versesCount: Int(sqlite3_column_int(stmt, 5)),
+                startPage: sqlite3_column_type(stmt, 7) == SQLITE_NULL ? nil : Int(sqlite3_column_int(stmt, 7))))
+            surahNames[surahs.last!.number] = (surahs.last!.nameArabic, sqlite3_column_int(stmt, 6) != 0)
         }
+        try query("SELECT number, start_page, start_surah, start_ayah FROM juz ORDER BY number") { stmt in
+            juz.append(JuzInfo(
+                number: Int(sqlite3_column_int(stmt, 0)),
+                startPage: Int(sqlite3_column_int(stmt, 1)),
+                start: AyahRef(surah: Int(sqlite3_column_int(stmt, 2)), ayah: Int(sqlite3_column_int(stmt, 3)))))
+        }
+        self.surahs = surahs
+        self.juz = juz
     }
 
     deinit { sqlite3_close(db) }
 
     func surahName(_ surah: Int) -> String? { surahNames[surah]?.name }
 
-    /// Lines for `page`, or nil if the pack has no data for it.
+    /// Lines for `page`, or nil if the pack has no data for it. Cached.
     func page(_ page: Int) -> PageLayout? {
+        lock.lock()
+        if let cached = pageCache[page] { lock.unlock(); return cached }
+        lock.unlock()
+        let layout = loadPage(page)
+        lock.lock(); pageCache[page] = .some(layout); lock.unlock()
+        return layout
+    }
+
+    private func loadPage(_ page: Int) -> PageLayout? {
         var byLine: [Int: [LayoutWord]] = [:]
         let sql = """
             SELECT line, position, surah, ayah, word_index, glyph_code, char_type, text_uthmani

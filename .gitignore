@@ -10,3 +10,10 @@ __pycache__/
 *.pyc
 # Data pipeline output (regenerate with scripts/build_hafs_layout.py)
 quran-hub-data/out/
+# Full dev pack installed by quran-hub-data/scripts/install_devpack.sh (large, dev-only).
+# Only the pages 1-3 sample (hafs_layout_sample.db + p1-p3 fonts) is committed.
+quran-hub-ios/QuranHub/Resources/DevPack/hafs_layout.db
+quran-hub-ios/QuranHub/Resources/DevPack/fonts/*
+!quran-hub-ios/QuranHub/Resources/DevPack/fonts/p1.ttf
+!quran-hub-ios/QuranHub/Resources/DevPack/fonts/p2.ttf
+!quran-hub-ios/QuranHub/Resources/DevPack/fonts/p3.ttf
