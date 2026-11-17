@@ -11,17 +11,23 @@
 ## Hafs page layout (QPC V2)
 
 ```bash
-python3 scripts/build_hafs_layout.py               # pages 1-3 (default)
-python3 scripts/build_hafs_layout.py --pages 1-604 # all pages
-python3 -m unittest discover -s tests              # sanity checks
+/usr/bin/python3 scripts/build_hafs_layout.py               # pages 1-3 (default)
+/usr/bin/python3 scripts/build_hafs_layout.py --pages 1-604 # all pages
+/usr/bin/python3 -m unittest discover -s tests              # sanity checks
+scripts/install_devpack.sh                                  # copy into the iOS app
 ```
 
 No third-party dependencies (Python 3.9+ standard library only).
 
+The script waits `--delay` seconds (default 0.3) after each request and retries
+failures with backoff. API responses are cached in `out/cache/` and fonts are
+kept in `out/fonts/`, so re-running after an interruption resumes where it
+stopped and only rebuilds the DB (a few seconds).
+
 Sources:
 
 - Words: `https://api.quran.com/api/v4/verses/by_page/{page}?words=true&word_fields=code_v2,page_number,line_number,text_uthmani&per_page=all`
-- Surah names: `https://api.quran.com/api/v4/chapters`
+- Surahs: `https://api.quran.com/api/v4/chapters`
 - Fonts: `https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p{page}.ttf`
 
 Output (`out/`, git-ignored):
@@ -32,11 +38,32 @@ Output (`out/`, git-ignored):
     `position` is the order on the line, `word_index` the word's position in its ayah,
     `glyph_code` is QPC V2 `code_v2` and must be drawn with font `p{page}`,
     `char_type` is `word` or `end` (ayah-number marker).
-  - `surahs(surah, name_arabic, name_simple, bismillah_pre)`: used to draw surah headers.
+    An ayah that runs over two pages has each word only on the page it is printed on.
+  - `surahs(number, name_arabic, name_simple, translated_name_en, revelation_place,
+    verses_count, bismillah_pre, start_page)`; `start_page` is NULL if that page was not built.
+  - `juz(number, start_page, start_surah, start_ayah)`; only juz whose start could be
+    confirmed from the pages built.
 - `fonts/p{page}.ttf`
+- `cache/` raw API responses
 
 Lines that have no words (surah headers and basmalah lines) are not in `words`.
 The reader fills them in from where the next surah starts.
+
+## Installing into the iOS app
+
+`scripts/install_devpack.sh` copies `out/hafs_layout.db` and `out/fonts/*.ttf` into
+`quran-hub-ios/QuranHub/Resources/DevPack/`. Run `xcodegen generate` in
+`quran-hub-ios` afterwards so Xcode picks up the fonts. The full pack is
+git-ignored: only a small sample is committed (`hafs_layout_sample.db` with
+pages 1-3 plus the full surah and juz tables, and fonts p1-p3), and the app
+shows its placeholder for any page that has no data. To rebuild the sample from
+a full build:
+
+```bash
+cp out/hafs_layout.db /tmp/sample.db
+sqlite3 /tmp/sample.db "DELETE FROM words WHERE page > 3; DELETE FROM pages WHERE page > 3; VACUUM;"
+cp /tmp/sample.db ../quran-hub-ios/QuranHub/Resources/DevPack/hafs_layout_sample.db
+```
 
 Note: with the python.org build of Python on macOS, HTTPS fails with
 `CERTIFICATE_VERIFY_FAILED` until you run its "Install Certificates.command".

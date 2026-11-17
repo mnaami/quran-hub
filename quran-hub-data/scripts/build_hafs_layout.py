@@ -9,8 +9,10 @@ Usage:
     python3 scripts/build_hafs_layout.py --pages 1,50,604 --out out
 
 Output:
-    out/hafs_layout.db   SQLite: pages, words, surahs
+    out/hafs_layout.db   SQLite: pages, words, surahs, juz
     out/fonts/p{N}.ttf   QPC V2 per-page fonts
+    out/cache/           raw API responses; re-runs reuse them, so an
+                         interrupted run resumes where it stopped
 """
 from __future__ import annotations
 
@@ -45,8 +47,22 @@ CREATE TABLE words (
     PRIMARY KEY (page, line, position)
 );
 CREATE INDEX words_page ON words(page);
-CREATE TABLE surahs (surah INTEGER PRIMARY KEY, name_arabic TEXT NOT NULL,
-                     name_simple TEXT NOT NULL, bismillah_pre INTEGER NOT NULL);
+CREATE TABLE surahs (
+    number INTEGER PRIMARY KEY,
+    name_arabic TEXT NOT NULL,
+    name_simple TEXT NOT NULL,          -- English transliteration, e.g. Al-Fatihah
+    translated_name_en TEXT NOT NULL,   -- e.g. The Opener
+    revelation_place TEXT NOT NULL,     -- makkah | madinah
+    verses_count INTEGER NOT NULL,
+    bismillah_pre INTEGER NOT NULL,
+    start_page INTEGER                  -- NULL when the start page was not built
+);
+CREATE TABLE juz (
+    number INTEGER PRIMARY KEY,
+    start_page INTEGER NOT NULL,
+    start_surah INTEGER NOT NULL,
+    start_ayah INTEGER NOT NULL
+);
 """
 
 
@@ -80,18 +96,46 @@ def parse_pages(spec: str) -> list[int]:
     return sorted(pages)
 
 
-def page_rows(page: int) -> list[tuple]:
-    data = json.loads(fetch(PAGE_URL.format(page=page)))
+def cached_json(url: str, path: Path, delay: float) -> dict:
+    """Fetch url once; later runs read the cached copy."""
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    body = fetch(url)
+    data = json.loads(body)  # validate before caching
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(body)
+    tmp.replace(path)
+    time.sleep(delay)
+    return data
+
+
+def collect_verses(responses: list[dict]) -> list[dict]:
+    """All distinct verses from the by_page responses, in mushaf order.
+
+    The API is not consistent at page boundaries: an ayah printed entirely on
+    page N is sometimes returned only for page N+1, and an ayah that runs over
+    two pages can come back for both. So verses are merged across responses
+    and each word is later placed by its own page_number.
+    """
+    verses: dict[int, dict] = {}
+    for data in responses:
+        for verse in data["verses"]:
+            verses.setdefault(verse["id"], verse)
+    return [verses[k] for k in sorted(verses)]
+
+
+def word_rows(verses: list[dict], pages: set[int]) -> list[tuple]:
     rows = []
-    line_pos: dict[int, int] = {}
-    for verse in data["verses"]:
+    line_pos: dict[tuple[int, int], int] = {}
+    for verse in verses:
         surah, ayah = (int(x) for x in verse["verse_key"].split(":"))
-        for w in verse["words"]:
-            if w["page_number"] != page:
-                raise ValueError(f"page {page}: word on page {w['page_number']}")
-            line = w["line_number"]
-            line_pos[line] = line_pos.get(line, 0) + 1
-            rows.append((page, line, line_pos[line], surah, ayah, w["position"],
+        for w in sorted(verse["words"], key=lambda w: w["position"]):
+            page, line = w["page_number"], w["line_number"]
+            if page not in pages:
+                continue
+            key = (page, line)
+            line_pos[key] = line_pos.get(key, 0) + 1
+            rows.append((page, line, line_pos[key], surah, ayah, w["position"],
                          w["code_v2"], w["char_type_name"], w.get("text_uthmani")))
     return rows
 
@@ -101,30 +145,63 @@ def main() -> int:
     ap.add_argument("--pages", default="1-3", help="e.g. 1-3, 1-604, 1,2,50")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "out"))
     ap.add_argument("--no-fonts", action="store_true")
+    ap.add_argument("--delay", type=float, default=0.3,
+                    help="seconds to wait after each network request (default 0.3)")
     args = ap.parse_args()
 
     pages = parse_pages(args.pages)
     out = Path(args.out)
-    (out / "fonts").mkdir(parents=True, exist_ok=True)
+    cache = out / "cache" / "pages"
+    for d in (out / "fonts", cache):
+        d.mkdir(parents=True, exist_ok=True)
     db_path = out / "hafs_layout.db"
     tmp = db_path.with_suffix(".db.tmp")
     tmp.unlink(missing_ok=True)
 
     con = sqlite3.connect(tmp)
     con.executescript(SCHEMA)
-    chapters = json.loads(fetch(CHAPTERS_URL))["chapters"]
-    con.executemany("INSERT INTO surahs VALUES (?,?,?,?)",
-                    [(c["id"], c["name_arabic"], c["name_simple"], int(c["bismillah_pre"])) for c in chapters])
+    chapters = cached_json(CHAPTERS_URL, out / "cache" / "chapters.json", args.delay)["chapters"]
 
-    for page in pages:
-        rows = page_rows(page)
-        con.execute("INSERT INTO pages VALUES (?)", (page,))
-        con.executemany("INSERT INTO words VALUES (?,?,?,?,?,?,?,?,?)", rows)
-        print(f"page {page}: {len(rows)} words", file=sys.stderr)
-        if not args.no_fonts:
+    # Neighbouring pages are fetched too (not stored) so ayat that the API
+    # files under the next/previous page are not lost on partial builds.
+    fetch_pages = sorted({q for p in pages for q in (p - 1, p, p + 1) if 1 <= q <= 604})
+    responses = []
+    for page in fetch_pages:
+        responses.append(cached_json(PAGE_URL.format(page=page), cache / f"{page}.json", args.delay))
+        if page in pages and not args.no_fonts:
             font = out / "fonts" / f"p{page}.ttf"
             if not font.exists():
-                font.write_bytes(fetch(FONT_URL.format(page=page)))
+                tmp_font = font.with_suffix(".tmp")
+                tmp_font.write_bytes(fetch(FONT_URL.format(page=page)))
+                tmp_font.replace(font)
+                time.sleep(args.delay)
+        print(f"fetched page {page}", file=sys.stderr)
+
+    verses = collect_verses(responses)
+    page_set = set(pages)
+    rows = word_rows(verses, page_set)
+    con.executemany("INSERT INTO pages VALUES (?)", [(p,) for p in pages])
+    con.executemany("INSERT INTO words VALUES (?,?,?,?,?,?,?,?,?)", rows)
+    print(f"{len(rows)} words on {len(pages)} pages", file=sys.stderr)
+
+    juz_start: dict[int, tuple[int, int, int]] = {}
+    for verse in verses:
+        surah, ayah = (int(x) for x in verse["verse_key"].split(":"))
+        first_page = min(w["page_number"] for w in verse["words"])
+        juz_start.setdefault(verse["juz_number"], (first_page, surah, ayah))
+
+    start_pages = dict(con.execute(
+        "SELECT surah, MIN(page) FROM words WHERE ayah = 1 AND word_index = 1 GROUP BY surah"))
+    con.executemany("INSERT INTO surahs VALUES (?,?,?,?,?,?,?,?)", [
+        (c["id"], c["name_arabic"], c["name_simple"], c["translated_name"]["name"],
+         c["revelation_place"], c["verses_count"], int(c["bismillah_pre"]), start_pages.get(c["id"]))
+        for c in chapters])
+    # A juz is recorded only when the page before its start was fetched too,
+    # so its first verse is known for sure.
+    fetched = set(fetch_pages)
+    con.executemany("INSERT INTO juz VALUES (?,?,?,?)", [
+        (n, *start) for n, start in sorted(juz_start.items())
+        if n == 1 or start[0] - 1 in fetched])
     con.commit()
     con.execute("VACUUM")
     con.close()
