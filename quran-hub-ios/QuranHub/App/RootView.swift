@@ -16,6 +16,10 @@ struct RootView: View {
                 .tabItem { Label("Index", systemImage: "list.bullet") }
                 .tag(Router.Tab.index)
 
+            BookmarksView()
+                .tabItem { Label("Bookmarks", systemImage: "bookmark") }
+                .tag(Router.Tab.bookmarks)
+
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(Router.Tab.settings)
@@ -33,6 +37,7 @@ struct RootView: View {
         switch defaults.string(forKey: "debug.tab") {
         case "index": router.tab = .index
         case "settings": router.tab = .settings
+        case "bookmarks": router.tab = .bookmarks
         default: break
         }
         let surah = defaults.integer(forKey: "debug.openSurah")
@@ -44,5 +49,7 @@ struct RootView: View {
 }
 
 #Preview {
-    RootView().environment(AppSettings())
+    RootView()
+        .environment(AppSettings())
+        .modelContainer(for: Bookmark.self, inMemory: true)
 }

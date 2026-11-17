@@ -22,12 +22,62 @@
         }
       }
     },
+    "Ayah %lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الآية %lld"
+          }
+        }
+      }
+    },
+    "Bookmark": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة علامة"
+          }
+        }
+      }
+    },
+    "Bookmarks": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العلامات"
+          }
+        }
+      }
+    },
     "Change app language": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تغيير لغة التطبيق"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم النسخ"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخ"
           }
         }
       }
@@ -122,6 +172,16 @@
         }
       }
     },
+    "Long-press an ayah in the reader to bookmark it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط مطولًا على آية في القارئ لإضافة علامة عليها."
+          }
+        }
+      }
+    },
     "Madani": {
       "localizations": {
         "ar": {
@@ -148,6 +208,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "المصحف"
+          }
+        }
+      }
+    },
+    "No bookmarks yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد علامات بعد"
+          }
+        }
+      }
+    },
+    "Page": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفحة"
           }
         }
       }
@@ -182,6 +262,16 @@
         }
       }
     },
+    "Remove bookmark": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة العلامة"
+          }
+        }
+      }
+    },
     "Riwayah": {
       "localizations": {
         "ar": {
@@ -208,6 +298,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإعدادات"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة"
           }
         }
       }
