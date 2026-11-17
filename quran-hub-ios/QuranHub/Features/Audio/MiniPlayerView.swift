@@ -70,6 +70,8 @@ struct MiniPlayerView: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(Text("Recitation options"))
 
+                // Media controls keep their usual left-to-right order.
+                HStack(spacing: 4) {
                 control("backward.fill", label: "Previous ayah") { player.previous() }
                 Button { player.togglePlayPause() } label: {
                     ZStack {
@@ -87,6 +89,8 @@ struct MiniPlayerView: View {
                 control("forward.fill", label: "Next ayah") { player.next() }
                 control("xmark", label: "Stop") { withAnimation { player.stop() } }
                     .foregroundStyle(.secondary)
+                }
+                .environment(\.layoutDirection, .leftToRight)
             }
             .foregroundStyle(.primary)
             .padding(.leading, 14)
@@ -95,8 +99,6 @@ struct MiniPlayerView: View {
             .background(.regularMaterial, in: Capsule())
             .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
             .padding(.horizontal, 12)
-            // Media controls keep their usual left-to-right order.
-            .environment(\.layoutDirection, .leftToRight)
             .sheet(isPresented: $showsOptions) {
                 RecitationOptionsView()
                     .presentationDetents([.medium, .large])

@@ -101,6 +101,7 @@ struct ReaderView: View {
             try? await Task.sleep(for: .milliseconds(60))
             isPositioned = true
             if let request = router.pageRequest { apply(request) }
+            followRecitation(player.currentAyah)
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.showChrome") { showsChrome = true }
             let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
@@ -113,15 +114,19 @@ struct ReaderView: View {
         .onChange(of: router.pageRequest) { _, request in
             if let request { apply(request) }
         }
-        .onChange(of: player.currentAyah) { _, ayah in
-            // Follow the recitation: turn to the page of the ayah being recited.
-            guard let ayah, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
-                  !Recitation.page(page, of: store, contains: ayah),
-                  let target = store.page(of: ayah) else { return }
-            withAnimation(.easeInOut(duration: 0.35)) { page = target }
-        }
+        .onChange(of: player.currentAyah) { _, ayah in followRecitation(ayah) }
+        .onAppear { followRecitation(player.currentAyah) }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
+    }
+
+    /// Follow the recitation: turn to the page of the ayah being recited.
+    private func followRecitation(_ ayah: AyahRef?) {
+        let riwayah = settings.riwayah
+        guard let ayah, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
+              !Recitation.page(page, of: store, contains: ayah),
+              let target = store.page(of: ayah) else { return }
+        withAnimation(.easeInOut(duration: 0.35)) { page = target }
     }
 
     /// Keep the chrome open while scrubbing; close it 2.5 s after release.

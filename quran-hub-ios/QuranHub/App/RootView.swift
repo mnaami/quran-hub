@@ -63,6 +63,12 @@ struct RootView: View {
         case "search": router.showsSearch = true
         default: break
         }
+        // -debug.play 2:255 starts recitation there.
+        if let parts = defaults.string(forKey: "debug.play")?.split(separator: ":").compactMap({ Int($0) }), parts.count == 2 {
+            let ayah = AyahRef(surah: parts[0], ayah: parts[1])
+            if let page = Mushaf.store(for: settings.riwayah)?.page(of: ayah) { router.open(page: page) }
+            Recitation.play(from: ayah, riwayah: settings.riwayah)
+        }
         let surah = defaults.integer(forKey: "debug.openSurah")
         if surah > 0, let page = Mushaf.store(for: settings.riwayah)?.surahs.first(where: { $0.number == surah })?.startPage {
             router.open(page: page)
