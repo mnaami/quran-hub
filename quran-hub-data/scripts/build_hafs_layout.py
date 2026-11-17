@@ -11,6 +11,7 @@ Usage:
 Output:
     out/hafs_layout.db   SQLite: pages, words, surahs, juz
     out/fonts/p{N}.ttf   QPC V2 per-page fonts
+    out/fonts/sura_names.ttf  surah-name calligraphy font
     out/cache/           raw API responses; re-runs reuse them, so an
                          interrupted run resumes where it stopped
 """
@@ -30,6 +31,9 @@ PAGE_URL = (API + "/verses/by_page/{page}?words=true"
             "&word_fields=code_v2,page_number,line_number,text_uthmani&per_page=all")
 CHAPTERS_URL = API + "/chapters"
 FONT_URL = "https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p{page}.ttf"
+# Surah-name calligraphy used by Quran.com: "%03d" of the surah number renders
+# the full "surah <name>" title through a ligature.
+SURAH_NAMES_FONT_URL = "https://static.qurancdn.com/fonts/quran/surah-names/v2/sura_names.ttf"
 USER_AGENT = "quran-hub-dev-pipeline/0.1"
 
 SCHEMA = """
@@ -176,6 +180,11 @@ def main() -> int:
                 tmp_font.replace(font)
                 time.sleep(args.delay)
         print(f"fetched page {page}", file=sys.stderr)
+
+    if not args.no_fonts:
+        names_font = out / "fonts" / "sura_names.ttf"
+        if not names_font.exists():
+            names_font.write_bytes(fetch(SURAH_NAMES_FONT_URL))
 
     verses = collect_verses(responses)
     page_set = set(pages)

@@ -19,6 +19,7 @@ fi
 mkdir -p "$dest/fonts"
 cp "$src/hafs_layout.db" "$dest/hafs_layout.db"
 cp "$src"/fonts/p*.ttf "$dest/fonts/"
+cp "$src/fonts/sura_names.ttf" "$dest/fonts/"
 
 count=$(ls "$dest"/fonts/p*.ttf | wc -l | tr -d ' ')
 echo "installed hafs_layout.db and $count fonts into $dest"

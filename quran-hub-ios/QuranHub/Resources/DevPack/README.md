@@ -13,6 +13,8 @@ and replace it with a licensed resource pack obtained with written permission.
 
 - `hafs_layout_sample.db`: pages 1-3, plus the full surah and juz tables (so the index works).
 - `fonts/p1.ttf` - `fonts/p3.ttf`
+- `fonts/sura_names.ttf` (surah-name calligraphy, 578 KB, from
+  `https://static.qurancdn.com/fonts/quran/surah-names/v2/sura_names.ttf`)
 
 ## Full pack (all 604 pages, not committed)
 

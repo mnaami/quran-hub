@@ -29,6 +29,11 @@ Sources:
 - Words: `https://api.quran.com/api/v4/verses/by_page/{page}?words=true&word_fields=code_v2,page_number,line_number,text_uthmani&per_page=all`
 - Surahs: `https://api.quran.com/api/v4/chapters`
 - Fonts: `https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p{page}.ttf`
+- Surah-name font: `https://static.qurancdn.com/fonts/quran/surah-names/v2/sura_names.ttf`
+  (write the surah number as `%03d`, e.g. `002`; a ligature draws "سورة البقرة").
+  No QPC V2 basmalah or surah-header-frame font is published on the CDN (Quran.com
+  draws its basmalah from an SVG), so the app draws the basmalah with the al-Fatiha
+  1:1 glyphs from `p1.ttf` and draws the header frame itself.
 
 Output (`out/`, git-ignored):
 
@@ -43,7 +48,7 @@ Output (`out/`, git-ignored):
     verses_count, bismillah_pre, start_page)`; `start_page` is NULL if that page was not built.
   - `juz(number, start_page, start_surah, start_ayah)`; only juz whose start could be
     confirmed from the pages built.
-- `fonts/p{page}.ttf`
+- `fonts/p{page}.ttf`, `fonts/sura_names.ttf`
 - `cache/` raw API responses
 
 Lines that have no words (surah headers and basmalah lines) are not in `words`.
@@ -55,7 +60,7 @@ The reader fills them in from where the next surah starts.
 `quran-hub-ios/QuranHub/Resources/DevPack/`. Run `xcodegen generate` in
 `quran-hub-ios` afterwards so Xcode picks up the fonts. The full pack is
 git-ignored: only a small sample is committed (`hafs_layout_sample.db` with
-pages 1-3 plus the full surah and juz tables, and fonts p1-p3), and the app
+pages 1-3 plus the full surah and juz tables, fonts p1-p3 and `sura_names.ttf`), and the app
 shows its placeholder for any page that has no data. To rebuild the sample from
 a full build:
 
