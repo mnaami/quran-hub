@@ -14,6 +14,13 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,10 +89,10 @@ fun QuranHubApp() {
             bottomBar = {
                 // The reader is full-bleed: the tab bar shows with its chrome.
                 if (state.tab != Tab.Read || state.readerChrome) NavigationBar {
-                    TabItem(state, Tab.Read, R.string.tab_read) { Icon(Icons.AutoMirrored.Filled.MenuBook, null) }
-                    TabItem(state, Tab.Index, R.string.tab_index) { Icon(Icons.AutoMirrored.Filled.FormatListBulleted, null) }
-                    TabItem(state, Tab.Bookmarks, R.string.tab_bookmarks) { Icon(Icons.Filled.Bookmark, null) }
-                    TabItem(state, Tab.Settings, R.string.tab_settings) { Icon(Icons.Filled.Settings, null) }
+                    TabItem(state, Tab.Read, R.string.tab_read, Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook)
+                    TabItem(state, Tab.Index, R.string.tab_index, Icons.AutoMirrored.Filled.FormatListBulleted, Icons.AutoMirrored.Outlined.FormatListBulleted)
+                    TabItem(state, Tab.Bookmarks, R.string.tab_bookmarks, Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder)
+                    TabItem(state, Tab.Settings, R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
                 }
             },
         ) { padding ->
@@ -130,12 +137,15 @@ fun QuranHubApp() {
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.TabItem(
-    state: AppState, tab: Tab, label: Int, icon: @Composable () -> Unit,
+    state: AppState, tab: Tab, label: Int, selectedIcon: ImageVector, icon: ImageVector,
 ) {
+    // Icons only; the label stays as the TalkBack description.
+    val selected = state.tab == tab
     NavigationBarItem(
-        selected = state.tab == tab,
+        selected = selected,
         onClick = { state.tab = tab },
-        icon = icon,
-        label = { Text(stringResource(label)) },
+        icon = { Icon(if (selected) selectedIcon else icon, stringResource(label), Modifier.size(26.dp)) },
+        label = null,
+        alwaysShowLabel = false,
     )
 }

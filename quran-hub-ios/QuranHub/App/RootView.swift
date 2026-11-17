@@ -12,19 +12,19 @@ struct RootView: View {
 
         TabView(selection: $router.tab) {
             ReaderView()
-                .tabItem { Label("Read", systemImage: "book") }
+                .tabItem { TabIcon(title: "Read", systemImage: "book") }
                 .tag(Router.Tab.read)
 
             SurahIndexView()
-                .tabItem { Label("Index", systemImage: "list.bullet") }
+                .tabItem { TabIcon(title: "Index", systemImage: "list.bullet") }
                 .tag(Router.Tab.index)
 
             BookmarksView()
-                .tabItem { Label("Bookmarks", systemImage: "bookmark") }
+                .tabItem { TabIcon(title: "Bookmarks", systemImage: "bookmark") }
                 .tag(Router.Tab.bookmarks)
 
             SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tabItem { TabIcon(title: "Settings", systemImage: "gearshape") }
                 .tag(Router.Tab.settings)
         }
         .environment(router)
@@ -75,4 +75,16 @@ struct RootView: View {
     RootView()
         .environment(AppSettings())
         .modelContainer(for: Bookmark.self, inMemory: true)
+}
+
+/// Icon-only tab: no visible title, the title stays as the VoiceOver label.
+/// Tab bars use the .fill symbol variant for the selected tab.
+private struct TabIcon: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .accessibilityLabel(Text(title))
+    }
 }
