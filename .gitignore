@@ -20,3 +20,14 @@ quran-hub-ios/QuranHub/Resources/DevPack/fonts/*
 !quran-hub-ios/QuranHub/Resources/DevPack/fonts/p3.ttf
 !quran-hub-ios/QuranHub/Resources/DevPack/fonts/sura_names.ttf
 !quran-hub-ios/QuranHub/Resources/DevPack/fonts/warsh.10.ttf
+# Android
+quran-hub-android/.gradle/
+quran-hub-android/.kotlin/
+quran-hub-android/local.properties
+quran-hub-android/**/build/
+quran-hub-android/.idea/
+quran-hub-android/app/src/main/assets/devpack/hafs_layout.db
+quran-hub-android/app/src/main/assets/devpack/fonts/*
+!quran-hub-android/app/src/main/assets/devpack/fonts/p1.ttf
+!quran-hub-android/app/src/main/assets/devpack/fonts/p2.ttf
+!quran-hub-android/app/src/main/assets/devpack/fonts/p3.ttf

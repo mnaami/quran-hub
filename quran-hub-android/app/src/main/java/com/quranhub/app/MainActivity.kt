@@ -1,0 +1,77 @@
+package com.quranhub.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.quranhub.app.data.DevPack
+import com.quranhub.app.ui.bookmarks.BookmarksScreen
+import com.quranhub.app.ui.index.IndexScreen
+import com.quranhub.app.ui.reader.ReaderScreen
+import com.quranhub.app.ui.settings.SettingsScreen
+import com.quranhub.app.ui.theme.QuranHubTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { QuranHubApp() }
+    }
+}
+
+@Composable
+fun QuranHubApp() {
+    val context = LocalContext.current
+    val state = remember { AppState(context) }
+    val pack = remember { DevPack.get(context) }
+    QuranHubTheme(state.theme) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            bottomBar = {
+                NavigationBar {
+                    TabItem(state, Tab.Read, R.string.tab_read) { Icon(Icons.AutoMirrored.Filled.MenuBook, null) }
+                    TabItem(state, Tab.Index, R.string.tab_index) { Icon(Icons.AutoMirrored.Filled.FormatListBulleted, null) }
+                    TabItem(state, Tab.Bookmarks, R.string.tab_bookmarks) { Icon(Icons.Filled.Bookmark, null) }
+                    TabItem(state, Tab.Settings, R.string.tab_settings) { Icon(Icons.Filled.Settings, null) }
+                }
+            },
+        ) { padding ->
+            val modifier = Modifier.padding(padding)
+            when (state.tab) {
+                Tab.Read -> ReaderScreen(state, pack, modifier)
+                Tab.Index -> IndexScreen(state, pack.store, modifier)
+                Tab.Bookmarks -> BookmarksScreen(modifier)
+                Tab.Settings -> SettingsScreen(state, modifier)
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.TabItem(
+    state: AppState, tab: Tab, label: Int, icon: @Composable () -> Unit,
+) {
+    NavigationBarItem(
+        selected = state.tab == tab,
+        onClick = { state.tab = tab },
+        icon = icon,
+        label = { Text(stringResource(label)) },
+    )
+}

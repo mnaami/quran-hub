@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quran Hub</string>
+    <string name="tab_read">اقرأ</string>
+    <string name="tab_index">الفهرس</string>
+    <string name="tab_bookmarks">العلامات</string>
+    <string name="tab_settings">الإعدادات</string>
+    <string name="hafs">حفص</string>
+    <string name="page_n">صفحة %1$d</string>
+    <string name="page_of">صفحة %1$d من %2$d</string>
+    <string name="juz_n">الجزء %1$d</string>
+    <string name="no_page_data">هذه الصفحة غير موجودة في حزمة البيانات المثبتة.</string>
+    <string name="search_hint">اسم السورة أو رقمها</string>
+    <string name="makki">مكية</string>
+    <string name="madani">مدنية</string>
+    <string name="ayat_count">%1$d آية</string>
+    <string name="index_unavailable">ستظهر السور هنا بعد تثبيت بيانات القرآن.</string>
+    <string name="bookmarks_empty_title">لا توجد علامات بعد</string>
+    <string name="bookmarks_empty_body">سيتوفر حفظ العلامات على الآيات في أندرويد قريبًا.</string>
+    <string name="theme">المظهر</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_sepia">بني فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="language">اللغة</string>
+    <string name="change_language">تغيير لغة التطبيق</string>
+    <string name="language_footer">Quran Hub متوفر بالعربية والإنجليزية.</string>
+</resources>
