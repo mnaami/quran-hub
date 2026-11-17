@@ -38,6 +38,10 @@ struct DownloadsView: View {
                 riwayahSection(riwayah)
             }
 
+            ForEach([Riwayah.hafs, .warsh]) { riwayah in
+                AudioDownloadsSection(riwayah: riwayah)
+            }
+
             if let core = packs.packs.first(where: { $0.kind == "core" }) {
                 Section {
                     PackRow(pack: core)

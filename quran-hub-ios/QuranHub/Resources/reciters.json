@@ -1,0 +1,75 @@
+{
+ "schemaVersion": 1,
+ "note": "DEV ONLY - not licensed for redistribution",
+ "reciters": [
+  {
+   "id": "alafasy",
+   "name_en": "Mishary Rashid Alafasy",
+   "name_ar": "مشاري راشد العفاسي",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Alafasy_128kbps/",
+   "bitrate_kbps": 128,
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "husary",
+   "name_en": "Mahmoud Khalil Al-Husary (Murattal)",
+   "name_ar": "محمود خليل الحصري",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Husary_128kbps/",
+   "bitrate_kbps": 128,
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "minshawi",
+   "name_en": "Mohamed Siddiq Al-Minshawi (Murattal)",
+   "name_ar": "محمد صديق المنشاوي",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Minshawy_Murattal_128kbps/",
+   "bitrate_kbps": 128,
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "abdulbasit",
+   "name_en": "Abdul Basit Abdus Samad (Murattal)",
+   "name_ar": "عبد الباسط عبد الصمد",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/",
+   "bitrate_kbps": 192,
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "abdulbasit_warsh",
+   "name_en": "Abdul Basit Abdus Samad (Warsh)",
+   "name_ar": "عبد الباسط عبد الصمد - ورش",
+   "riwayah": "warsh",
+   "base_url": "https://everyayah.com/data/warsh/warsh_Abdul_Basit_128kbps/",
+   "bitrate_kbps": 128,
+   "basmala_file": null,
+   "file_map": {
+    "067010": "067009",
+    "067011": "067010",
+    "067012": "067011",
+    "067013": "067012",
+    "067014": "067013",
+    "067015": "067014",
+    "067016": "067015",
+    "067017": "067016",
+    "067018": "067017",
+    "067019": "067018",
+    "067020": "067019",
+    "067021": "067020",
+    "067022": "067021",
+    "067023": "067022",
+    "067024": "067023",
+    "067025": "067024",
+    "067026": "067025",
+    "067027": "067026",
+    "067028": "067027",
+    "067029": "067028",
+    "067030": "067029",
+    "067031": "067030"
+   }
+  }
+ ]
+}

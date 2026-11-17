@@ -11,11 +11,13 @@ struct Reciter: Identifiable, Hashable, Decodable {
     let bitrateKbps: Int?
     /// The surah's first ayah file has no basmala; it is played from `basmalaFile` first.
     let basmalaFile: String?
+    /// "SSSAAA" -> "SSSAAA" where our ayah is in another file (the reciter's files split some surahs differently).
+    let fileMap: [String: String]?
 
     enum CodingKeys: String, CodingKey {
         case id, riwayah
         case nameEn = "name_en", nameAr = "name_ar", baseURL = "base_url"
-        case bitrateKbps = "bitrate_kbps", basmalaFile = "basmala_file"
+        case bitrateKbps = "bitrate_kbps", basmalaFile = "basmala_file", fileMap = "file_map"
     }
 
     func name(_ locale: Locale) -> String { locale.isArabicUI ? nameAr : nameEn }
@@ -24,7 +26,9 @@ struct Reciter: Identifiable, Hashable, Decodable {
 
     /// File for an item: the ayah, or the basmala before it.
     func fileName(_ item: RecitationItem) -> String {
-        item.isBasmala ? (basmalaFile ?? "001001.mp3") : Self.fileName(item.ayah)
+        if item.isBasmala { return basmalaFile ?? "001001.mp3" }
+        let name = Self.fileName(item.ayah)
+        return fileMap?[String(name.prefix(6))].map { "\($0).mp3" } ?? name
     }
 }
 

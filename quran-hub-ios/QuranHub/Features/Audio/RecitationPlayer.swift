@@ -84,7 +84,7 @@ final class RecitationPlayer {
         surahName = { [weak store] in store?.surahName($0) }
         var plan = PlaybackPlan(versesCount: store.surahs.sorted { $0.number < $1.number }.map(\.versesCount))
         plan.options = options
-        plan.basmala = reciter.basmalaFile != nil || reciter.riwayah == .hafs
+        plan.basmala = reciter.basmalaFile != nil
         self.plan = plan
         lastError = nil
         activateSession()
@@ -185,9 +185,15 @@ final class RecitationPlayer {
 
     /// Keep exactly one item queued after the current one (pre-buffered).
     private func refillQueue() {
-        guard let plan, let current = queued.first else { return }
+        guard let plan, let current = queued.first, let reciter else { return }
         while queued.count > 1 { player.remove(queued.removeLast().item) }
-        if let next = plan.next(after: current.position) { enqueue(next) }
+        var next = plan.next(after: current.position)
+        // Two of our ayat in one file (see Reciter.fileMap): play the file once.
+        while let n = next, n.ayahPlay == 1, !n.item.isBasmala, !current.position.item.isBasmala,
+              reciter.fileName(n.item) == reciter.fileName(current.position.item) {
+            next = plan.next(after: n)
+        }
+        if let next { enqueue(next) }
     }
 
     private func enqueue(_ position: PlaybackPosition) {
