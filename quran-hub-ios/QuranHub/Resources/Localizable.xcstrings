@@ -32,6 +32,26 @@
         }
       }
     },
+    "Arabic-Indic (١٢٣)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عربية مشرقية (١٢٣)"
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تلقائي"
+          }
+        }
+      }
+    },
     "Ayah %lld": {
       "localizations": {
         "ar": {
@@ -282,6 +302,16 @@
         }
       }
     },
+    "Numbers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأرقام"
+          }
+        }
+      }
+    },
     "Page": {
       "localizations": {
         "ar": {
@@ -458,6 +488,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ورش"
+          }
+        }
+      }
+    },
+    "Western (123)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غربية (123)"
           }
         }
       }

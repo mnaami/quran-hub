@@ -32,6 +32,7 @@ import com.quranhub.app.R
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import com.quranhub.app.data.Digits
 import com.quranhub.app.data.JuzInfo
 import com.quranhub.app.data.MushafStore
 import com.quranhub.app.data.SurahInfo
@@ -134,7 +135,7 @@ private fun JuzRow(juz: JuzInfo, surah: SurahInfo?, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.juz_n, juz.number), style = MaterialTheme.typography.titleMedium)
             surah?.let {
-                Text("${it.nameSimple} ${juz.start.surah}:${juz.start.ayah}", style = MaterialTheme.typography.bodySmall,
+                Text("${it.nameSimple} ${juz.start.surah.localized()}:${juz.start.ayah.localized()}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -148,12 +149,12 @@ object SurahSearch {
     fun filter(surahs: List<SurahInfo>, query: String): List<SurahInfo> {
         val q = key(query)
         if (q.isEmpty()) return surahs
-        q.toIntOrNull()?.let { n -> return surahs.filter { it.number == n } }
+        Digits.parse(q)?.let { n -> return surahs.filter { it.number == n } }
         return surahs.filter { s -> listOf(s.nameArabic, s.nameSimple, s.translatedName).any { key(it).contains(q) } }
     }
 
     fun key(text: String): String =
-        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
+        Normalizer.normalize(Digits.westernize(text).lowercase(), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace('ة', 'ه').replace('ٱ', 'ا').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
             .filter { it.isLetterOrDigit() }

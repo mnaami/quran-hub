@@ -50,4 +50,8 @@
         <item quantity="one">%1$d page left in surah</item>
         <item quantity="other">%1$d pages left in surah</item>
     </plurals>
+    <string name="numbers">Numbers</string>
+    <string name="digits_automatic">Automatic</string>
+    <string name="digits_arabic_indic">Arabic-Indic (١٢٣)</string>
+    <string name="digits_western">Western (123)</string>
 </resources>

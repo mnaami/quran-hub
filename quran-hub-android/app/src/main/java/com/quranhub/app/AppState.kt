@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.quranhub.app.data.AyahRef
+import com.quranhub.app.data.DigitStyle
 import com.quranhub.app.data.LayoutStore
 import com.quranhub.app.data.Riwayah
 
@@ -34,6 +35,8 @@ class AppState(context: Context) {
         private set
     var progressStyle by mutableStateOf(enumPref(KEY_PROGRESS, ProgressStyle.Books))
         private set
+    var digitStyle by mutableStateOf(enumPref(KEY_DIGITS, DigitStyle.Automatic))
+        private set
 
     var pageRequest by mutableStateOf<PageRequest?>(null)
         private set
@@ -49,6 +52,7 @@ class AppState(context: Context) {
     fun updateTheme(choice: ThemeChoice) { theme = choice; save(KEY_THEME, choice.name) }
     fun updateRiwayah(choice: Riwayah) { riwayah = choice; save(KEY_RIWAYAH, choice.name) }
     fun updateProgressStyle(choice: ProgressStyle) { progressStyle = choice; save(KEY_PROGRESS, choice.name) }
+    fun updateDigitStyle(choice: DigitStyle) { digitStyle = choice; save(KEY_DIGITS, choice.name) }
 
     /** Switch to the reader and show [page], optionally flashing [highlight]. */
     fun openPage(page: Int, highlight: AyahRef? = null, riwayah: Riwayah = this.riwayah) {
@@ -67,6 +71,7 @@ class AppState(context: Context) {
         const val KEY_THEME = "settings.theme"
         const val KEY_RIWAYAH = "settings.riwayah"
         const val KEY_PROGRESS = "settings.progressStyle"
+        const val KEY_DIGITS = "settings.digitStyle"
         const val KEY_LAST_PAGE = "reading.lastPage"
     }
 }

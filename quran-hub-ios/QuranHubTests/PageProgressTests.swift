@@ -47,7 +47,7 @@ final class PageProgressTests: XCTestCase {
         XCTAssertEqual(p.hizbQuarter(forPage: 5), .init(hizb: 1, quarter: 1))   // 2:26
         XCTAssertEqual(p.hizbQuarter(forPage: 11), .init(hizb: 2, quarter: 0))  // 2:75
         XCTAssertEqual(p.hizbQuarter(forPage: 604)?.hizb, 60)
-        XCTAssertEqual(PageProgress.HizbQuarter(hizb: 31, quarter: 1).label, "31 ¼")
+        XCTAssertEqual(PageProgress.HizbQuarter(hizb: 31, quarter: 1).label(locale: Locale(identifier: "en")), "31 ¼")
     }
 
     func testSurahAndPagesLeft() throws {

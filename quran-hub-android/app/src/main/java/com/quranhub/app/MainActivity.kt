@@ -17,13 +17,18 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import android.content.res.Configuration
+import android.os.LocaleList
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.quranhub.app.data.DevPack
 import com.quranhub.app.ui.bookmarks.BookmarksScreen
@@ -50,6 +55,19 @@ fun QuranHubApp() {
         pack.bookmarks.onChange = { bookmarksVersion++ }
         onDispose { pack.bookmarks.onChange = null }
     }
+    // Numbers follow Settings › Numbers: run the UI with the locale's numbering
+    // system set (language unchanged), so string resources format digits too.
+    val baseConfig = LocalConfiguration.current
+    val numberedContext = remember(baseConfig, state.digitStyle) {
+        val config = Configuration(baseConfig)
+        config.setLocales(LocaleList(state.digitStyle.locale(baseConfig.locales[0])))
+        context.createConfigurationContext(config) to config
+    }
+    CompositionLocalProvider(
+        LocalContext provides numberedContext.first,
+        LocalConfiguration provides numberedContext.second,
+        LocalResources provides numberedContext.first.resources,
+    ) {
     QuranHubTheme(state.theme) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -73,6 +91,7 @@ fun QuranHubApp() {
             }
         }
     }
+}
 }
 
 @Composable

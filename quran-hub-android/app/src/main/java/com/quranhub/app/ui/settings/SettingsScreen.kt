@@ -26,6 +26,7 @@ import com.quranhub.app.AppState
 import com.quranhub.app.R
 import com.quranhub.app.ProgressStyle
 import com.quranhub.app.ThemeChoice
+import com.quranhub.app.data.DigitStyle
 import com.quranhub.app.data.Riwayah
 
 @Composable
@@ -43,6 +44,9 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
         Section(R.string.theme)
         Choices(listOf(ThemeChoice.System to R.string.theme_system, ThemeChoice.Light to R.string.theme_light,
             ThemeChoice.Sepia to R.string.theme_sepia, ThemeChoice.Dark to R.string.theme_dark), state.theme, state::updateTheme)
+        Section(R.string.numbers)
+        Choices(listOf(DigitStyle.Automatic to R.string.digits_automatic, DigitStyle.ArabicIndic to R.string.digits_arabic_indic,
+            DigitStyle.Western to R.string.digits_western), state.digitStyle, state::updateDigitStyle)
         Section(R.string.page_progress_style)
         Choices(listOf(ProgressStyle.Books to R.string.style_books, ProgressStyle.MushafMap to R.string.style_map,
             ProgressStyle.Filmstrip to R.string.style_filmstrip), state.progressStyle, state::updateProgressStyle)

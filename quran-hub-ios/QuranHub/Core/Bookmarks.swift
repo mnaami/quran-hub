@@ -79,9 +79,10 @@ struct BookmarkStore {
 /// Text put on the pasteboard / share sheet for an ayah.
 enum AyahText {
     /// "<Uthmani words> [surah:ayah]", e.g. "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ [1:2]".
-    static func copyText(words: [String], ayah: AyahRef) -> String {
+    /// The reference follows Settings › Numbers via `locale` ("[٢:٦]" or "[2:6]").
+    static func copyText(words: [String], ayah: AyahRef, locale: Locale = Locale(identifier: "en")) -> String {
         let text = words.joined(separator: " ")
-        let reference = "[\(ayah.surah):\(ayah.ayah)]"
+        let reference = "[\(Digits.format(ayah.surah, locale: locale)):\(Digits.format(ayah.ayah, locale: locale))]"
         return text.isEmpty ? reference : "\(text) \(reference)"
     }
 }

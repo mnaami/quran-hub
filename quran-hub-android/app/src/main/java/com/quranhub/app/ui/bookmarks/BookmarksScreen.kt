@@ -35,6 +35,7 @@ import com.quranhub.app.AppState
 import com.quranhub.app.R
 import com.quranhub.app.data.Bookmark
 import com.quranhub.app.data.DevPack
+import com.quranhub.app.ui.localized
 import android.text.format.DateUtils
 
 /** Bookmarked ayat, newest first. Tap opens the reader at the ayah; swipe deletes. */
@@ -93,7 +94,7 @@ private fun BookmarkRow(bookmark: Bookmark, pack: DevPack, onClick: () -> Unit) 
     ) {
         Icon(Icons.Filled.Bookmark, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text("${surah?.nameSimple.orEmpty()} ${bookmark.ayah.surah}:${bookmark.ayah.ayah}",
+            Text("${surah?.nameSimple.orEmpty()} ${bookmark.ayah.surah.localized()}:${bookmark.ayah.ayah.localized()}",
                 style = MaterialTheme.typography.titleMedium)
             Text(DateUtils.getRelativeTimeSpanString(bookmark.createdAt).toString(),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

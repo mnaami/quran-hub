@@ -3,9 +3,9 @@ package com.quranhub.app.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
-import java.text.NumberFormat
+import com.quranhub.app.data.Digits
 
-/** The number in the UI language's digits (Arabic-Indic in Arabic). */
+/** The number in the digits chosen in Settings › Numbers (via the app-wide locale). */
 @Composable
 @ReadOnlyComposable
-fun Int.localized(): String = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(this)
+fun Int.localized(): String = Digits.format(this, LocalConfiguration.current.locales[0])

@@ -44,6 +44,7 @@ struct BookmarksView: View {
 }
 
 private struct BookmarkRow: View {
+    @Environment(\.locale) private var locale
     let bookmark: Bookmark
 
     var body: some View {
@@ -54,7 +55,7 @@ private struct BookmarkRow: View {
                 .fill(Color.accentColor)
                 .frame(width: 12, height: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "\(surah?.nameSimple ?? "") \(bookmark.surah):\(bookmark.ayah)")
+                Text(verbatim: "\(surah?.nameSimple ?? "") \(Digits.format(bookmark.surah, locale: locale)):\(Digits.format(bookmark.ayah, locale: locale))")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                 Text(bookmark.createdAt, format: .relative(presentation: .named))

@@ -31,6 +31,7 @@ final class AppSettings {
     var riwayah: Riwayah { didSet { defaults.set(riwayah.rawValue, forKey: Keys.riwayah) } }
     var mode: MushafMode { didSet { defaults.set(mode.rawValue, forKey: Keys.mode) } }
     var theme: Theme { didSet { defaults.set(theme.rawValue, forKey: Keys.theme) } }
+    var digitStyle: DigitStyle { didSet { defaults.set(digitStyle.rawValue, forKey: Keys.digitStyle) } }
     var progressStyle: PageProgressStyle {
         didSet { defaults.set(progressStyle.rawValue, forKey: Keys.progressStyle) }
     }
@@ -42,6 +43,7 @@ final class AppSettings {
         riwayah = Riwayah(rawValue: defaults.string(forKey: Keys.riwayah) ?? "") ?? .hafs
         mode = MushafMode(rawValue: defaults.string(forKey: Keys.mode) ?? "") ?? .text
         theme = Theme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
+        digitStyle = DigitStyle(rawValue: defaults.string(forKey: Keys.digitStyle) ?? "") ?? .automatic
         progressStyle = PageProgressStyle(rawValue: defaults.string(forKey: Keys.progressStyle) ?? "") ?? .books
         let stored = defaults.dictionary(forKey: Keys.lastPage) as? [String: Int] ?? [:]
         lastPage = Dictionary(uniqueKeysWithValues: stored.compactMap { key, value in
@@ -63,6 +65,7 @@ final class AppSettings {
         static let mode = "settings.mode"
         static let theme = "settings.theme"
         static let progressStyle = "settings.progressStyle"
+        static let digitStyle = "settings.digitStyle"
         static let lastPage = "reading.lastPage"
     }
 }

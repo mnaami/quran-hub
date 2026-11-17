@@ -81,6 +81,7 @@ struct PageProgressBar: View {
 
 /// Floating preview while scrubbing: surah title calligraphy, juz and page.
 private struct ScrubBubble: View {
+    @Environment(\.locale) private var locale
     let page: Int
     let progress: PageProgress
     var showsHizb = false
@@ -101,7 +102,7 @@ private struct ScrubBubble: View {
                 if let juz = progress.juz(forPage: page) { Text("Juz \(juz)") }
                 if showsHizb, let hizb = progress.hizbQuarter(forPage: page) {
                     Text(verbatim: "·")
-                    Text("Hizb \(hizb.label)")
+                    Text("Hizb \(hizb.label(locale: locale))")
                 }
                 Text(verbatim: "·")
                 Text("Page \(page)").monospacedDigit()
@@ -118,6 +119,7 @@ private struct ScrubBubble: View {
 }
 
 private struct Caption: View {
+    @Environment(\.locale) private var locale
     let page: Int
     let progress: PageProgress
     var showsHizb = false
@@ -131,7 +133,7 @@ private struct Caption: View {
             }
             if showsHizb, let hizb = progress.hizbQuarter(forPage: page) {
                 Text(verbatim: "·")
-                Text("Hizb \(hizb.label)")
+                Text("Hizb \(hizb.label(locale: locale))")
             }
             Spacer(minLength: 8)
             if !showsHizb, let left = progress.pagesLeftInSurah(fromPage: page) {

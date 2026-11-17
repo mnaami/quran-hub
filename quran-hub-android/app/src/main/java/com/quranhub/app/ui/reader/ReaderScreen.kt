@@ -203,7 +203,7 @@ private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack,
     val store = pack.store(riwayah)
     val ayah = selection.ayah
     val words = remember(ayah, riwayah) { store?.ayahWords(ayah).orEmpty() }
-    val text = AyahText.copyText(words, ayah)
+    val text = AyahText.copyText(words, ayah, androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
     var isBookmarked by remember { mutableStateOf(pack.bookmarks.isBookmarked(ayah, riwayah)) }
     var copied by remember { mutableStateOf(false) }
     val shareTitle = stringResource(R.string.share)

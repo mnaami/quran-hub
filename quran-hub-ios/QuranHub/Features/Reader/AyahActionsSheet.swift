@@ -13,7 +13,8 @@ struct AyahActionsSheet: View {
 
     private var store: MushafStore? { Mushaf.store(for: riwayah) }
     private var ayah: AyahRef { selection.ayah }
-    private var text: String { AyahText.copyText(words: store?.ayahWords(ayah) ?? [], ayah: ayah) }
+    @Environment(\.locale) private var locale
+    private var text: String { AyahText.copyText(words: store?.ayahWords(ayah) ?? [], ayah: ayah, locale: locale) }
 
     var body: some View {
         VStack(spacing: 16) {

@@ -64,9 +64,9 @@ class BookmarkStore(private val file: File?) {
 }
 
 object AyahText {
-    /** "<Uthmani words> [surah:ayah]". */
-    fun copyText(words: List<String>, ayah: AyahRef): String {
-        val reference = "[${ayah.surah}:${ayah.ayah}]"
+    /** "<Uthmani words> [surah:ayah]"; the reference follows Settings › Numbers via [locale]. */
+    fun copyText(words: List<String>, ayah: AyahRef, locale: java.util.Locale = java.util.Locale.ROOT): String {
+        val reference = "[${Digits.format(ayah.surah, locale)}:${Digits.format(ayah.ayah, locale)}]"
         val text = words.joinToString(" ")
         return if (text.isEmpty()) reference else "$text $reference"
     }

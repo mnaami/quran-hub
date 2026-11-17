@@ -9,6 +9,8 @@ struct QuranHubApp: App {
         WindowGroup {
             RootView()
                 .environment(settings)
+                // Numbers follow Settings › Numbers (the language stays the same).
+                .environment(\.locale, settings.digitStyle.locale(base: .current, uiLanguage: DigitStyle.uiLanguage))
                 .preferredColorScheme(settings.theme.colorScheme)
         }
         .modelContainer(for: Bookmark.self)

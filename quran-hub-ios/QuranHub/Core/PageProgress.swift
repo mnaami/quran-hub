@@ -18,8 +18,8 @@ struct PageProgress {
         /// 0 = start of the hizb, 1 = ¼, 2 = ½, 3 = ¾
         let quarter: Int
 
-        /// Uses the current locale's digits (Arabic-Indic in an Arabic UI).
-        var label: String { hizb.formatted() + ["", " ¼", " ½", " ¾"][quarter] }
+        /// "31 ¼", with the hizb number in `locale`'s digits.
+        func label(locale: Locale) -> String { Digits.format(hizb, locale: locale) + ["", " ¼", " ½", " ¾"][quarter] }
     }
 
     let pageCount: Int

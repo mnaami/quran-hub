@@ -72,7 +72,7 @@ private struct MushafIndexList: View {
 
     private var filteredJuz: [JuzInfo] {
         let q = SurahSearch.key(query)
-        guard let number = Int(q) else { return store.juz }
+        guard let number = Digits.parse(q) else { return store.juz }
         return store.juz.filter { $0.number == number }
     }
 
@@ -122,6 +122,7 @@ private struct SurahRow: View {
 }
 
 private struct JuzRow: View {
+    @Environment(\.locale) private var locale
     let juz: JuzInfo
     let surahName: SurahInfo?
 
@@ -133,7 +134,7 @@ private struct JuzRow: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                 if let surahName {
-                    Text(verbatim: "\(surahName.nameSimple) \(juz.start.surah):\(juz.start.ayah)")
+                    Text(verbatim: "\(surahName.nameSimple) \(Digits.format(juz.start.surah, locale: locale)):\(Digits.format(juz.start.ayah, locale: locale))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -172,7 +173,7 @@ enum SurahSearch {
     static func filter(_ surahs: [SurahInfo], query: String) -> [SurahInfo] {
         let q = key(query)
         guard !q.isEmpty else { return surahs }
-        if let number = Int(q) { return surahs.filter { $0.number == number } }
+        if let number = Digits.parse(q) { return surahs.filter { $0.number == number } }
         return surahs.filter { surah in
             [surah.nameArabic, surah.nameSimple, surah.translatedName].contains { key($0).contains(q) }
         }
@@ -181,7 +182,7 @@ enum SurahSearch {
     /// Case-, diacritic- and punctuation-insensitive form for matching,
     /// so "al fatiha" finds "Al-Fatihah" and "الفاتحه" finds "الفاتحة".
     static func key(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        Digits.westernized(text).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
             .replacingOccurrences(of: "ة", with: "ه")
             .replacingOccurrences(of: "ٱ", with: "ا")
             .replacingOccurrences(of: "أ", with: "ا")

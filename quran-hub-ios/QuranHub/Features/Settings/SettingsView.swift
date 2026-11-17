@@ -20,6 +20,9 @@ struct SettingsView: View {
                     Picker("Theme", selection: $settings.theme) {
                         ForEach(AppSettings.Theme.allCases) { Text($0.localizedName).tag($0) }
                     }
+                    Picker("Numbers", selection: $settings.digitStyle) {
+                        ForEach(DigitStyle.allCases) { Text($0.localizedName).tag($0) }
+                    }
                     Picker("Page progress style", selection: $settings.progressStyle) {
                         ForEach(PageProgressStyle.allCases) { Text($0.localizedName).tag($0) }
                     }

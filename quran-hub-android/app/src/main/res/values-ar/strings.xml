@@ -54,4 +54,8 @@
         <item quantity="many">%1$d صفحة متبقية في السورة</item>
         <item quantity="other">%1$d صفحة متبقية في السورة</item>
     </plurals>
+    <string name="numbers">الأرقام</string>
+    <string name="digits_automatic">تلقائي</string>
+    <string name="digits_arabic_indic">عربية مشرقية (١٢٣)</string>
+    <string name="digits_western">غربية (123)</string>
 </resources>
