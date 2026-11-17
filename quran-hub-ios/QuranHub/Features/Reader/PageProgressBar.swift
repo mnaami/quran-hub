@@ -303,7 +303,9 @@ private struct FilmstripProgress: View {
     let onScrubbing: (Bool) -> Void
 
     @State private var scrollID: Int?
+    @State private var isScrolling = false
     @State private var settleTask: Task<Void, Never>?
+    @Environment(\.layoutDirection) private var uiDirection
 
     var body: some View {
         let shown = scrollID ?? page
@@ -318,10 +320,14 @@ private struct FilmstripProgress: View {
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
+            .environment(\.layoutDirection, uiDirection)
             GeometryReader { geo in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 6) {
-                        ForEach(1...progress.pageCount, id: \.self) { number in
+                    // Laid out left to right with the pages reversed, so page 1
+                    // ends up on the right. (A right-to-left lazy stack lays out
+                    // unreliably during fast flings.)
+                    LazyHStack(spacing: 8) {
+                        ForEach(Array(stride(from: progress.pageCount, through: 1, by: -1)), id: \.self) { number in
                             PageThumbnail(page: number, isCurrent: number == shown)
                                 .id(number)
                                 .onTapGesture { withAnimation(.snappy) { scrollID = number } }
@@ -330,24 +336,28 @@ private struct FilmstripProgress: View {
                     .scrollTargetLayout()
                     .frame(height: 64)
                 }
-                .contentMargins(.horizontal, geo.size.width / 2 - 20, for: .scrollContent)
-                .scrollTargetBehavior(.viewAligned)
+                .contentMargins(.horizontal, geo.size.width / 2 - PageThumbnail.slot.width / 2, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
                 .scrollPosition(id: $scrollID, anchor: .center)
-                .environment(\.layoutDirection, .rightToLeft)
             }
             .frame(height: 64)
+            .environment(\.layoutDirection, .leftToRight)
             .sensoryFeedback(.selection, trigger: scrollID)
         }
         .onAppear { scrollID = page }
-        .onChange(of: page) { _, newValue in if scrollID != newValue { scrollID = newValue } }
+        .onChange(of: page) { _, newValue in
+            // Follow the reader, but never fight a scroll in progress.
+            if !isScrolling, scrollID != newValue { scrollID = newValue }
+        }
         .onChange(of: scrollID) { _, newValue in
-            guard let newValue, newValue != page else { return }
-            onScrubbing(true)
+            guard let newValue, newValue != page || isScrolling else { return }
+            if !isScrolling { isScrolling = true; onScrubbing(true) }
             settleTask?.cancel()
-            // Commit once the strip has stopped moving for a moment.
+            // Commit once the strip has been still for a moment.
             settleTask = Task {
-                try? await Task.sleep(for: .milliseconds(350))
+                try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled else { return }
+                isScrolling = false
                 page = newValue
                 onScrubbing(false)
             }
@@ -360,25 +370,38 @@ private struct PageThumbnail: View {
     let page: Int
     let isCurrent: Bool
 
+    /// Every cell takes the same slot so the strip's layout never shifts while
+    /// scrolling; the current page only scales up visually.
+    static let slot = CGSize(width: 30, height: 46)
+
+    @State private var image: UIImage?
+
     var body: some View {
-        let size = isCurrent ? CGSize(width: 40, height: 62) : CGSize(width: 30, height: 46)
         ZStack {
             RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .fill(Color(.systemBackground))
-            if let image = ThumbnailCache.image(forPage: page) {
+            if let image {
                 Image(uiImage: image)
                     .resizable()
                     .renderingMode(.template)
                     .foregroundStyle(.primary.opacity(0.75))
                     .padding(2)
+                    .transition(.opacity)
             }
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: Self.slot.width, height: Self.slot.height)
         .overlay(
             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .strokeBorder(isCurrent ? Color.accentColor : .secondary.opacity(0.3), lineWidth: isCurrent ? 2 : 0.5))
+                .strokeBorder(isCurrent ? Color.accentColor : .secondary.opacity(0.3), lineWidth: isCurrent ? 1.6 : 0.5))
         .shadow(color: .black.opacity(isCurrent ? 0.2 : 0), radius: 4, y: 2)
+        .scaleEffect(isCurrent ? 1.32 : 1)
+        .zIndex(isCurrent ? 1 : 0)
         .animation(.snappy(duration: 0.2), value: isCurrent)
+        .task(id: page) {
+            if let cached = ThumbnailCache.cached(page) { image = cached; return }
+            let rendered = await ThumbnailCache.render(page)
+            withAnimation(.easeOut(duration: 0.15)) { image = rendered }
+        }
     }
 }
 
@@ -386,9 +409,16 @@ private struct PageThumbnail: View {
 enum ThumbnailCache {
     private static let cache: NSCache<NSNumber, UIImage> = {
         let cache = NSCache<NSNumber, UIImage>()
-        cache.countLimit = 200
+        cache.countLimit = 300
         return cache
     }()
+
+    static func cached(_ page: Int) -> UIImage? { cache.object(forKey: NSNumber(value: page)) }
+
+    /// Renders off the main thread (layout, measuring and drawing are thread-safe here).
+    static func render(_ page: Int) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) { image(forPage: page) }.value
+    }
 
     static func image(forPage page: Int) -> UIImage? {
         let key = NSNumber(value: page)
@@ -401,9 +431,11 @@ enum ThumbnailCache {
                                     unitWidths: GlyphMeasurer.unitWidths(for: layout, fontName: font),
                                     size: full,
                                     metrics: .init(horizontalInset: 16, topInset: 16, bottomInset: 16))
+        // ~98x175 pt drawn at 2x is plenty for a 40 pt-wide thumbnail.
         let scale: CGFloat = 0.25
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
+        format.opaque = false
         let image = UIGraphicsImageRenderer(size: CGSize(width: full.width * scale, height: full.height * scale),
                                             format: format).image { ctx in
             let cg = ctx.cgContext
