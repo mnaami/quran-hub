@@ -82,6 +82,8 @@ final class LayoutStore: @unchecked Sendable {
     private var pageCache: [Int: PageLayout?] = [:]
     private(set) var surahs: [SurahInfo] = []
     private(set) var juz: [JuzInfo] = []
+    /// Start pages of the 240 quarter-hizb marks (index 0 = rub 1); empty for older packs.
+    private(set) var rubStartPages: [Int] = []
 
     init(url: URL) throws {
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
@@ -116,6 +118,9 @@ final class LayoutStore: @unchecked Sendable {
         }
         self.surahs = surahs
         self.juz = juz
+        var rub: [Int] = []
+        try? query("SELECT start_page FROM rub ORDER BY number") { rub.append(Int(sqlite3_column_int($0, 0))) }
+        rubStartPages = rub
     }
 
     deinit { sqlite3_close(db) }

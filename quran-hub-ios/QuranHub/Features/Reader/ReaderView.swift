@@ -19,6 +19,9 @@ struct ReaderView: View {
     /// Last router request applied, so a request made before the reader
     /// existed (e.g. from another tab at launch) is applied once on appear.
     @State private var handledRequestID: Int?
+    /// Hides the chrome a moment after scrubbing ends.
+    @State private var autoHide: Task<Void, Never>?
+    @State private var debugScrubPreview: Int?
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -49,7 +52,10 @@ struct ReaderView: View {
         }
         .overlay(alignment: .bottom) {
             if showsChrome {
-                ReaderBottomBar(page: $page, pageCount: riwayah.pageCount)
+                PageProgressBar(style: settings.progressStyle, page: $page,
+                                pageCount: riwayah.pageCount,
+                                onScrubbing: scrubbingChanged,
+                                previewPage: debugScrubPreview)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -61,6 +67,12 @@ struct ReaderView: View {
         .task(id: riwayah) {
             page = settings.currentPage(for: riwayah)
             if let request = router.pageRequest { apply(request) }
+            #if DEBUG
+            // Screenshot hooks: -debug.showChrome 1, -debug.scrubPreview <page>.
+            if UserDefaults.standard.bool(forKey: "debug.showChrome") { showsChrome = true }
+            let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
+            if preview > 0 { debugScrubPreview = preview }
+            #endif
         }
         .onChange(of: page) { _, newValue in
             settings.lastPage[riwayah] = newValue
@@ -70,6 +82,17 @@ struct ReaderView: View {
         }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
+    }
+
+    /// Keep the chrome open while scrubbing; close it 2.5 s after release.
+    private func scrubbingChanged(_ scrubbing: Bool) {
+        autoHide?.cancel()
+        guard !scrubbing else { return }
+        autoHide = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.25)) { showsChrome = false }
+        }
     }
 
     private func apply(_ request: Router.PageRequest) {
@@ -137,40 +160,6 @@ private struct ReaderTopBar: View {
         .background(.regularMaterial, in: Capsule())
         .padding(.horizontal, 16)
         .padding(.top, 4)
-    }
-}
-
-/// Bottom chrome: page number and a right-to-left page scrubber.
-private struct ReaderBottomBar: View {
-    @Binding var page: Int
-    let pageCount: Int
-    @State private var scrubValue: Double?
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Text("Page \(Int(scrubValue ?? Double(page)))")
-                .font(.subheadline.monospacedDigit())
-            Slider(
-                value: Binding(
-                    get: { scrubValue ?? Double(page) },
-                    set: { scrubValue = $0.rounded() }),
-                in: 1...Double(pageCount),
-                step: 1
-            ) { editing in
-                if !editing, let value = scrubValue {
-                    page = Int(value)
-                    scrubValue = nil
-                }
-            }
-            // Page 1 sits on the right, like the mushaf.
-            .environment(\.layoutDirection, .rightToLeft)
-            .accessibilityLabel(Text("Page"))
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
     }
 }
 

@@ -3,6 +3,7 @@ import SwiftUI
 /// Top-level navigation. The reader is the home screen; everything else is one tap away.
 struct RootView: View {
     @State private var router = Router()
+    @Environment(AppSettings.self) private var settings
 
     var body: some View {
         @Bindable var router = router
@@ -31,9 +32,13 @@ struct RootView: View {
     }
 
     #if DEBUG
-    /// Screenshot / UI-check hooks, e.g. `-debug.tab index` or `-debug.openSurah 18`.
+    /// Screenshot / UI-check hooks, e.g. `-debug.tab index`, `-debug.openSurah 18`, `-debug.progressStyle B`.
     private func applyDebugLaunchArguments() {
         let defaults = UserDefaults.standard
+        if let letter = defaults.string(forKey: "debug.progressStyle"),
+           let style = PageProgressStyle(letter: letter) {
+            settings.progressStyle = style
+        }
         switch defaults.string(forKey: "debug.tab") {
         case "index": router.tab = .index
         case "settings": router.tab = .settings

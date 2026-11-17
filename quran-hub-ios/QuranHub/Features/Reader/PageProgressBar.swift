@@ -1,0 +1,436 @@
+import SwiftUI
+import UIKit
+
+/// How the reader chrome shows and scrubs the page position.
+enum PageProgressStyle: String, CaseIterable, Identifiable {
+    /// A: Apple Books-like track with a preview bubble.
+    case books
+    /// B: track split into the 30 juz, with surah dots and juz snapping.
+    case mushafMap
+    /// C: strip of mini page thumbnails.
+    case filmstrip
+
+    var id: String { rawValue }
+
+    var localizedName: LocalizedStringResource {
+        switch self {
+        case .books: return "Books"
+        case .mushafMap: return "Mushaf map"
+        case .filmstrip: return "Filmstrip"
+        }
+    }
+
+    /// Debug launch argument value: A, B or C.
+    init?(letter: String) {
+        switch letter.uppercased() {
+        case "A": self = .books
+        case "B": self = .mushafMap
+        case "C": self = .filmstrip
+        default: return nil
+        }
+    }
+}
+
+/// Bottom chrome page progress in the chosen style. Right to left: page 1 is
+/// on the right. Reports scrubbing so the chrome stays open meanwhile.
+struct PageProgressBar: View {
+    let style: PageProgressStyle
+    @Binding var page: Int
+    let pageCount: Int
+    var onScrubbing: (Bool) -> Void = { _ in }
+    /// Debug/screenshot only: show the scrub bubble as if dragging to this page.
+    var previewPage: Int?
+
+    var body: some View {
+        let store = LayoutStore.hafsDevPack
+        let progress = store.map { PageProgress(store: $0, pageCount: pageCount) }
+            ?? PageProgress(pageCount: pageCount, juzStarts: [])
+        Group {
+            switch style {
+            case .books:
+                BooksProgress(page: $page, progress: progress, onScrubbing: onScrubbing, previewPage: previewPage)
+            case .mushafMap:
+                MushafMapProgress(page: $page, progress: progress, onScrubbing: onScrubbing, previewPage: previewPage)
+            case .filmstrip:
+                FilmstripProgress(page: $page, progress: progress, onScrubbing: onScrubbing)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        // Touches anywhere on the bar stay here instead of paging the mushaf behind it.
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Page"))
+        .accessibilityValue(Text("Page \(page) of \(pageCount)"))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: page = progress.clamp(page + 1)
+            case .decrement: page = progress.clamp(page - 1)
+            @unknown default: break
+            }
+        }
+    }
+}
+
+// MARK: - Shared pieces
+
+/// Floating preview while scrubbing: surah title calligraphy, juz and page.
+private struct ScrubBubble: View {
+    let page: Int
+    let progress: PageProgress
+    var showsHizb = false
+
+    var body: some View {
+        VStack(spacing: 2) {
+            if let surah = progress.surah(forPage: page) {
+                if let font = PageFontLoader.surahNamesFont() {
+                    Text(verbatim: String(format: "%03d", surah))
+                        .font(.custom(font, fixedSize: 34))
+                        .frame(height: 30)
+                } else {
+                    Text(verbatim: LayoutStore.hafsDevPack?.surahName(surah) ?? "")
+                        .font(.headline)
+                }
+            }
+            HStack(spacing: 4) {
+                if let juz = progress.juz(forPage: page) { Text("Juz \(juz)") }
+                if showsHizb, let hizb = progress.hizbQuarter(forPage: page) {
+                    Text(verbatim: "·")
+                    Text("Hizb \(hizb.label)")
+                }
+                Text(verbatim: "·")
+                Text("Page \(page)").monospacedDigit()
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        .fixedSize()
+    }
+}
+
+private struct Caption: View {
+    let page: Int
+    let progress: PageProgress
+    var showsHizb = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Page \(page) of \(progress.pageCount)").monospacedDigit()
+            if let juz = progress.juz(forPage: page) {
+                Text(verbatim: "·")
+                Text("Juz \(juz)")
+            }
+            if showsHizb, let hizb = progress.hizbQuarter(forPage: page) {
+                Text(verbatim: "·")
+                Text("Hizb \(hizb.label)")
+            }
+            Spacer(minLength: 8)
+            if !showsHizb, let left = progress.pagesLeftInSurah(fromPage: page) {
+                Text(left == 0 ? "Last page of surah" : "\(left) pages left in surah")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.footnote)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+}
+
+/// Drag-to-scrub over a right-to-left track of `width`.
+private struct ScrubGesture {
+    static func make(width: CGFloat, progress: PageProgress,
+                     snap: @escaping (Int) -> Int = { $0 },
+                     changed: @escaping (Int) -> Void,
+                     ended: @escaping (Int, _ isTap: Bool) -> Void) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in changed(snap(progress.page(atX: value.location.x, width: width))) }
+            .onEnded { value in
+                let isTap = abs(value.translation.width) < 4 && abs(value.translation.height) < 4
+                ended(snap(progress.page(atX: value.location.x, width: width)), isTap)
+            }
+    }
+}
+
+// MARK: - A. Books
+
+private struct BooksProgress: View {
+    @Binding var page: Int
+    let progress: PageProgress
+    let onScrubbing: (Bool) -> Void
+    let previewPage: Int?
+
+    @State private var scrubPage: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var uiDirection
+
+    var body: some View {
+        let shown = scrubPage ?? previewPage ?? page
+        let isScrubbing = scrubPage != nil || previewPage != nil
+        VStack(spacing: 10) {
+            GeometryReader { geo in
+                let width = geo.size.width
+                let x = progress.x(forPage: shown, width: width)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.secondary.opacity(0.22)).frame(height: 4)
+                    // Read part: from page 1 (right edge) to the thumb.
+                    Capsule().fill(Color.accentColor)
+                        .frame(width: max(width - x, 0), height: 4)
+                        .offset(x: x)
+                    Circle()
+                        .fill(.white)
+                        .overlay(Circle().strokeBorder(.black.opacity(0.08)))
+                        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                        .frame(width: isScrubbing ? 24 : 16, height: isScrubbing ? 24 : 16)
+                        .offset(x: x - (isScrubbing ? 12 : 8))
+                }
+                .frame(maxHeight: .infinity)
+                .overlay(alignment: .topLeading) {
+                    if isScrubbing {
+                        ScrubBubble(page: shown, progress: progress)
+                            .environment(\.layoutDirection, uiDirection)
+                            .position(x: min(max(x, 80), width - 80), y: -36)
+                            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+                    }
+                }
+                .contentShape(Rectangle())
+                .gesture(ScrubGesture.make(width: width, progress: progress, changed: { new in
+                    if scrubPage == nil { onScrubbing(true) }
+                    withAnimation(reduceMotion ? nil : .interactiveSpring) { scrubPage = new }
+                }, ended: { new, _ in
+                    page = new
+                    withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { scrubPage = nil }
+                    onScrubbing(false)
+                }))
+            }
+            .frame(height: 36)
+            // Positions are computed right to left already; don't let an Arabic UI mirror them again.
+            .environment(\.layoutDirection, .leftToRight)
+            .sensoryFeedback(.selection, trigger: scrubPage.flatMap { progress.juz(forPage: $0) })
+            Caption(page: shown, progress: progress)
+        }
+    }
+}
+
+// MARK: - B. Mushaf map
+
+private struct MushafMapProgress: View {
+    @Binding var page: Int
+    let progress: PageProgress
+    let onScrubbing: (Bool) -> Void
+    let previewPage: Int?
+
+    @State private var scrubPage: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var uiDirection
+
+    var body: some View {
+        let shown = scrubPage ?? previewPage ?? page
+        let isScrubbing = scrubPage != nil || previewPage != nil
+        let currentJuz = progress.juz(forPage: shown)
+        VStack(spacing: 10) {
+            GeometryReader { geo in
+                let width = geo.size.width
+                let x = progress.x(forPage: shown, width: width)
+                Canvas { context, size in
+                    let barTop: CGFloat = 8
+                    let barHeight = size.height - barTop
+                    for segment in progress.juzSegments {
+                        let right = progress.x(forPage: segment.startPage, width: width)
+                        let left = progress.x(forPage: segment.endPage, width: width)
+                        let rect = CGRect(x: left, y: barTop, width: max(right - left, 1), height: barHeight)
+                            .insetBy(dx: 0.75, dy: 0)
+                        let style: Color = segment.juz == currentJuz
+                            ? .accentColor.opacity(0.55)
+                            : segment.endPage < shown ? .secondary.opacity(0.32) : .secondary.opacity(0.14)
+                        context.fill(Path(roundedRect: rect, cornerRadius: 2.5), with: .color(style))
+                    }
+                    // Surah starts as tiny dots above the bar.
+                    for start in progress.surahStarts {
+                        let cx = progress.x(forPage: start.page, width: width)
+                        context.fill(Path(ellipseIn: CGRect(x: cx - 0.8, y: 2, width: 1.6, height: 1.6)),
+                                     with: .color(.secondary.opacity(0.35)))
+                    }
+                    // Position needle.
+                    let needle = CGRect(x: x - 1.25, y: barTop - 5, width: 2.5, height: barHeight + 10)
+                    context.fill(Path(roundedRect: needle, cornerRadius: 1.25), with: .color(.primary))
+                }
+                .overlay(alignment: .topLeading) {
+                    if isScrubbing {
+                        ScrubBubble(page: shown, progress: progress, showsHizb: true)
+                            .environment(\.layoutDirection, uiDirection)
+                            .position(x: min(max(x, 90), width - 90), y: -38)
+                            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+                    }
+                }
+                .contentShape(Rectangle())
+                .gesture(ScrubGesture.make(width: width, progress: progress, snap: { candidate in
+                    progress.juzStart(near: candidate, radius: 3) ?? candidate
+                }, changed: { new in
+                    if scrubPage == nil { onScrubbing(true) }
+                    withAnimation(reduceMotion ? nil : .interactiveSpring) { scrubPage = new }
+                }, ended: { new, isTap in
+                    // A tap jumps to the start of the juz under the finger.
+                    if isTap, let juz = progress.juz(forPage: new) {
+                        page = progress.juzStarts[juz - 1]
+                    } else {
+                        page = new
+                    }
+                    withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { scrubPage = nil }
+                    onScrubbing(false)
+                }))
+            }
+            .frame(height: 32)
+            .environment(\.layoutDirection, .leftToRight)
+            .sensoryFeedback(.impact(weight: .light), trigger: scrubPage.flatMap { progress.juz(forPage: $0) })
+            Caption(page: shown, progress: progress, showsHizb: true)
+        }
+    }
+}
+
+// MARK: - C. Filmstrip
+
+private struct FilmstripProgress: View {
+    @Binding var page: Int
+    let progress: PageProgress
+    let onScrubbing: (Bool) -> Void
+
+    @State private var scrollID: Int?
+    @State private var settleTask: Task<Void, Never>?
+
+    var body: some View {
+        let shown = scrollID ?? page
+        VStack(spacing: 8) {
+            HStack {
+                if let surah = progress.surah(forPage: shown),
+                   let name = LayoutStore.hafsDevPack?.surahName(surah) {
+                    Text(verbatim: name).font(.subheadline.weight(.semibold))
+                }
+                Spacer()
+                Text("Page \(shown) of \(progress.pageCount)")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            GeometryReader { geo in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 6) {
+                        ForEach(1...progress.pageCount, id: \.self) { number in
+                            PageThumbnail(page: number, isCurrent: number == shown)
+                                .id(number)
+                                .onTapGesture { withAnimation(.snappy) { scrollID = number } }
+                        }
+                    }
+                    .scrollTargetLayout()
+                    .frame(height: 64)
+                }
+                .contentMargins(.horizontal, geo.size.width / 2 - 20, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $scrollID, anchor: .center)
+                .environment(\.layoutDirection, .rightToLeft)
+            }
+            .frame(height: 64)
+            .sensoryFeedback(.selection, trigger: scrollID)
+        }
+        .onAppear { scrollID = page }
+        .onChange(of: page) { _, newValue in if scrollID != newValue { scrollID = newValue } }
+        .onChange(of: scrollID) { _, newValue in
+            guard let newValue, newValue != page else { return }
+            onScrubbing(true)
+            settleTask?.cancel()
+            // Commit once the strip has stopped moving for a moment.
+            settleTask = Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                page = newValue
+                onScrubbing(false)
+            }
+        }
+    }
+}
+
+/// Mini page: word boxes from the real page geometry, drawn as bars.
+private struct PageThumbnail: View {
+    let page: Int
+    let isCurrent: Bool
+
+    var body: some View {
+        let size = isCurrent ? CGSize(width: 40, height: 62) : CGSize(width: 30, height: 46)
+        ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color(.systemBackground))
+            if let image = ThumbnailCache.image(forPage: page) {
+                Image(uiImage: image)
+                    .resizable()
+                    .renderingMode(.template)
+                    .foregroundStyle(.primary.opacity(0.75))
+                    .padding(2)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .overlay(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(isCurrent ? Color.accentColor : .secondary.opacity(0.3), lineWidth: isCurrent ? 2 : 0.5))
+        .shadow(color: .black.opacity(isCurrent ? 0.2 : 0), radius: 4, y: 2)
+        .animation(.snappy(duration: 0.2), value: isCurrent)
+    }
+}
+
+/// Renders and caches page thumbnails from `PageGeometry`.
+enum ThumbnailCache {
+    private static let cache: NSCache<NSNumber, UIImage> = {
+        let cache = NSCache<NSNumber, UIImage>()
+        cache.countLimit = 200
+        return cache
+    }()
+
+    static func image(forPage page: Int) -> UIImage? {
+        let key = NSNumber(value: page)
+        if let image = cache.object(forKey: key) { return image }
+        guard let store = LayoutStore.hafsDevPack,
+              let layout = store.page(page),
+              let font = PageFontLoader.postScriptName(forPage: page) else { return nil }
+        let full = CGSize(width: 393, height: 700)
+        let geometry = PageGeometry(layout: layout,
+                                    unitWidths: GlyphMeasurer.unitWidths(for: layout, fontName: font),
+                                    size: full,
+                                    metrics: .init(horizontalInset: 16, topInset: 16, bottomInset: 16))
+        let scale: CGFloat = 0.25
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(size: CGSize(width: full.width * scale, height: full.height * scale),
+                                            format: format).image { ctx in
+            let cg = ctx.cgContext
+            cg.scaleBy(x: scale, y: scale)
+            UIColor.black.setFill()
+            UIColor.black.setStroke()
+            for (rect, row) in zip(geometry.rowRects, geometry.rows) {
+                switch row {
+                case .words(let words):
+                    for word in words {
+                        let bar = CGRect(x: word.frame.minX, y: word.frame.midY - rect.height * 0.14,
+                                         width: word.frame.width, height: rect.height * 0.28)
+                        UIBezierPath(roundedRect: bar, cornerRadius: 3).fill()
+                    }
+                case .surahHeader:
+                    let frame = rect.insetBy(dx: 0, dy: rect.height * 0.18)
+                    let path = UIBezierPath(roundedRect: frame, cornerRadius: frame.height / 2)
+                    path.lineWidth = 5
+                    path.stroke()
+                case .basmalah:
+                    UIBezierPath(roundedRect: CGRect(x: rect.midX - rect.width * 0.2, y: rect.midY - rect.height * 0.1,
+                                                     width: rect.width * 0.4, height: rect.height * 0.2),
+                                 cornerRadius: 3).fill()
+                }
+            }
+        }.withRenderingMode(.alwaysTemplate)
+        cache.setObject(image, forKey: key)
+        return image
+    }
+}

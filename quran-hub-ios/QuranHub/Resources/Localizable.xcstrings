@@ -12,6 +12,16 @@
         }
       }
     },
+    "%lld pages left in surah": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld صفحات متبقية في السورة"
+          }
+        }
+      }
+    },
     "Appearance": {
       "localizations": {
         "ar": {
@@ -48,6 +58,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "العلامات"
+          }
+        }
+      }
+    },
+    "Books": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كتب"
           }
         }
       }
@@ -102,12 +122,32 @@
         }
       }
     },
+    "Filmstrip": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شريط الصفحات"
+          }
+        }
+      }
+    },
     "Hafs": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "حفص"
+          }
+        }
+      }
+    },
+    "Hizb %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحزب %@"
           }
         }
       }
@@ -162,6 +202,16 @@
         }
       }
     },
+    "Last page of surah": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر صفحة في السورة"
+          }
+        }
+      }
+    },
     "Light": {
       "localizations": {
         "ar": {
@@ -212,6 +262,16 @@
         }
       }
     },
+    "Mushaf map": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خريطة المصحف"
+          }
+        }
+      }
+    },
     "No bookmarks yet": {
       "localizations": {
         "ar": {
@@ -238,6 +298,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "صفحة %lld"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحة %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "Page progress style": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شكل شريط التقدم"
           }
         }
       }
