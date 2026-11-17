@@ -26,6 +26,9 @@ class AppState(context: Context) {
 
     var tab by mutableStateOf(Tab.Read)
 
+    /** The search screen is shown (from the index or the reader chrome). */
+    var showsSearch by mutableStateOf(false)
+
     /** Reader chrome (top bar, page progress, tab bar) visible. */
     var readerChrome by mutableStateOf(false)
 

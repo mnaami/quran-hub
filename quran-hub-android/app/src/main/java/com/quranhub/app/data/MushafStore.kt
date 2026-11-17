@@ -15,6 +15,10 @@ interface MushafStore {
     fun page(page: Int): PageLayout?
     /** Uthmani words of [ayah], without its number, for copy/share. */
     fun ayahWords(ayah: AyahRef): List<String>
+    /** Full-text search (FTS4 query from [QuranSearch.ftsQuery]); null when the pack has no search index. */
+    fun search(fts: String, limit: Int): SearchResult?
+    /** Page where [ayah] starts, when known. */
+    fun pageOf(ayah: AyahRef): Int?
 
     fun juzForPage(page: Int): Int? = juz.lastOrNull { it.startPage <= page }?.number
 

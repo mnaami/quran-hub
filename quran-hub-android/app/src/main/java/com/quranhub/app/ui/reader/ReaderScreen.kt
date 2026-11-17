@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -143,7 +145,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1)?.nameArabic,
-                store?.juzForPage(pagerState.currentPage + 1))
+                store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true })
         }
         AnimatedVisibility(
             visible = state.readerChrome,
@@ -172,7 +174,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 }
 
 @Composable
-private fun TopBar(page: Int, surahName: String?, juz: Int?) {
+private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
@@ -190,6 +192,9 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?) {
             juz?.let {
                 Text(stringResource(R.string.juz_n, it), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.IconButton(onClick = onSearch, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Search, stringResource(R.string.search))
             }
         }
     }

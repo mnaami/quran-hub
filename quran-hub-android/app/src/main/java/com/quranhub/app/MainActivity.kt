@@ -51,7 +51,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun QuranHubApp() {
     val context = LocalContext.current
-    val state = remember { AppState(context) }
+    val state = remember {
+        AppState(context).also {
+            // Screenshot / UI-check hook: `am start ... --es debug.search "<text>"` opens search.
+            if (BuildConfig.DEBUG && (context as? android.app.Activity)?.intent?.hasExtra("debug.search") == true) it.showsSearch = true
+        }
+    }
     val pack = remember { DevPack.get(context) }
     var bookmarksVersion by remember { mutableIntStateOf(0) }
     DisposableEffect(pack) {
@@ -92,6 +97,14 @@ fun QuranHubApp() {
                 Tab.Bookmarks -> BookmarksScreen(state, pack, bookmarksVersion, modifier)
                 Tab.Settings -> SettingsScreen(state, modifier)
             }
+        }
+        if (state.showsSearch) {
+            val packsForSearch = remember { PackManager.get(context) }
+            com.quranhub.app.ui.search.SearchScreen(
+                state, pack.store(state.riwayah), packsForSearch.revision,
+                initialQuery = (context as? android.app.Activity)?.intent?.getStringExtra("debug.search").orEmpty(),
+                onClose = { state.showsSearch = false },
+            )
         }
         // First launch with nothing downloaded: offer the riwayah download.
         val packs = remember { PackManager.get(context) }

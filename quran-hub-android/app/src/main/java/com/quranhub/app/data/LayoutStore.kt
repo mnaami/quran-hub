@@ -49,6 +49,10 @@ class LayoutStore(private val db: SqlDb) : MushafStore {
     @Synchronized
     override fun page(page: Int): PageLayout? = pageCache.getOrPut(page) { loadPage(page) }
 
+    override fun search(fts: String, limit: Int) = SearchSql.search(db, fts, limit)
+
+    override fun pageOf(ayah: AyahRef) = SearchSql.pageOf(db, ayah)
+
     override fun ayahWords(ayah: AyahRef): List<String> = db.query(
         "SELECT text_uthmani FROM words WHERE surah = ? AND ayah = ? AND char_type = 'word' ORDER BY word_index",
         listOf(ayah.surah, ayah.ayah),

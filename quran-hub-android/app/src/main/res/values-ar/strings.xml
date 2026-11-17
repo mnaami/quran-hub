@@ -94,4 +94,21 @@
     <string name="not_downloaded_body">اتصل بالإنترنت وافتح الإعدادات › التنزيلات.</string>
     <string name="download_failed">فشل التنزيل</string>
     <string name="downloading_page">جارٍ تنزيل هذه الصفحة…</string>
+    <string name="search">بحث</string>
+    <string name="search_quran">ابحث في القرآن</string>
+    <string name="clear">مسح</string>
+    <string name="recent">عمليات البحث الأخيرة</string>
+    <string name="go_to">انتقل إلى</string>
+    <string name="search_hint_long">ابحث عن كلمات القرآن، أو انتقل إلى ٢:٢٥٥ أو صفحة أو جزء أو سورة.</string>
+    <string name="search_needs_update">البحث غير متاح لهذا المصحف بعد. حدّثه من الإعدادات › التنزيلات.</string>
+    <string name="no_results">لا نتائج لـ «%1$s»</string>
+    <string name="showing_first">عرض أول %1$s نتيجة. أضف كلمات لتضييق البحث.</string>
+    <plurals name="results">
+        <item quantity="zero">لا نتائج</item>
+        <item quantity="one">نتيجة واحدة</item>
+        <item quantity="two">نتيجتان</item>
+        <item quantity="few">%1$s نتائج</item>
+        <item quantity="many">%1$s نتيجة</item>
+        <item quantity="other">%1$s نتيجة</item>
+    </plurals>
 </resources>

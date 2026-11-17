@@ -90,4 +90,17 @@
     <string name="not_downloaded_body">Connect to the internet and open Settings › Downloads.</string>
     <string name="download_failed">Download failed</string>
     <string name="downloading_page">Downloading this page…</string>
+    <string name="search">Search</string>
+    <string name="search_quran">Search the Quran</string>
+    <string name="clear">Clear</string>
+    <string name="recent">Recent</string>
+    <string name="go_to">Go to</string>
+    <string name="search_hint_long">Search words of the Quran, or go to 2:255, a page, a juz or a surah.</string>
+    <string name="search_needs_update">Search isn\'t available for this mushaf yet. Update it in Settings › Downloads.</string>
+    <string name="no_results">No results for “%1$s”</string>
+    <string name="showing_first">Showing the first %1$s results. Add words to narrow the search.</string>
+    <plurals name="results">
+        <item quantity="one">%1$s result</item>
+        <item quantity="other">%1$s results</item>
+    </plurals>
 </resources>

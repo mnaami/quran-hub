@@ -43,6 +43,10 @@ class WarshStore(
 
     override fun surahName(surah: Int): String? = surahs.firstOrNull { it.number == surah }?.nameArabic
 
+    override fun search(fts: String, limit: Int) = SearchSql.search(db, fts, limit)
+
+    override fun pageOf(ayah: AyahRef) = SearchSql.pageOf(db, ayah)
+
     override fun ayahWords(ayah: AyahRef): List<String> =
         db.query("SELECT text FROM ayahs WHERE surah = ? AND ayah = ?", listOf(ayah.surah, ayah.ayah)) { it.string(0) }
             .firstOrNull()?.let(::wordsWithoutNumber).orEmpty()

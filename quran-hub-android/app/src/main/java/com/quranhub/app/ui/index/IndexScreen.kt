@@ -1,6 +1,7 @@
 package com.quranhub.app.ui.index
 
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,11 +46,13 @@ fun IndexScreen(state: AppState, store: MushafStore?, modifier: Modifier = Modif
     var query by rememberSaveable { mutableStateOf("") }
     var showsJuz by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
-        Text(
-            stringResource(R.string.tab_index),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
-        )
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.tab_index), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            androidx.compose.material3.IconButton(onClick = { state.showsSearch = true }) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Search, stringResource(R.string.search))
+            }
+        }
         if (store == null || store.surahs.isEmpty()) {
             Text(stringResource(R.string.index_unavailable), modifier = Modifier.padding(16.dp))
             return
