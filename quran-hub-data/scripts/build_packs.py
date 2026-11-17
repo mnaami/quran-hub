@@ -7,7 +7,12 @@ quran-hub-server's dev server. Do not upload them anywhere public.
 
 Usage:
     /usr/bin/python3 scripts/build_packs.py                     # -> ../quran-hub-server/public
-    /usr/bin/python3 scripts/build_packs.py --version 2 --out DIR
+    /usr/bin/python3 scripts/build_packs.py --src ~/Data/apps/quran-hub-research/devpack-backup
+
+Versions: each pack keeps its version from the existing manifest while its zip
+is byte-identical, and gets version + 1 when its content changes, so clients
+only re-download what changed. --version forces one version for every pack.
+The search index (build_search.py) is added to the layout DBs first.
 
 Packs (each a deterministic zip; files at the zip root):
     core              shared fonts (surah-name calligraphy)
@@ -33,6 +38,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # deterministic zips: same input -> same sha256
 
 
@@ -66,13 +72,22 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default=str(ROOT / "out"))
     ap.add_argument("--out", default=str(ROOT.parent / "quran-hub-server" / "public"))
-    ap.add_argument("--version", type=int, default=1, help="pack version (bump to publish an update)")
+    ap.add_argument("--version", type=int, default=None, help="force this version for every pack")
+    ap.add_argument("--no-search", action="store_true", help="don't (re)build the search index first")
     ap.add_argument("--min-app-version", default="0.1.0")
     args = ap.parse_args()
 
-    src, out = Path(args.src), Path(args.out)
+    src, out = Path(args.src).expanduser(), Path(args.out)
     packs_dir = out / "packs"
     packs_dir.mkdir(parents=True, exist_ok=True)
+    if not args.no_search:
+        import build_search
+        for name, rows_of in (("hafs_layout.db", build_search.hafs_rows), ("warsh_text.db", build_search.warsh_rows)):
+            if (src / name).exists():
+                build_search.add_search(src / name, rows_of)
+    previous = {}
+    if (out / "manifest.json").exists():
+        previous = {p["id"]: p for p in json.loads((out / "manifest.json").read_text())["packs"]}
     fonts = src / "fonts"
 
     specs: list[dict] = [
@@ -95,12 +110,22 @@ def main() -> int:
         missing = [f for f in spec["files"] if not f.exists()]
         if missing:
             raise SystemExit(f"{spec['id']}: missing {missing[0]}")
-        name = f"{spec['id']}-v{args.version}.zip"
+        staging = packs_dir / f".{spec['id']}.zip"
+        zip_files(staging, spec["files"])
+        digest = sha256(staging)
+        old = previous.get(spec["id"])
+        if args.version is not None:
+            version = args.version
+        elif old is None:
+            version = 1
+        else:
+            version = old["version"] if old["sha256"] == digest else old["version"] + 1
+        name = f"{spec['id']}-v{version}.zip"
         target = packs_dir / name
-        zip_files(target, spec["files"])
+        staging.replace(target)
         entries.append({
             "id": spec["id"],
-            "version": args.version,
+            "version": version,
             "riwayah": spec["riwayah"],
             "kind": spec["kind"],
             "title": spec["title"],
@@ -113,7 +138,8 @@ def main() -> int:
             "files": [f.name for f in spec["files"]],
             "minAppVersion": args.min_app_version,
         })
-        print(f"{name}: {entries[-1]['size'] / 1e6:.1f} MB", file=sys.stderr)
+        changed = "" if old and old["version"] == version else "  (new version)"
+        print(f"{name}: {entries[-1]['size'] / 1e6:.1f} MB{changed}", file=sys.stderr)
 
     manifest = {
         "schemaVersion": 1,

@@ -1,0 +1,55 @@
+"""Normalisation vectors (shared with the apps) and the search index in out/*.db."""
+import json
+import sqlite3
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from arabic_normalize import normalize, search_key  # noqa: E402
+
+CLITICS = ["", "و", "ف", "ب", "ل", "ك", "وب", "ول", "وك", "فب", "فل", "فك"]
+
+
+def fts_query(text: str) -> str:
+    """Same query shape as the apps: every term must match, as a prefix, with optional clitics."""
+    return " ".join("(" + " OR ".join(f"{c}{t}*" for c in CLITICS) + ")" for t in search_key(text).split())
+
+
+class NormalizeTests(unittest.TestCase):
+    def test_vectors(self):
+        for v in json.loads((ROOT / "tests" / "normalize_vectors.json").read_text()):
+            self.assertEqual(normalize(v["input"]), v["expected"], v["input"])
+            self.assertEqual(search_key(v["input"]), v["key"], v["input"])
+
+
+class SearchIndexTests(unittest.TestCase):
+    def search(self, db, text):
+        con = sqlite3.connect(ROOT / "out" / db)
+        rows = con.execute("SELECT a.surah, a.ayah FROM search_fts f JOIN search_ayahs a ON a.id = f.rowid "
+                           "WHERE search_fts MATCH ? ORDER BY a.id", (fts_query(text),)).fetchall()
+        con.close()
+        return rows
+
+    @unittest.skipUnless((ROOT / "out" / "hafs_layout.db").exists(), "build first")
+    def test_hafs(self):
+        con = sqlite3.connect(ROOT / "out" / "hafs_layout.db")
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM search_ayahs").fetchone()[0], 6236)
+        self.assertEqual(con.execute("SELECT page FROM search_ayahs WHERE surah = 2 AND ayah = 255").fetchone()[0], 42)
+        self.assertIn((2, 255), self.search("hafs_layout.db", "الله لا اله الا هو الحي القيوم"))
+        self.assertIn((1, 2), self.search("hafs_layout.db", "الحمد لله رب العالمين"))  # everyday spelling
+        self.assertIn((112, 1), self.search("hafs_layout.db", "قل هو الله احد"))
+        hits = self.search("hafs_layout.db", "الذين")  # also والذين, فالذين ...
+        self.assertGreater(len(hits), 800)
+
+    @unittest.skipUnless((ROOT / "out" / "warsh_text.db").exists(), "build first")
+    def test_warsh(self):
+        con = sqlite3.connect(ROOT / "out" / "warsh_text.db")
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM search_ayahs").fetchone()[0], 6214)
+        self.assertIn((1, 1), self.search("warsh_text.db", "الحمد لله رب العالمين"))
+        self.assertIn((112, 1), self.search("warsh_text.db", "قل هو الله احد"))
+
+
+if __name__ == "__main__":
+    unittest.main()
