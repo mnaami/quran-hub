@@ -67,6 +67,13 @@ CREATE TABLE juz (
     start_surah INTEGER NOT NULL,
     start_ayah INTEGER NOT NULL
 );
+-- Rub' al-hizb (quarter hizb), 240 in all: hizb = (number - 1) / 4 + 1.
+CREATE TABLE rub (
+    number INTEGER PRIMARY KEY,
+    start_page INTEGER NOT NULL,
+    start_surah INTEGER NOT NULL,
+    start_ayah INTEGER NOT NULL
+);
 """
 
 
@@ -194,10 +201,12 @@ def main() -> int:
     print(f"{len(rows)} words on {len(pages)} pages", file=sys.stderr)
 
     juz_start: dict[int, tuple[int, int, int]] = {}
+    rub_start: dict[int, tuple[int, int, int]] = {}
     for verse in verses:
         surah, ayah = (int(x) for x in verse["verse_key"].split(":"))
         first_page = min(w["page_number"] for w in verse["words"])
         juz_start.setdefault(verse["juz_number"], (first_page, surah, ayah))
+        rub_start.setdefault(verse["rub_el_hizb_number"], (first_page, surah, ayah))
 
     start_pages = dict(con.execute(
         "SELECT surah, MIN(page) FROM words WHERE ayah = 1 AND word_index = 1 GROUP BY surah"))
@@ -210,6 +219,9 @@ def main() -> int:
     fetched = set(fetch_pages)
     con.executemany("INSERT INTO juz VALUES (?,?,?,?)", [
         (n, *start) for n, start in sorted(juz_start.items())
+        if n == 1 or start[0] - 1 in fetched])
+    con.executemany("INSERT INTO rub VALUES (?,?,?,?)", [
+        (n, *start) for n, start in sorted(rub_start.items())
         if n == 1 or start[0] - 1 in fetched])
     con.commit()
     con.execute("VACUUM")

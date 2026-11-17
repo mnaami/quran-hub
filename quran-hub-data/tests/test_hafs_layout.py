@@ -105,6 +105,16 @@ class FullMushafTests(unittest.TestCase):
         pages = [r[1] for r in rows]
         self.assertEqual(pages, sorted(pages))
 
+    def test_rub_table(self):
+        rows = self.con.execute("SELECT number, start_page FROM rub ORDER BY number").fetchall()
+        self.assertEqual([r[0] for r in rows], list(range(1, 241)))
+        pages = [r[1] for r in rows]
+        self.assertEqual(pages, sorted(pages))
+        rub = lambda n: self.con.execute(
+            "SELECT start_page, start_surah, start_ayah FROM rub WHERE number = ?", (n,)).fetchone()
+        self.assertEqual(rub(2), (5, 2, 26))   # first quarter mark, al-Baqarah 26
+        self.assertEqual(rub(5), (11, 2, 75))  # hizb 2 starts at al-Baqarah 75
+
 
 if __name__ == "__main__":
     unittest.main()

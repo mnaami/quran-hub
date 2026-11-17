@@ -48,6 +48,8 @@ Output (`out/`, git-ignored):
     verses_count, bismillah_pre, start_page)`; `start_page` is NULL if that page was not built.
   - `juz(number, start_page, start_surah, start_ayah)`; only juz whose start could be
     confirmed from the pages built.
+  - `rub(number, start_page, start_surah, start_ayah)`: the 240 quarter-hizb starts
+    (hizb = (number - 1) / 4 + 1), same rule.
 - `fonts/p{page}.ttf`, `fonts/sura_names.ttf`
 - `cache/` raw API responses
 
