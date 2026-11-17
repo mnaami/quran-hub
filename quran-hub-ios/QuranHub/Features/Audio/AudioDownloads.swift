@@ -184,8 +184,8 @@ struct ReciterDownloadsView: View {
                 }
             } footer: {
                 if let kbps = reciter.bitrateKbps {
-                    // About 70 hours of recitation in all.
-                    let total: Int64 = Int64(kbps) * 1000 / 8 * 3600 * 70
+                    // About 20 hours of murattal recitation in all.
+                    let total: Int64 = Int64(kbps) * 1000 / 8 * 3600 * 20
                     Text("About \(audioBytes(total)) for the whole Quran at \(kbps) kbps.")
                 }
             }

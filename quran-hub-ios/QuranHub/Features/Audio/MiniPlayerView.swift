@@ -55,7 +55,7 @@ struct MiniPlayerView: View {
                             .foregroundStyle(Color.accentColor)
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: "\(store?.surahName(ayah.surah) ?? "") · \(Digits.format(ayah.ayah, locale: locale))")
+                            (Text(verbatim: "\(store?.surahName(ayah.surah) ?? "") · ") + Text("Ayah \(ayah.ayah)"))
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
                             Text(verbatim: reciter.name(locale))
