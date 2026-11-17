@@ -122,6 +122,51 @@ final class LayoutStore: @unchecked Sendable {
 
     func surahName(_ surah: Int) -> String? { surahNames[surah]?.name }
 
+    /// Basmalah glyphs: the words of al-Fatiha 1:1 (without its number marker),
+    /// drawn with the page 1 font. QPC V2 has no separate basmalah font on the CDN.
+    private(set) lazy var basmalahGlyphs: [String] = {
+        var glyphs: [String] = []
+        try? query("""
+            SELECT glyph_code FROM words
+            WHERE surah = 1 AND ayah = 1 AND char_type = 'word' ORDER BY word_index
+            """) { glyphs.append(Self.text($0, 0) ?? "") }
+        return glyphs
+    }()
+
+    /// Uthmani text of the words of `ayah` (any page in the pack), in order.
+    func ayahWords(_ ayah: AyahRef) -> [String] {
+        var words: [String] = []
+        try? query("""
+            SELECT text_uthmani FROM words
+            WHERE surah = ? AND ayah = ? AND char_type = 'word' ORDER BY word_index
+            """, bind: {
+                sqlite3_bind_int($0, 1, Int32(ayah.surah))
+                sqlite3_bind_int($0, 2, Int32(ayah.ayah))
+            }) { stmt in
+            if let text = Self.text(stmt, 0) { words.append(text) }
+        }
+        return words
+    }
+
+    /// Juz containing the start of `page` (nil if the pack has no juz data).
+    func juz(forPage page: Int) -> Int? {
+        juz.last { $0.startPage <= page }?.number
+    }
+
+    /// Surah shown at the top of `page`: the surah of the page's first word,
+    /// or the last surah starting on or before the page when no data is loaded.
+    func surah(forPage page: Int) -> SurahInfo? {
+        if let layout = self.page(page) {
+            for line in layout.lines {
+                if case .surahHeader(let surah, _) = line { return surahs.first { $0.number == surah } }
+                if case .words(let words) = line, let first = words.first {
+                    return surahs.first { $0.number == first.surah }
+                }
+            }
+        }
+        return surahs.last { ($0.startPage ?? .max) <= page }
+    }
+
     /// Lines for `page`, or nil if the pack has no data for it. Cached.
     func page(_ page: Int) -> PageLayout? {
         lock.lock()

@@ -1,19 +1,30 @@
 import CoreText
 import Foundation
 
-/// Registers per-page QPC fonts (`p{page}.ttf`) for this process on first use.
+/// Registers bundled QPC fonts for this process on first use and caches their
+/// PostScript names: per-page fonts (`p{page}.ttf`) and the surah-name font.
 enum PageFontLoader {
     private static let lock = NSLock()
-    private static var names: [Int: String] = [:]
+    private static var names: [String: String] = [:]
 
     /// PostScript name of the font for `page`, registering it if needed.
     /// Nil when the bundle has no font for the page.
     static func postScriptName(forPage page: Int, bundle: Bundle = .main) -> String? {
-        lock.lock(); defer { lock.unlock() }
-        if let name = names[page] { return name }
+        postScriptName(resource: "p\(page)", bundle: bundle)
+    }
 
-        guard let url = bundle.url(forResource: "p\(page)", withExtension: "ttf")
-                ?? bundle.url(forResource: "p\(page)", withExtension: "ttf", subdirectory: "DevPack/fonts"),
+    /// Surah-name calligraphy (Quran.com `sura_names` v2). The string "%03d" of a
+    /// surah number, e.g. "002", renders as that surah's title through a ligature.
+    static func surahNamesFont(bundle: Bundle = .main) -> String? {
+        postScriptName(resource: "sura_names", bundle: bundle)
+    }
+
+    static func postScriptName(resource: String, bundle: Bundle = .main) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        if let name = names[resource] { return name }
+
+        guard let url = bundle.url(forResource: resource, withExtension: "ttf")
+                ?? bundle.url(forResource: resource, withExtension: "ttf", subdirectory: "DevPack/fonts"),
               let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
               let descriptor = descriptors.first,
               let name = CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute) as? String
@@ -25,7 +36,7 @@ enum PageFontLoader {
             let code = (error?.takeRetainedValue()).map { CFErrorGetCode($0) }
             guard code == CTFontManagerError.alreadyRegistered.rawValue else { return nil }
         }
-        names[page] = name
+        names[resource] = name
         return name
     }
 }

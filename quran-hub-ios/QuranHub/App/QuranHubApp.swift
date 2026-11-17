@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 @main
@@ -10,5 +11,6 @@ struct QuranHubApp: App {
                 .environment(settings)
                 .preferredColorScheme(settings.theme.colorScheme)
         }
+        .modelContainer(for: Bookmark.self)
     }
 }
