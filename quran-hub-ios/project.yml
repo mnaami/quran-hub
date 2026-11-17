@@ -15,6 +15,8 @@ targets:
     platform: iOS
     sources:
       - path: QuranHub
+        excludes:
+          - "**/README.md"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.quranhub.app
