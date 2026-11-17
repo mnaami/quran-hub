@@ -160,6 +160,7 @@ struct AyahSelection: Identifiable, Hashable {
 private struct ReaderTopBar: View {
     let page: Int
     let riwayah: Riwayah
+    @Environment(Router.self) private var router
 
     var body: some View {
         let store = Mushaf.store(for: riwayah)
@@ -177,6 +178,11 @@ private struct ReaderTopBar: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            Button { router.showsSearch = true } label: {
+                Image(systemName: "magnifyingglass").font(.body.weight(.medium))
+            }
+            .padding(.leading, 8)
+            .accessibilityLabel(Text("Search"))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)

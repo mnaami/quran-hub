@@ -14,6 +14,11 @@ protocol MushafStore: AnyObject {
     func fontName(forPage page: Int) -> String?
     /// Uthmani words of `ayah`, without its number, for copy/share.
     func ayahWords(_ ayah: AyahRef) -> [String]
+    /// Full-text search (FTS4 query from `QuranSearch.ftsQuery`): total count and the first `limit` hits
+    /// in mushaf order. Nil when the pack has no search index (an older pack version).
+    func search(fts: String, limit: Int) -> (count: Int, hits: [SearchHit])?
+    /// Page where `ayah` starts, when known.
+    func page(of ayah: AyahRef) -> Int?
 }
 
 extension MushafStore {
@@ -110,3 +115,7 @@ enum PageLines {
         return lines.map { $0 ?? .basmalah }
     }
 }
+
+import SQLite3
+/// SQLITE_TRANSIENT for sqlite3_bind_text (SQLite copies the string).
+let SQLITE_TRANSIENT_ = unsafeBitCast(-1, to: sqlite3_destructor_type.self)

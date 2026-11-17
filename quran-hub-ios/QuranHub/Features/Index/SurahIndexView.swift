@@ -4,6 +4,7 @@ import SwiftUI
 /// its first page. Warsh shows a placeholder until its data is available.
 struct SurahIndexView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(Router.self) private var router
 
     var body: some View {
         NavigationStack {
@@ -19,6 +20,12 @@ struct SurahIndexView: View {
                 }
             }
             .navigationTitle("Index")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { router.showsSearch = true } label: { Image(systemName: "magnifyingglass") }
+                        .accessibilityLabel(Text("Search"))
+                }
+            }
         }
     }
 }

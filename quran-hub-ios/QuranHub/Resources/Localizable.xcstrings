@@ -32,6 +32,16 @@
         }
       }
     },
+    "%lld results": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld نتيجة"
+          }
+        }
+      }
+    },
     "%lld%% of %@": {
       "localizations": {
         "ar": {
@@ -168,6 +178,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "اختر مصحفك. يُنزَّل مرة واحدة ثم يعمل دون اتصال."
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق"
           }
         }
       }
@@ -328,6 +358,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "شريط الصفحات"
+          }
+        }
+      }
+    },
+    "Go to": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتقل إلى"
           }
         }
       }
@@ -632,6 +672,16 @@
         }
       }
     },
+    "Recent": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمليات البحث الأخيرة"
+          }
+        }
+      }
+    },
     "Remove bookmark": {
       "localizations": {
         "ar": {
@@ -648,6 +698,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "الرواية"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بحث"
+          }
+        }
+      }
+    },
+    "Search isn't available for this mushaf yet. Update it in Settings › Downloads.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث غير متاح لهذا المصحف بعد. حدّثه من الإعدادات › التنزيلات."
+          }
+        }
+      }
+    },
+    "Search the Quran": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث في القرآن"
+          }
+        }
+      }
+    },
+    "Search words of the Quran, or go to 2:255, a page, a juz or a surah.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث عن كلمات القرآن، أو انتقل إلى ٢:٢٥٥ أو صفحة أو جزء أو سورة."
           }
         }
       }
@@ -688,6 +778,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مشترك"
+          }
+        }
+      }
+    },
+    "Showing the first %lld results. Add words to narrow the search.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض أول %lld نتيجة. أضف كلمات لتضييق البحث."
           }
         }
       }

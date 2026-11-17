@@ -15,6 +15,8 @@ final class Router {
     }
 
     var tab: Tab = .read
+    /// The search sheet is shown (from the index or the reader chrome).
+    var showsSearch = false
     private(set) var pageRequest: PageRequest?
     private var nextID = 0
 

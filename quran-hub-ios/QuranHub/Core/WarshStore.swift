@@ -171,6 +171,41 @@ final class WarshStore: MushafStore, @unchecked Sendable {
         return words.filter { !$0.isEmpty }
     }
 
+    // MARK: Search (tables added by quran-hub-data/scripts/build_search.py)
+
+    func search(fts: String, limit: Int) -> (count: Int, hits: [SearchHit])? {
+        var count = 0
+        var hits: [SearchHit] = []
+        do {
+            try query("SELECT COUNT(*) FROM search_fts WHERE search_fts MATCH ?", bind: {
+                sqlite3_bind_text($0, 1, fts, -1, SQLITE_TRANSIENT_)
+            }) { count = Int(sqlite3_column_int($0, 0)) }
+            try query("""
+                SELECT a.surah, a.ayah, a.page, a.text FROM search_fts f JOIN search_ayahs a ON a.id = f.rowid
+                WHERE search_fts MATCH ? ORDER BY a.id LIMIT ?
+                """, bind: {
+                    sqlite3_bind_text($0, 1, fts, -1, SQLITE_TRANSIENT_)
+                    sqlite3_bind_int($0, 2, Int32(limit))
+                }) { stmt in
+                hits.append(SearchHit(ayah: AyahRef(surah: Int(sqlite3_column_int(stmt, 0)), ayah: Int(sqlite3_column_int(stmt, 1))),
+                                      page: Int(sqlite3_column_int(stmt, 2)),
+                                      text: sqlite3_column_text(stmt, 3).map { String(cString: $0) } ?? ""))
+            }
+        } catch {
+            return nil
+        }
+        return (count, hits)
+    }
+
+    func page(of ayah: AyahRef) -> Int? {
+        var page: Int?
+        try? query("SELECT page FROM search_ayahs WHERE surah = ? AND ayah = ?", bind: {
+            sqlite3_bind_int($0, 1, Int32(ayah.surah))
+            sqlite3_bind_int($0, 2, Int32(ayah.ayah))
+        }) { page = Int(sqlite3_column_int($0, 0)) }
+        return page
+    }
+
     private func query(_ sql: String,
                        bind: (OpaquePointer?) -> Void = { _ in },
                        row: (OpaquePointer?) -> Void) throws {

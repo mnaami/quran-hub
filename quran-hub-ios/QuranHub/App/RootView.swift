@@ -28,6 +28,10 @@ struct RootView: View {
                 .tag(Router.Tab.settings)
         }
         .environment(router)
+        .sheet(isPresented: $router.showsSearch) {
+            SearchView(initialQuery: UserDefaults.standard.string(forKey: "debug.search") ?? "")
+                .environment(router) // sheets sit outside the TabView's .environment(router)
+        }
         .sheet(isPresented: $showsWelcome) {
             WelcomeDownloadView()
                 .presentationDetents([.large])
@@ -56,6 +60,7 @@ struct RootView: View {
         case "index": router.tab = .index
         case "settings": router.tab = .settings
         case "bookmarks": router.tab = .bookmarks
+        case "search": router.showsSearch = true
         default: break
         }
         let surah = defaults.integer(forKey: "debug.openSurah")
