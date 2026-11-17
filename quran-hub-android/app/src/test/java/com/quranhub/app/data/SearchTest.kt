@@ -36,9 +36,22 @@ class SearchTest {
     }
 
     @Test
+    fun everydaySpellingInBundledSample() {
+        for (text in listOf("يقيمون الصلاة", "الصلوة", "ذلك الكتاب")) {
+            val result = hafs.search(QuranSearch.ftsQuery(text)!!, 10)!!
+            assertTrue(text, result.hits.any { it.ayah.surah == 2 && it.ayah.ayah <= 3 })
+        }
+        val hit = hafs.search(QuranSearch.ftsQuery("الصلاة")!!, 10)!!.hits.first()
+        assertTrue(QuranSearch.matchedWords(hit.text, "الصلاة", hit.alt).isNotEmpty())
+    }
+
+    @Test
     fun highlightedWords() {
         assertEquals(setOf(3), QuranSearch.matchedWords("ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ", "العالمين"))
         assertEquals(setOf(0, 1), QuranSearch.matchedWords("وَٱلَّذِينَ يُؤْمِنُونَ", "الذين يؤمنون"))
+        assertEquals(setOf(1), QuranSearch.matchedWords("وَيُقِيمُونَ ٱلصَّلَوٰةَ", "الصلاة", "_ لصله"))
+        assertEquals(setOf(0, 1), QuranSearch.matchedWords("يَـٰٓأَيُّهَا ٱلنَّاسُ فِيهَا", "يا أيها الناس", "ي+يه _ _"))
+        assertEquals(listOf("ييه", "لذين"), QuranSearch.terms("يا أيها الذين"))
     }
 
     @Test

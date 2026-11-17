@@ -225,7 +225,7 @@ private fun JumpRow(jump: QuickJump, store: MushafStore?, onClick: () -> Unit) {
 @Composable
 private fun ResultRow(hit: SearchHit, query: String, store: MushafStore?, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
-    val matched = remember(hit, query) { QuranSearch.matchedWords(hit.text, query) }
+    val matched = remember(hit, query) { QuranSearch.matchedWords(hit.text, query, hit.alt) }
     val text = remember(hit, matched, accent) {
         buildAnnotatedString {
             hit.text.split(' ').forEachIndexed { i, word ->

@@ -35,14 +35,31 @@ object ArabicNormalizer {
         normalize(text).split(' ').map { it.replace("ا", "") }.filter { it.isNotEmpty() }.joinToString(" ")
 }
 
-data class SearchHit(val ayah: AyahRef, val page: Int, val text: String)
+/** [alt]: per word of [text], the search key of its everyday spelling; "_" when the same, "+" joins words. */
+data class SearchHit(val ayah: AyahRef, val page: Int, val text: String, val alt: String = "")
 data class SearchResult(val count: Int, val hits: List<SearchHit>)
 
 object QuranSearch {
     /** Prefixes a word may carry (و ف ب ل ك and pairs), tried as alternatives. */
     val clitics = listOf("", "و", "ف", "ب", "ل", "ك", "وب", "ول", "وك", "فب", "فل", "فك")
 
-    fun terms(query: String) = ArabicNormalizer.searchKey(query).split(' ').filter { it.isNotEmpty() }
+    /**
+     * Search keys of the query words. A standalone "يا" joins the next word, as the
+     * mushaf writes it (يا أيها -> يأيها); alone it would match every word starting with ي.
+     */
+    fun terms(query: String): List<String> {
+        val terms = mutableListOf<String>()
+        var vocative = false
+        for (word in ArabicNormalizer.searchKey(query).split(' ').filter { it.isNotEmpty() }) {
+            when {
+                vocative -> { terms += "ي$word"; vocative = false }
+                word == "ي" -> vocative = true
+                else -> terms += word
+            }
+        }
+        if (vocative) terms += "ي"
+        return terms
+    }
 
     /** Every term must match as a word prefix, with optional clitics; null when there is nothing to search. */
     fun ftsQuery(query: String): String? {
@@ -52,11 +69,13 @@ object QuranSearch {
     }
 
     /** Indexes of words in [text] matching a query term, for highlighting. */
-    fun matchedWords(text: String, query: String): Set<Int> {
+    fun matchedWords(text: String, query: String, alt: String = ""): Set<Int> {
         val terms = terms(query)
-        return text.split(' ').withIndex().filter { (_, word) ->
-            val key = ArabicNormalizer.searchKey(word)
-            terms.any { t -> clitics.any { key.startsWith(it + t) } }
+        val alts = alt.split(' ')
+        return text.split(' ').withIndex().filter { (i, word) ->
+            val keys = listOf(ArabicNormalizer.searchKey(word)) +
+                (alts.getOrNull(i)?.takeIf { it.isNotEmpty() && it != "_" }?.split('+') ?: emptyList())
+            keys.any { key -> terms.any { t -> clitics.any { key.startsWith(it + t) } } }
         }.map { it.index }.toSet()
     }
 }
@@ -120,10 +139,10 @@ internal object SearchSql {
     fun search(db: SqlDb, fts: String, limit: Int): SearchResult? = runCatching {
         val count = db.query("SELECT COUNT(*) FROM search_fts WHERE search_fts MATCH ?", listOf(fts)) { it.int(0) }.first()
         val hits = db.query(
-            """SELECT a.surah, a.ayah, a.page, a.text FROM search_fts f JOIN search_ayahs a ON a.id = f.rowid
+            """SELECT a.surah, a.ayah, a.page, a.text, a.alt FROM search_fts f JOIN search_ayahs a ON a.id = f.rowid
                WHERE search_fts MATCH ? ORDER BY a.id LIMIT ?""",
             listOf(fts, limit),
-        ) { SearchHit(AyahRef(it.int(0), it.int(1)), it.int(2), it.string(3).orEmpty()) }
+        ) { SearchHit(AyahRef(it.int(0), it.int(1)), it.int(2), it.string(3).orEmpty(), it.string(4).orEmpty()) }
         SearchResult(count, hits)
     }.getOrNull()
 
