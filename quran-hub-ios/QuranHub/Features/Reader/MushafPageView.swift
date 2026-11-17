@@ -1,3 +1,4 @@
+import CoreText
 import SwiftData
 import SwiftUI
 import UIKit
@@ -18,10 +19,36 @@ struct MushafPageView: View {
     var highlight: AyahRef?
     var onLongPressAyah: (AyahRef) -> Void = { _ in }
 
+    // Kept deliberately trivial. To build a lazy stack SwiftUI works out how
+    // many views each page produces, evaluating bodies until it reaches a
+    // primitive view; a body that branches on loaded data would make it load
+    // all 604 pages at launch. `Color.clear.overlay` is a primitive single view,
+    // so the content (and its data loading) is only built for visible pages.
+    var body: some View {
+        Color.clear
+            .overlay {
+                MushafPageContent(pageNumber: pageNumber, riwayah: riwayah, mode: mode,
+                                  highlight: highlight, onLongPressAyah: onLongPressAyah)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Page content itself is laid out in its natural direction.
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text("Page \(pageNumber)"))
+    }
+}
+
+private struct MushafPageContent: View {
+    let pageNumber: Int
+    let riwayah: Riwayah
+    let mode: MushafMode
+    let highlight: AyahRef?
+    let onLongPressAyah: (AyahRef) -> Void
+
     @Query private var bookmarks: [Bookmark]
 
     init(pageNumber: Int, riwayah: Riwayah, mode: MushafMode,
-         highlight: AyahRef? = nil, onLongPressAyah: @escaping (AyahRef) -> Void = { _ in }) {
+         highlight: AyahRef?, onLongPressAyah: @escaping (AyahRef) -> Void) {
         self.pageNumber = pageNumber
         self.riwayah = riwayah
         self.mode = mode
@@ -32,25 +59,19 @@ struct MushafPageView: View {
     }
 
     var body: some View {
-        Group {
-            if mode == .text, riwayah == .hafs,
-               let store = LayoutStore.hafsDevPack,
-               let layout = store.page(pageNumber),
-               let fontName = PageFontLoader.postScriptName(forPage: pageNumber) {
-                MushafTextPage(layout: layout, fontName: fontName,
-                               basmalah: store.basmalahGlyphs,
-                               highlight: highlight,
-                               bookmarked: Set(bookmarks.map(\.ayahRef)),
-                               onLongPressAyah: onLongPressAyah)
-            } else {
-                placeholder
-            }
+        if mode == .text,
+           let store = Mushaf.store(for: riwayah),
+           let layout = store.page(pageNumber),
+           let fontName = store.fontName(forPage: pageNumber) {
+            MushafTextPage(layout: layout, fontName: fontName,
+                           basmalah: LayoutStore.hafsDevPack?.basmalahGlyphs ?? [],
+                           surahName: { store.surahName($0) ?? "" },
+                           highlight: highlight,
+                           bookmarked: Set(bookmarks.map(\.ayahRef)),
+                           onLongPressAyah: onLongPressAyah)
+        } else {
+            placeholder
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Page content itself is laid out in its natural direction.
-        .environment(\.layoutDirection, .leftToRight)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Page \(pageNumber)"))
     }
 
     private var placeholder: some View {
@@ -86,17 +107,21 @@ private struct MushafTextPage: View {
     let layout: PageLayout
     let fontName: String
     let basmalah: [String]
+    let surahName: (Int) -> String
     let highlight: AyahRef?
     let bookmarked: Set<AyahRef>
     let onLongPressAyah: (AyahRef) -> Void
 
     private let unitWidths: [[CGFloat]]
+    @Environment(\.colorScheme) private var colorScheme
 
-    init(layout: PageLayout, fontName: String, basmalah: [String], highlight: AyahRef?,
+    init(layout: PageLayout, fontName: String, basmalah: [String], surahName: @escaping (Int) -> String,
+         highlight: AyahRef?,
          bookmarked: Set<AyahRef>, onLongPressAyah: @escaping (AyahRef) -> Void) {
         self.layout = layout
         self.fontName = fontName
         self.basmalah = basmalah
+        self.surahName = surahName
         self.highlight = highlight
         self.bookmarked = bookmarked
         self.onLongPressAyah = onLongPressAyah
@@ -130,9 +155,13 @@ private struct MushafTextPage: View {
         }
 
         let glyphFont = Font.custom(fontName, fixedSize: fontSize)
-        for placed in geometry.placedWords {
+        let shapedWords = geometry.placedWords.filter { $0.word.shaped != nil }
+        for placed in geometry.placedWords where placed.word.shaped == nil {
             let text = context.resolve(Text(verbatim: placed.word.glyph).font(glyphFont).foregroundStyle(.primary))
             context.draw(text, at: CGPoint(x: placed.frame.midX, y: placed.frame.midY), anchor: .center)
+        }
+        if !shapedWords.isEmpty {
+            drawShaped(shapedWords, fontSize: fontSize, context: &context)
         }
 
         for (rect, row) in zip(geometry.rowRects, geometry.rows) {
@@ -150,6 +179,38 @@ private struct MushafTextPage: View {
             guard let row = geometry.markerRow(for: ayah) else { continue }
             let marker = CGRect(x: row.maxX + 4, y: row.midY - 7, width: 8, height: 14)
             context.fill(BookmarkRibbon().path(in: marker), with: .color(.accentColor))
+        }
+    }
+
+    /// Draws HarfBuzz-shaped words glyph by glyph, so mark positions don't depend
+    /// on CoreText's shaping (which ignores this font's mark attachment).
+    private func drawShaped(_ words: [PageGeometry.PlacedWord], fontSize: CGFloat, context: inout GraphicsContext) {
+        let ctFont = CTFontCreateWithName(fontName as CFString, fontSize, nil)
+        let ascent = CTFontGetAscent(ctFont), descent = CTFontGetDescent(ctFont)
+        let style: UIUserInterfaceStyle = colorScheme == .dark ? .dark : .light
+        let color = UIColor.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).cgColor
+        context.withCGContext { cg in
+            cg.setFillColor(color)
+            cg.textMatrix = .identity
+            for placed in words {
+                guard let shaped = placed.word.shaped else { continue }
+                let scale = fontSize / CGFloat(shaped.unitsPerEm)
+                // Centre the font's line box on the row, like the text path does.
+                let baseline = placed.frame.midY + (ascent - descent) / 2
+                var glyphs: [CGGlyph] = []
+                var positions: [CGPoint] = []
+                var pen: CGFloat = 0
+                for g in shaped.glyphs {
+                    glyphs.append(g.id)
+                    positions.append(CGPoint(x: pen + CGFloat(g.dx) * scale, y: CGFloat(g.dy) * scale))
+                    pen += CGFloat(g.advance) * scale
+                }
+                cg.saveGState()
+                cg.translateBy(x: placed.frame.minX, y: baseline)
+                cg.scaleBy(x: 1, y: -1)
+                CTFontDrawGlyphs(ctFont, glyphs, positions, glyphs.count, cg)
+                cg.restoreGState()
+            }
         }
     }
 
@@ -178,7 +239,7 @@ private struct MushafTextPage: View {
             label = Text(verbatim: String(format: "%03d", surah))
                 .font(.custom(nameFont, fixedSize: size))
         } else {
-            label = Text(verbatim: "سورة \(LayoutStore.hafsDevPack?.surahName(surah) ?? "")")
+            label = Text(verbatim: "سورة \(surahName(surah))")
                 .font(.system(size: height * 0.45, weight: .semibold))
         }
         context.draw(context.resolve(label.foregroundStyle(.primary)),
@@ -275,8 +336,8 @@ struct BookmarkRibbon: Shape {
 /// Measures QPC glyphs with UIKit. Per-page results are cached so swiping back
 /// and forth (and parent re-renders) don't measure the same page again.
 enum GlyphMeasurer {
-    private static let cache: NSCache<NSNumber, Box> = {
-        let cache = NSCache<NSNumber, Box>()
+    private static let cache: NSCache<NSString, Box> = {
+        let cache = NSCache<NSString, Box>()
         cache.countLimit = 40
         return cache
     }()
@@ -288,12 +349,14 @@ enum GlyphMeasurer {
 
     /// Per line, the width of each word's glyph at font size 1.
     static func unitWidths(for layout: PageLayout, fontName: String) -> [[CGFloat]] {
-        let key = NSNumber(value: layout.page)
+        let key = "\(fontName)-\(layout.page)" as NSString
         if let cached = cache.object(forKey: key) { return cached.value }
         let reference: CGFloat = 100
         let widths = layout.lines.map { line -> [CGFloat] in
             guard case .words(let words) = line else { return [] }
-            return Self.widths(of: words.map(\.glyph), fontName: fontName, size: reference).map { $0 / reference }
+            let measured = Self.widths(of: words.map(\.glyph), fontName: fontName, size: reference)
+            // Pre-shaped words (Warsh) carry their own advance widths.
+            return zip(words, measured).map { word, width in word.shaped?.unitWidth ?? width / reference }
         }
         cache.setObject(Box(widths), forKey: key)
         return widths

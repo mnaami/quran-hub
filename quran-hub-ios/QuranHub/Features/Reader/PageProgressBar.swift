@@ -35,6 +35,7 @@ enum PageProgressStyle: String, CaseIterable, Identifiable {
 /// on the right. Reports scrubbing so the chrome stays open meanwhile.
 struct PageProgressBar: View {
     let style: PageProgressStyle
+    var riwayah: Riwayah = .hafs
     @Binding var page: Int
     let pageCount: Int
     var onScrubbing: (Bool) -> Void = { _ in }
@@ -42,7 +43,7 @@ struct PageProgressBar: View {
     var previewPage: Int?
 
     var body: some View {
-        let store = LayoutStore.hafsDevPack
+        let store = Mushaf.store(for: riwayah)
         let progress = store.map { PageProgress(store: $0, pageCount: pageCount) }
             ?? PageProgress(pageCount: pageCount, juzStarts: [])
         Group {
@@ -52,7 +53,7 @@ struct PageProgressBar: View {
             case .mushafMap:
                 MushafMapProgress(page: $page, progress: progress, onScrubbing: onScrubbing, previewPage: previewPage)
             case .filmstrip:
-                FilmstripProgress(page: $page, progress: progress, onScrubbing: onScrubbing)
+                FilmstripProgress(page: $page, progress: progress, riwayah: riwayah, onScrubbing: onScrubbing)
             }
         }
         .padding(.horizontal, 18)
@@ -92,7 +93,7 @@ private struct ScrubBubble: View {
                         .font(.custom(font, fixedSize: 34))
                         .frame(height: 30)
                 } else {
-                    Text(verbatim: LayoutStore.hafsDevPack?.surahName(surah) ?? "")
+                    Text(verbatim: progress.surahName(surah) ?? "")
                         .font(.headline)
                 }
             }
@@ -300,6 +301,7 @@ private struct MushafMapProgress: View {
 private struct FilmstripProgress: View {
     @Binding var page: Int
     let progress: PageProgress
+    let riwayah: Riwayah
     let onScrubbing: (Bool) -> Void
 
     @State private var scrollID: Int?
@@ -312,7 +314,7 @@ private struct FilmstripProgress: View {
         VStack(spacing: 8) {
             HStack {
                 if let surah = progress.surah(forPage: shown),
-                   let name = LayoutStore.hafsDevPack?.surahName(surah) {
+                   let name = progress.surahName(surah) {
                     Text(verbatim: name).font(.subheadline.weight(.semibold))
                 }
                 Spacer()
@@ -328,7 +330,7 @@ private struct FilmstripProgress: View {
                     // unreliably during fast flings.)
                     LazyHStack(spacing: 8) {
                         ForEach(Array(stride(from: progress.pageCount, through: 1, by: -1)), id: \.self) { number in
-                            PageThumbnail(page: number, isCurrent: number == shown)
+                            PageThumbnail(page: number, riwayah: riwayah, isCurrent: number == shown)
                                 .id(number)
                                 .onTapGesture { withAnimation(.snappy) { scrollID = number } }
                         }
@@ -368,6 +370,7 @@ private struct FilmstripProgress: View {
 /// Mini page: word boxes from the real page geometry, drawn as bars.
 private struct PageThumbnail: View {
     let page: Int
+    let riwayah: Riwayah
     let isCurrent: Bool
 
     /// Every cell takes the same slot so the strip's layout never shifts while
@@ -398,8 +401,8 @@ private struct PageThumbnail: View {
         .zIndex(isCurrent ? 1 : 0)
         .animation(.snappy(duration: 0.2), value: isCurrent)
         .task(id: page) {
-            if let cached = ThumbnailCache.cached(page) { image = cached; return }
-            let rendered = await ThumbnailCache.render(page)
+            if let cached = ThumbnailCache.cached(page, riwayah: riwayah) { image = cached; return }
+            let rendered = await ThumbnailCache.render(page, riwayah: riwayah)
             withAnimation(.easeOut(duration: 0.15)) { image = rendered }
         }
     }
@@ -407,25 +410,27 @@ private struct PageThumbnail: View {
 
 /// Renders and caches page thumbnails from `PageGeometry`.
 enum ThumbnailCache {
-    private static let cache: NSCache<NSNumber, UIImage> = {
-        let cache = NSCache<NSNumber, UIImage>()
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 300
         return cache
     }()
 
-    static func cached(_ page: Int) -> UIImage? { cache.object(forKey: NSNumber(value: page)) }
+    private static func key(_ page: Int, _ riwayah: Riwayah) -> NSString { "\(riwayah.rawValue)-\(page)" as NSString }
+
+    static func cached(_ page: Int, riwayah: Riwayah) -> UIImage? { cache.object(forKey: key(page, riwayah)) }
 
     /// Renders off the main thread (layout, measuring and drawing are thread-safe here).
-    static func render(_ page: Int) async -> UIImage? {
-        await Task.detached(priority: .userInitiated) { image(forPage: page) }.value
+    static func render(_ page: Int, riwayah: Riwayah) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) { image(forPage: page, riwayah: riwayah) }.value
     }
 
-    static func image(forPage page: Int) -> UIImage? {
-        let key = NSNumber(value: page)
-        if let image = cache.object(forKey: key) { return image }
-        guard let store = LayoutStore.hafsDevPack,
+    static func image(forPage page: Int, riwayah: Riwayah) -> UIImage? {
+        let cacheKey = key(page, riwayah)
+        if let image = cache.object(forKey: cacheKey) { return image }
+        guard let store = Mushaf.store(for: riwayah),
               let layout = store.page(page),
-              let font = PageFontLoader.postScriptName(forPage: page) else { return nil }
+              let font = store.fontName(forPage: page) else { return nil }
         let full = CGSize(width: 393, height: 700)
         let geometry = PageGeometry(layout: layout,
                                     unitWidths: GlyphMeasurer.unitWidths(for: layout, fontName: font),
@@ -462,7 +467,7 @@ enum ThumbnailCache {
                 }
             }
         }.withRenderingMode(.alwaysTemplate)
-        cache.setObject(image, forKey: key)
+        cache.setObject(image, forKey: cacheKey)
         return image
     }
 }

@@ -46,7 +46,7 @@ struct RootView: View {
         default: break
         }
         let surah = defaults.integer(forKey: "debug.openSurah")
-        if surah > 0, let page = LayoutStore.hafsDevPack?.surahs.first(where: { $0.number == surah })?.startPage {
+        if surah > 0, let page = Mushaf.store(for: settings.riwayah)?.surahs.first(where: { $0.number == surah })?.startPage {
             router.open(page: page)
         }
     }

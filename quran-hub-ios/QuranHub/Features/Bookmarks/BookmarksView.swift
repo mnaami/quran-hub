@@ -47,7 +47,8 @@ private struct BookmarkRow: View {
     let bookmark: Bookmark
 
     var body: some View {
-        let surah = LayoutStore.hafsDevPack?.surahs.first { $0.number == bookmark.surah }
+        let store = Riwayah(rawValue: bookmark.riwayah).flatMap(Mushaf.store(for:))
+        let surah = store?.surahs.first { $0.number == bookmark.surah }
         HStack(spacing: 12) {
             BookmarkRibbon()
                 .fill(Color.accentColor)

@@ -12,8 +12,40 @@ struct LayoutWord: Hashable {
     /// `word` or `end` (ayah-number marker).
     let charType: String
     let textUthmani: String?
+    /// Pre-shaped glyphs (Warsh): drawn directly instead of laying out `glyph` as text.
+    var shaped: ShapedGlyphs? = nil
 
     var ayahRef: AyahRef { AyahRef(surah: surah, ayah: ayah) }
+}
+
+/// A word shaped offline by HarfBuzz: glyph IDs and positions in font units,
+/// in visual left-to-right order.
+struct ShapedGlyphs: Hashable {
+    struct Glyph: Hashable {
+        let id: UInt16
+        let dx: Int
+        let dy: Int
+        let advance: Int
+    }
+
+    let glyphs: [Glyph]
+    let unitsPerEm: Int
+
+    /// "gid:dx:dy:ax,..." as stored by build_warsh_text.py.
+    init?(encoded: String, unitsPerEm: Int) {
+        var glyphs: [Glyph] = []
+        for part in encoded.split(separator: ",") {
+            let v = part.split(separator: ":").compactMap { Int($0) }
+            guard v.count == 4, let id = UInt16(exactly: v[0]) else { return nil }
+            glyphs.append(Glyph(id: id, dx: v[1], dy: v[2], advance: v[3]))
+        }
+        guard !glyphs.isEmpty, unitsPerEm > 0 else { return nil }
+        self.glyphs = glyphs
+        self.unitsPerEm = unitsPerEm
+    }
+
+    /// Width at font size 1.
+    var unitWidth: CGFloat { CGFloat(glyphs.reduce(0) { $0 + $1.advance }) / CGFloat(unitsPerEm) }
 }
 
 /// A row of the printed page.
@@ -58,7 +90,7 @@ enum LayoutStoreError: Error {
 }
 
 /// Read-only access to a page layout database (see quran-hub-data).
-final class LayoutStore: @unchecked Sendable {
+final class LayoutStore: MushafStore, @unchecked Sendable {
     /// Lines on a regular Madinah page. Pages 1 and 2 are shorter.
     static let linesPerPage = 15
 
@@ -153,24 +185,7 @@ final class LayoutStore: @unchecked Sendable {
         return words
     }
 
-    /// Juz containing the start of `page` (nil if the pack has no juz data).
-    func juz(forPage page: Int) -> Int? {
-        juz.last { $0.startPage <= page }?.number
-    }
-
-    /// Surah shown at the top of `page`: the surah of the page's first word,
-    /// or the last surah starting on or before the page when no data is loaded.
-    func surah(forPage page: Int) -> SurahInfo? {
-        if let layout = self.page(page) {
-            for line in layout.lines {
-                if case .surahHeader(let surah, _) = line { return surahs.first { $0.number == surah } }
-                if case .words(let words) = line, let first = words.first {
-                    return surahs.first { $0.number == first.surah }
-                }
-            }
-        }
-        return surahs.last { ($0.startPage ?? .max) <= page }
-    }
+    func fontName(forPage page: Int) -> String? { PageFontLoader.postScriptName(forPage: page) }
 
     /// Lines for `page`, or nil if the pack has no data for it. Cached.
     func page(_ page: Int) -> PageLayout? {
@@ -208,43 +223,11 @@ final class LayoutStore: @unchecked Sendable {
         return PageLayout(page: page, lines: fillLines(byLine, count: lineCount))
     }
 
-    /// Lines with no words are surah headers or basmalah lines. Work out which
-    /// from where the following (or, at the page end, the previous) surah starts.
     private func fillLines(_ byLine: [Int: [LayoutWord]], count: Int) -> [LayoutLine] {
-        var lines = [LayoutLine?](repeating: nil, count: count)
-        for (line, words) in byLine where line <= count { lines[line - 1] = .words(words) }
-
-        // Empty lines right above a line that starts a surah: header, then basmalah.
-        for (line, words) in byLine where line <= count {
-            guard let first = words.first, first.ayah == 1, first.wordIndex == 1 else { continue }
-            var above = [LayoutLine]()
-            if hasBasmalah(first.surah) { above.append(.basmalah) }
-            above.append(header(first.surah))
-            var i = line - 2
-            for item in above where i >= 0 && lines[i] == nil {
-                lines[i] = item
-                i -= 1
-            }
-        }
-        // Empty lines at the bottom: the next surah starts on the following page.
-        if let lastSurah = byLine.values.joined().map(\.surah).max() {
-            let next = lastSurah + 1
-            var trailing = [LayoutLine]()
-            trailing.append(header(next))
-            if hasBasmalah(next) { trailing.append(.basmalah) }
-            let firstEmpty = (lines.lastIndex { $0 != nil } ?? -1) + 1
-            for (offset, item) in trailing.enumerated() where firstEmpty + offset < count {
-                lines[firstEmpty + offset] = item
-            }
-        }
-        return lines.map { $0 ?? .basmalah }
+        PageLines.fill(byLine, count: count,
+                       hasBasmalah: { self.surahNames[$0]?.basmalah ?? false },
+                       name: { self.surahName($0) ?? "" })
     }
-
-    private func header(_ surah: Int) -> LayoutLine {
-        .surahHeader(surah: surah, name: surahName(surah) ?? "")
-    }
-
-    private func hasBasmalah(_ surah: Int) -> Bool { surahNames[surah]?.basmalah ?? false }
 
     private func query(_ sql: String,
                        bind: (OpaquePointer?) -> Void = { _ in },

@@ -22,21 +22,34 @@ struct ReaderView: View {
     /// Hides the chrome a moment after scrubbing ends.
     @State private var autoHide: Task<Void, Never>?
     @State private var debugScrubPreview: Int?
+    /// False until the pager shows the restored page (see the riwayah task).
+    @State private var isPositioned = false
 
     var body: some View {
         let riwayah = settings.riwayah
 
-        TabView(selection: $page) {
-            ForEach(1...riwayah.pageCount, id: \.self) { number in
-                MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
-                               highlight: highlight(on: number),
-                               onLongPressAyah: { ayah in select(ayah, page: number) })
-                    .tag(number)
+        // A lazy pager: only pages near the screen are built. (A page-style
+        // TabView builds all 604 pages' content at launch.) Pages are laid out
+        // left to right in reverse order, so page 1 is on the right and the
+        // mushaf pages right to left whatever the UI language.
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(Array(stride(from: riwayah.pageCount, through: 1, by: -1)), id: \.self) { number in
+                    MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
+                                   highlight: highlight(on: number),
+                                   onLongPressAyah: { ayah in select(ayah, page: number) })
+                        .containerRelativeFrame([.horizontal, .vertical])
+                        .id(number)
+                }
             }
+            .scrollTargetLayout()
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        // A mushaf always pages right to left.
-        .environment(\.layoutDirection, .rightToLeft)
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition(id: Binding(get: { page }, set: { if let new = $0 { page = new } }))
+        .environment(\.layoutDirection, .leftToRight)
+        .opacity(isPositioned ? 1 : 0)
+        .animation(.easeOut(duration: 0.15), value: isPositioned)
         .background(PaperBackground(theme: settings.theme))
         .ignoresSafeArea(edges: .top)
         .contentShape(Rectangle())
@@ -52,7 +65,7 @@ struct ReaderView: View {
         }
         .overlay(alignment: .bottom) {
             if showsChrome {
-                PageProgressBar(style: settings.progressStyle, page: $page,
+                PageProgressBar(style: settings.progressStyle, riwayah: riwayah, page: $page,
                                 pageCount: riwayah.pageCount,
                                 onScrubbing: scrubbingChanged,
                                 previewPage: debugScrubPreview)
@@ -65,10 +78,20 @@ struct ReaderView: View {
                 .presentationDragIndicator(.visible)
         }
         .task(id: riwayah) {
-            page = settings.currentPage(for: riwayah)
+            var target = settings.currentPage(for: riwayah)
+            #if DEBUG
+            // Screenshot hooks: -debug.page <n>, -debug.showChrome 1, -debug.scrubPreview <page>.
+            let debugPage = UserDefaults.standard.integer(forKey: "debug.page")
+            if debugPage > 0 { target = min(debugPage, riwayah.pageCount) }
+            #endif
+            // Hidden for one frame while the pager scrolls to the restored page,
+            // so the first page doesn't flash.
+            isPositioned = false
+            page = target
+            try? await Task.sleep(for: .milliseconds(60))
+            isPositioned = true
             if let request = router.pageRequest { apply(request) }
             #if DEBUG
-            // Screenshot hooks: -debug.showChrome 1, -debug.scrubPreview <page>.
             if UserDefaults.standard.bool(forKey: "debug.showChrome") { showsChrome = true }
             let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
             if preview > 0 { debugScrubPreview = preview }
@@ -139,7 +162,7 @@ private struct ReaderTopBar: View {
     let riwayah: Riwayah
 
     var body: some View {
-        let store = riwayah == .hafs ? LayoutStore.hafsDevPack : nil
+        let store = Mushaf.store(for: riwayah)
         HStack {
             if let surah = store?.surah(forPage: page) {
                 Text(verbatim: surah.nameArabic)

@@ -8,8 +8,8 @@ struct SurahIndexView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if settings.riwayah == .hafs, let store = LayoutStore.hafsDevPack, !store.surahs.isEmpty {
-                    HafsIndexList(store: store)
+                if let store = Mushaf.store(for: settings.riwayah), !store.surahs.isEmpty {
+                    MushafIndexList(store: store, riwayah: settings.riwayah)
                 } else {
                     ContentUnavailableView(
                         "Index coming soon",
@@ -23,10 +23,11 @@ struct SurahIndexView: View {
     }
 }
 
-private struct HafsIndexList: View {
+private struct MushafIndexList: View {
     enum Section: Hashable { case surahs, juz }
 
-    let store: LayoutStore
+    let store: MushafStore
+    let riwayah: Riwayah
     @Environment(AppSettings.self) private var settings
     @Environment(Router.self) private var router
     @State private var section: Section = .surahs
@@ -77,7 +78,7 @@ private struct HafsIndexList: View {
 
     private func open(_ page: Int?) {
         guard let page else { return }
-        settings.lastPage[.hafs] = page
+        settings.lastPage[riwayah] = page
         router.open(page: page)
     }
 }

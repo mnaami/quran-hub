@@ -29,6 +29,8 @@ struct PageProgress {
     let rubStarts: [Int]
     /// (surah number, start page), in order.
     let surahStarts: [(surah: Int, page: Int)]
+    /// Arabic surah name lookup (from the riwayah's store).
+    var surahName: (Int) -> String? = { _ in nil }
 
     init(pageCount: Int, juzStarts: [Int], rubStarts: [Int] = [], surahStarts: [(surah: Int, page: Int)] = []) {
         self.pageCount = max(pageCount, 1)
@@ -37,11 +39,12 @@ struct PageProgress {
         self.surahStarts = surahStarts
     }
 
-    init(store: LayoutStore, pageCount: Int) {
+    init(store: MushafStore, pageCount: Int) {
         self.init(pageCount: pageCount,
                   juzStarts: store.juz.map(\.startPage),
                   rubStarts: store.rubStartPages,
                   surahStarts: store.surahs.compactMap { s in s.startPage.map { (s.number, $0) } })
+        surahName = { [weak store] in store?.surahName($0) }
     }
 
     // MARK: Position <-> page (right to left)

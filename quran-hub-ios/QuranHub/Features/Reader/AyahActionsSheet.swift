@@ -11,7 +11,7 @@ struct AyahActionsSheet: View {
     @State private var isBookmarked = false
     @State private var copied = false
 
-    private var store: LayoutStore? { riwayah == .hafs ? LayoutStore.hafsDevPack : nil }
+    private var store: MushafStore? { Mushaf.store(for: riwayah) }
     private var ayah: AyahRef { selection.ayah }
     private var text: String { AyahText.copyText(words: store?.ayahWords(ayah) ?? [], ayah: ayah) }
 
