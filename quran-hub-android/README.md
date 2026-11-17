@@ -1,8 +1,13 @@
 # quran-hub-android
 
-Android app for Quran Hub: Kotlin, Jetpack Compose, Material 3. Mirrors the iOS
-skeleton: Read / Index / Bookmarks / Settings tabs, a right-to-left mushaf pager
-over 604 pages, Hafs text mode from the same dev pack as iOS, Arabic and English.
+Android app for Quran Hub: Kotlin, Jetpack Compose, Material 3, at parity with
+iOS: a right-to-left mushaf pager over 604 pages in Hafs and Warsh text mode,
+long-press ayah actions (copy, share, bookmark), bookmarks, surah/juz index,
+three page progress styles (Books, Mushaf map, Filmstrip), Arabic and English.
+
+Warsh words are pre-shaped by HarfBuzz in the data pipeline and drawn by glyph
+id with the unmodified KFGQPC font (`Canvas.drawGlyphs`, API 31+); older
+Android versions lay out the text with the system shaper.
 
 - minSdk 26, targetSdk / compileSdk 37 (needs the "Android SDK Platform 37.2"
   package: `sdkmanager "platforms;android-37.2"`)
@@ -23,7 +28,7 @@ on, and the install confirmed on the phone.
 
 ## Mushaf data (dev only)
 
-The committed sample has Hafs pages 1-3 (plus all surahs and juz for the
+The committed samples have Hafs and Warsh pages 1-3 (plus all surahs and juz for the
 index); other pages show a placeholder. For all 604 pages (about 205 MB, the
 debug APK grows to about 170 MB):
 
@@ -40,10 +45,13 @@ This data must not ship; see `app/src/main/assets/devpack/README.md`.
 app/src/main/java/com/quranhub/app/
   MainActivity.kt   tabs (NavigationBar)
   AppState.kt       tab, theme, last page, page requests (SharedPreferences)
-  data/             LayoutStore (same rules as iOS), SQLite access, DevPack (assets + fonts)
-  ui/reader/        ReaderScreen (HorizontalPager, reverseLayout) and MushafPage (Canvas drawing)
-  ui/index/         surah index + search
-  ui/bookmarks/     placeholder
-  ui/settings/      theme, app language
-app/src/test/       LayoutStore tests on the committed sample (SQLite JDBC)
+  data/             MushafStore: LayoutStore (Hafs) and WarshStore; PageGeometry (layout,
+                    hit testing, highlights); PageProgress; BookmarkStore; DevPack (assets, fonts)
+  ui/reader/        ReaderScreen (HorizontalPager, chrome, ayah sheet), MushafPage (Canvas
+                    drawing), PageProgressBar (styles A/B/C)
+  ui/index/         surah / juz index + search
+  ui/bookmarks/     bookmarks (swipe to delete, tap to open with flash)
+  ui/settings/      riwayah, theme, page progress style, app language
+app/src/test/       unit tests on the committed samples (SQLite JDBC): layout, geometry,
+                    progress, bookmarks, Warsh
 ```
