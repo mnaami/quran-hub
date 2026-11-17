@@ -1,5 +1,13 @@
 package com.quranhub.app.ui.reader
 
+import com.quranhub.app.audio.RecitationController
+import com.quranhub.app.ui.audio.MiniPlayer
+import com.quranhub.app.ui.audio.firstAyah
+import com.quranhub.app.ui.audio.pageContains
+import com.quranhub.app.ui.audio.playFrom
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.layout.navigationBarsPadding
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -114,6 +122,19 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
     }
 
+    val context = LocalContext.current
+    val playing = RecitationController.currentAyah?.takeIf { RecitationController.riwayah == riwayah }
+    // Follow the recitation: turn to the page of the ayah being recited.
+    LaunchedEffect(playing) {
+        val ayah = playing ?: return@LaunchedEffect
+        val store = store ?: return@LaunchedEffect
+        if (pageContains(pagerState.currentPage + 1, store, ayah)) return@LaunchedEffect
+        store.pageOf(ayah)?.let { pagerState.animateScrollToPage(it - 1) }
+    }
+    LaunchedEffect(riwayah) {
+        if (RecitationController.isActive && RecitationController.riwayah != riwayah) RecitationController.stop()
+    }
+
     val bookmarkedByPage = remember(bookmarksVersion, riwayah) {
         pack.bookmarks.all(riwayah).groupBy({ it.page }, { it.ayah }).mapValues { it.value.toSet() }
     }
@@ -128,7 +149,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 modifier = Modifier.fillMaxSize(),
             ) { index ->
                 val page = index + 1
-                val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah
+                val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah ?: playing
                 MushafPage(
                     page = page, riwayah = riwayah, pack = pack, highlight = highlight,
                     bookmarked = bookmarkedByPage[page].orEmpty(),
@@ -145,13 +166,28 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1)?.nameArabic,
-                store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true })
+                store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
+                playing = RecitationController.isPlaying && playing != null,
+                onPlay = {
+                    if (RecitationController.isActive && RecitationController.riwayah == riwayah) RecitationController.togglePlayPause()
+                    else store?.let { s -> firstAyah(pagerState.currentPage + 1, s)?.let { playFrom(context, it, riwayah, s) } }
+                })
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+        AnimatedVisibility(
+            visible = playing != null,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+        ) {
+            MiniPlayer(store, Modifier.padding(bottom = if (state.readerChrome) 0.dp else 12.dp).navigationBarsPaddingIf(!state.readerChrome))
         }
         AnimatedVisibility(
             visible = state.readerChrome,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
         ) {
             PageProgressBar(
                 style = state.progressStyle,
@@ -166,6 +202,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 },
             )
         }
+        }
     }
 
     selection?.let { sel ->
@@ -174,7 +211,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 }
 
 @Composable
-private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Unit) {
+private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
@@ -192,6 +229,10 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Uni
             juz?.let {
                 Text(stringResource(R.string.juz_n, it), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
+                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    stringResource(if (playing) R.string.pause else R.string.play))
             }
             androidx.compose.material3.IconButton(onClick = onSearch, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(androidx.compose.material.icons.Icons.Outlined.Search, stringResource(R.string.search))
@@ -230,6 +271,10 @@ private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack,
             }
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                SheetAction(R.string.play_from_here, { Icon(Icons.Filled.PlayArrow, null) }, Modifier.weight(1f)) {
+                    playFrom(context, ayah, riwayah, store)
+                    onDismiss()
+                }
                 SheetAction(
                     if (copied) R.string.copied else R.string.copy,
                     { Icon(if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, null) },
@@ -267,3 +312,7 @@ private fun SheetAction(label: Int, icon: @Composable () -> Unit, modifier: Modi
         }
     }
 }
+
+/** Keeps the floating mini player above the gesture bar when the tab bar is hidden. */
+private fun Modifier.navigationBarsPaddingIf(apply: Boolean): Modifier =
+    if (apply) this.then(Modifier.navigationBarsPadding()) else this

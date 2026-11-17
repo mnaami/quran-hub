@@ -52,6 +52,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { QuranHubApp() }
+        // Debug: `--es debug.play 2:255` starts recitation there.
+        if (BuildConfig.DEBUG) intent?.getStringExtra("debug.play")?.split(":")?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == 2 }?.let { (s, a) ->
+                val riwayah = AppState(this).riwayah
+                val store = com.quranhub.app.data.DevPack.get(this).store(riwayah)
+                com.quranhub.app.ui.audio.playFrom(this, com.quranhub.app.data.AyahRef(s, a), riwayah, store)
+            }
     }
 }
 

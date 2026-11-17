@@ -1,5 +1,13 @@
 package com.quranhub.app.ui.downloads
 
+import com.quranhub.app.audio.AudioDownloads
+import com.quranhub.app.audio.AudioFiles
+import com.quranhub.app.audio.Reciters
+import com.quranhub.app.data.DevPack
+import com.quranhub.app.ui.displayName
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.width
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -81,6 +89,9 @@ fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier =
     val scope = rememberCoroutineScope()
     var showsFonts by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Riwayah?>(null) }
+    val context = LocalContext.current
+    var expandedReciter by rememberSaveable { mutableStateOf<String?>(null) }
+    AudioDownloads.revision
     LaunchedEffect(Unit) { packs.loadManifest() }
     // Read the revision so the list refreshes when packs are installed.
     packs.revision
@@ -151,6 +162,7 @@ fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier =
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 }
             }
+            for (riwayah in Riwayah.entries) audioSection(context, riwayah, expandedReciter) { expandedReciter = it }
             packs.packs(null).takeIf { it.isNotEmpty() }?.let { core ->
                 item { SectionHeader(stringResource(R.string.shared)) }
                 items(core, key = { it.id }) { PackRow(it, packs) }
@@ -345,5 +357,91 @@ fun MissingPage(page: Int, riwayah: Riwayah, packs: PackManager, modifier: Modif
             if (failed) Button(onClick = { needed.forEach { packs.download(it.id, priority = true) } }) { Text(stringResource(R.string.try_again)) }
         }
         Text(page.localized(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Downloads › Audio · <riwayah>: one expandable row per reciter, with every surah inside. */
+private fun androidx.compose.foundation.lazy.LazyListScope.audioSection(
+    context: android.content.Context, riwayah: Riwayah, expanded: String?, onExpand: (String?) -> Unit,
+) {
+    val reciters = Reciters.forRiwayah(context, riwayah)
+    if (reciters.isEmpty()) return
+    val surahs = DevPack.get(context).store(riwayah)?.surahs?.sortedBy { it.number }.orEmpty()
+    val counts = surahs.map { it.number to it.versesCount }
+    item(key = "audio-$riwayah") {
+        SectionHeader("${context.getString(R.string.audio)} · ${context.getString(if (riwayah == Riwayah.Hafs) R.string.hafs else R.string.warsh)}")
+    }
+    reciters.forEach { reciter ->
+        val open = expanded == reciter.id
+        item(key = "reciter-${reciter.id}") {
+            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            val all = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
+            Row(
+                Modifier.fillMaxWidth().clickable { onExpand(if (open) null else reciter.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(reciter.name(locale), Modifier.weight(1f))
+                val used = AudioFiles.bytesUsed(context, reciter)
+                when {
+                    all != null -> LinearProgressIndicator(progress = { all.fraction }, modifier = Modifier.width(64.dp))
+                    used > 0 -> Text(bytes(used), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, Modifier.padding(start = 8.dp))
+            }
+        }
+        if (open) {
+            item(key = "reciter-${reciter.id}-actions") {
+                val all = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    if (all != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.downloading_all_surahs), Modifier.weight(1f))
+                            TextButton(onClick = { AudioDownloads.cancel(reciter, null) }) { Text(stringResource(R.string.cancel)) }
+                        }
+                        LinearProgressIndicator(progress = { all.fraction }, modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.n_of_m_ayat, all.done, all.total), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        TextButton(onClick = { AudioDownloads.download(context, reciter, counts, null) }) {
+                            Icon(Icons.Outlined.Download, null)
+                            Text(stringResource(R.string.download_all_surahs), Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    reciter.bitrateKbps?.let { kbps ->
+                        // About 20 hours of murattal recitation in all.
+                        Text(stringResource(R.string.whole_quran_size, bytes(kbps * 1000L / 8 * 3600 * 20), kbps),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (AudioFiles.bytesUsed(context, reciter) > 0) {
+                        TextButton(onClick = { AudioDownloads.delete(context, reciter) }) {
+                            Text(stringResource(R.string.delete_audio), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+            items(surahs, key = { "reciter-${reciter.id}-${it.number}" }) { surah ->
+                val job = AudioDownloads.jobs[AudioDownloads.key(reciter, surah.number)]
+                val done = AudioDownloads.isDownloaded(context, reciter, surah.number, surah.versesCount)
+                Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${surah.number.localized()}. ${surah.displayName()}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    when {
+                        job != null -> {
+                            LinearProgressIndicator(progress = { job.fraction }, modifier = Modifier.width(56.dp))
+                            IconButton(onClick = { AudioDownloads.cancel(reciter, surah.number) }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
+                        }
+                        done -> IconButton(onClick = { AudioDownloads.delete(context, reciter, surah.number, surah.versesCount) }) {
+                            Icon(Icons.Filled.CheckCircle, stringResource(R.string.delete), tint = Color(0xFF2E7D32))
+                        }
+                        else -> IconButton(onClick = { AudioDownloads.download(context, reciter, listOf(surah.number to surah.versesCount), surah.number) }) {
+                            Icon(Icons.Outlined.Download, stringResource(R.string.download))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    item(key = "audio-$riwayah-footer") {
+        Text(context.getString(R.string.audio_footer), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
 }

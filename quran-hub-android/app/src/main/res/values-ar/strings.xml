@@ -118,4 +118,43 @@
         <item quantity="many">%1$s نتيجة</item>
         <item quantity="other">%1$s نتيجة</item>
     </plurals>
+    <!-- Audio recitation -->
+    <string name="delete_audio">حذف التنزيلات</string>
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="stop">إيقاف</string>
+    <string name="previous_ayah">الآية السابقة</string>
+    <string name="next_ayah">الآية التالية</string>
+    <string name="recitation">التلاوة</string>
+    <string name="reciter">القارئ</string>
+    <string name="speed">السرعة</string>
+    <string name="repeat_each_ayah">تكرار كل آية</string>
+    <string name="repeat_range">تكرار مقطع</string>
+    <string name="off">إيقاف</string>
+    <string name="this_surah">هذه السورة</string>
+    <string name="custom">مخصّص</string>
+    <string name="from_ayah">من الآية %1$d</string>
+    <string name="to_ayah">إلى الآية %1$d</string>
+    <string name="sleep_timer">مؤقّت الإيقاف</string>
+    <string name="n_min">%1$d د</string>
+    <string name="stops_in">يتوقف بعد %1$s</string>
+    <string name="forever">بلا توقف</string>
+    <string name="once">مرة واحدة</string>
+    <string name="play_from_here">استمع من هنا</string>
+    <string name="audio">الصوت</string>
+    <string name="audio_footer">الآيات غير المنزّلة تُشغَّل عبر الإنترنت.</string>
+    <string name="download_all_surahs">تنزيل كل السور</string>
+    <string name="downloading_all_surahs">جارٍ تنزيل كل السور</string>
+    <string name="n_of_m_ayat">%1$d من %2$d آية</string>
+    <string name="delete_audio_title">حذف تنزيلات هذا القارئ؟</string>
+    <string name="whole_quran_size">نحو %1$s للقرآن كاملًا بجودة %2$d ك.ب/ث.</string>
+    <string name="surahs_header">السور</string>
+    <plurals name="n_times">
+        <item quantity="zero">%1$d مرة</item>
+        <item quantity="one">مرة واحدة</item>
+        <item quantity="two">مرتان</item>
+        <item quantity="few">%1$d مرات</item>
+        <item quantity="many">%1$d مرة</item>
+        <item quantity="other">%1$d مرة</item>
+    </plurals>
 </resources>
