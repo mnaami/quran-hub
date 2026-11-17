@@ -242,7 +242,7 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
                 sqlite3_bind_text($0, 1, fts, -1, SQLITE_TRANSIENT_)
             }) { count = Int(sqlite3_column_int($0, 0)) }
             try query("""
-                SELECT a.surah, a.ayah, a.page, a.text FROM search_fts f JOIN search_ayahs a ON a.id = f.rowid
+                SELECT a.surah, a.ayah, a.page, a.text, a.alt FROM search_fts f JOIN search_ayahs a ON a.id = f.rowid
                 WHERE search_fts MATCH ? ORDER BY a.id LIMIT ?
                 """, bind: {
                     sqlite3_bind_text($0, 1, fts, -1, SQLITE_TRANSIENT_)
@@ -250,7 +250,8 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
                 }) { stmt in
                 hits.append(SearchHit(ayah: AyahRef(surah: Int(sqlite3_column_int(stmt, 0)), ayah: Int(sqlite3_column_int(stmt, 1))),
                                       page: Int(sqlite3_column_int(stmt, 2)),
-                                      text: sqlite3_column_text(stmt, 3).map { String(cString: $0) } ?? ""))
+                                      text: sqlite3_column_text(stmt, 3).map { String(cString: $0) } ?? "",
+                                      alt: sqlite3_column_text(stmt, 4).map { String(cString: $0) } ?? ""))
             }
         } catch {
             return nil

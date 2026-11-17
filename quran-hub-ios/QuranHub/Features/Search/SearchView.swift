@@ -234,7 +234,7 @@ private struct ResultRow: View {
 
     private var highlighted: AttributedString {
         let words = hit.text.split(separator: " ").map(String.init)
-        let matched = QuranSearch.matchedWords(in: hit.text, query: query)
+        let matched = QuranSearch.matchedWords(in: hit.text, alt: hit.alt, query: query)
         var result = AttributedString()
         for (i, word) in words.enumerated() {
             var part = AttributedString(word)

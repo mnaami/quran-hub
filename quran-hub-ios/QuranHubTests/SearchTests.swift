@@ -49,6 +49,20 @@ final class SearchTests: XCTestCase {
         let text = "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ"
         XCTAssertEqual(QuranSearch.matchedWords(in: text, query: "العالمين"), [3])
         XCTAssertEqual(QuranSearch.matchedWords(in: "وَٱلَّذِينَ يُؤْمِنُونَ", query: "الذين يؤمنون"), [0, 1])
+        // Everyday spelling, matched through the alt column.
+        XCTAssertEqual(QuranSearch.matchedWords(in: "وَيُقِيمُونَ ٱلصَّلَوٰةَ", alt: "_ لصله", query: "الصلاة"), [1])
+        XCTAssertEqual(QuranSearch.matchedWords(in: "يَـٰٓأَيُّهَا ٱلنَّاسُ فِيهَا", alt: "ي+يه _ _", query: "يا أيها الناس"), [0, 1])
+        XCTAssertEqual(QuranSearch.terms("يا أيها الذين"), ["ييه", "لذين"])
+    }
+
+    func testEverydaySpellingInBundledSample() throws {
+        let store = try hafs()
+        for text in ["يقيمون الصلاة", "الصلوة", "ذلك الكتاب"] {
+            let result = try XCTUnwrap(store.search(fts: try XCTUnwrap(QuranSearch.ftsQuery(text)), limit: 10), text)
+            XCTAssertTrue(result.hits.contains { $0.ayah.surah == 2 && $0.ayah.ayah <= 3 }, text)
+        }
+        let hit = try XCTUnwrap(store.search(fts: try XCTUnwrap(QuranSearch.ftsQuery("الصلاة")), limit: 10)?.hits.first)
+        XCTAssertFalse(QuranSearch.matchedWords(in: hit.text, alt: hit.alt, query: "الصلاة").isEmpty)
     }
 
     func testQuickJumps() throws {

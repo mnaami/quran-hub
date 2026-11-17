@@ -43,6 +43,8 @@ struct SearchHit: Hashable, Identifiable {
     let page: Int
     /// Uthmani text without the ayah number.
     let text: String
+    /// Per word of `text`: search key of its everyday spelling, "_" when the same ("+" joins words).
+    var alt: String = ""
     var id: AyahRef { ayah }
 }
 
@@ -51,8 +53,23 @@ enum QuranSearch {
     /// Prefixes a word may carry in the text (و ف ب ل ك and pairs), tried as alternatives.
     static let clitics = ["", "و", "ف", "ب", "ل", "ك", "وب", "ول", "وك", "فب", "فل", "فك"]
 
+    /// Search keys of the query words. A standalone "يا" joins the next word, as the
+    /// mushaf writes it (يا أيها -> يأيها); alone it would match every word starting with ي.
     static func terms(_ query: String) -> [String] {
-        ArabicNormalizer.searchKey(query).split(separator: " ").map(String.init)
+        var terms: [String] = []
+        var vocative = false
+        for word in ArabicNormalizer.searchKey(query).split(separator: " ").map(String.init) {
+            if vocative {
+                terms.append("ي" + word)
+                vocative = false
+            } else if word == "ي" {
+                vocative = true
+            } else {
+                terms.append(word)
+            }
+        }
+        if vocative { terms.append("ي") }
+        return terms
     }
 
     /// Every term must match, as a word prefix, with optional clitics. Nil when there is nothing to search.
@@ -65,12 +82,17 @@ enum QuranSearch {
     }
 
     /// Indexes of words in `text` that match one of the query terms (for highlighting).
-    static func matchedWords(in text: String, query: String) -> Set<Int> {
+    /// A word matches in its Uthmani or its everyday spelling (`alt`, see SearchHit).
+    static func matchedWords(in text: String, alt: String = "", query: String) -> Set<Int> {
         let terms = terms(query)
+        let alts = alt.split(separator: " ", omittingEmptySubsequences: false)
         var result: Set<Int> = []
         for (i, word) in text.split(separator: " ").enumerated() {
-            let key = ArabicNormalizer.searchKey(String(word))
-            if terms.contains(where: { term in clitics.contains { key.hasPrefix($0 + term) } }) { result.insert(i) }
+            var keys = [ArabicNormalizer.searchKey(String(word))]
+            if i < alts.count, alts[i] != "_" { keys += alts[i].split(separator: "+").map(String.init) }
+            if keys.contains(where: { key in terms.contains { term in clitics.contains { key.hasPrefix($0 + term) } } }) {
+                result.insert(i)
+            }
         }
         return result
     }
