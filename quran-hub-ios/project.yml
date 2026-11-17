@@ -25,6 +25,8 @@ targets:
         # Dev pack server on the Mac / LAN (http). Release builds will use an HTTPS CDN.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Recitation keeps playing with the screen locked.
+        UIBackgroundModes: [audio]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.quranhub.app

@@ -10,6 +10,7 @@ struct AyahActionsSheet: View {
     @Environment(\.modelContext) private var modelContext
     @State private var isBookmarked = false
     @State private var copied = false
+    @Environment(\.dismiss) private var dismiss
 
     private var store: MushafStore? { Mushaf.store(for: riwayah) }
     private var ayah: AyahRef { selection.ayah }
@@ -35,6 +36,11 @@ struct AyahActionsSheet: View {
                 .padding(.horizontal)
 
             HStack(spacing: 12) {
+                ActionButton(title: "Play from here", systemImage: "play.fill") {
+                    Recitation.play(from: ayah, riwayah: riwayah)
+                    dismiss()
+                }
+                .disabled(Recitation.reciter(for: riwayah) == nil)
                 ActionButton(title: copied ? "Copied" : "Copy",
                              systemImage: copied ? "checkmark" : "doc.on.doc") {
                     UIPasteboard.general.string = text

@@ -24,6 +24,7 @@ struct ReaderView: View {
     @State private var debugScrubPreview: Int?
     /// False until the pager shows the restored page (see the riwayah task).
     @State private var isPositioned = false
+    @State private var player = RecitationPlayer.shared
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -64,13 +65,21 @@ struct ReaderView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if showsChrome {
-                PageProgressBar(style: settings.progressStyle, riwayah: riwayah, page: $page,
-                                pageCount: riwayah.pageCount,
-                                onScrubbing: scrubbingChanged,
-                                previewPage: debugScrubPreview)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            VStack(spacing: 8) {
+                if player.isActive && player.riwayah == riwayah {
+                    MiniPlayerView()
+                        .padding(.bottom, showsChrome ? 0 : 8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if showsChrome {
+                    PageProgressBar(style: settings.progressStyle, riwayah: riwayah, page: $page,
+                                    pageCount: riwayah.pageCount,
+                                    onScrubbing: scrubbingChanged,
+                                    previewPage: debugScrubPreview)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
+            .animation(.easeInOut(duration: 0.25), value: player.isActive)
         }
         .sheet(item: $selection) { selection in
             AyahActionsSheet(selection: selection, riwayah: riwayah)
@@ -87,6 +96,7 @@ struct ReaderView: View {
             // Hidden for one frame while the pager scrolls to the restored page,
             // so the first page doesn't flash.
             isPositioned = false
+            if player.isActive && player.riwayah != riwayah { player.stop() }
             page = target
             try? await Task.sleep(for: .milliseconds(60))
             isPositioned = true
@@ -102,6 +112,13 @@ struct ReaderView: View {
         }
         .onChange(of: router.pageRequest) { _, request in
             if let request { apply(request) }
+        }
+        .onChange(of: player.currentAyah) { _, ayah in
+            // Follow the recitation: turn to the page of the ayah being recited.
+            guard let ayah, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
+                  !Recitation.page(page, of: store, contains: ayah),
+                  let target = store.page(of: ayah) else { return }
+            withAnimation(.easeInOut(duration: 0.35)) { page = target }
         }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
@@ -129,6 +146,7 @@ struct ReaderView: View {
     private func highlight(on page: Int) -> AyahRef? {
         if let selection, selection.page == page { return selection.ayah }
         if let flash, flash.page == page { return flash.ayah }
+        if player.riwayah == settings.riwayah, let ayah = player.currentAyah { return ayah }
         return nil
     }
 
@@ -161,6 +179,18 @@ private struct ReaderTopBar: View {
     let page: Int
     let riwayah: Riwayah
     @Environment(Router.self) private var router
+    @State private var player = RecitationPlayer.shared
+
+    private var playing: Bool { player.isPlaying && player.riwayah == riwayah }
+
+    /// Pause, resume, or start reciting from the first ayah of this page.
+    private func playOrPause(store: MushafStore?) {
+        if player.isActive && player.riwayah == riwayah {
+            player.togglePlayPause()
+        } else if let store, let ayah = Recitation.firstAyah(onPage: page, store: store) {
+            Recitation.play(from: ayah, riwayah: riwayah)
+        }
+    }
 
     var body: some View {
         let store = Mushaf.store(for: riwayah)
@@ -178,6 +208,12 @@ private struct ReaderTopBar: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            Button { playOrPause(store: store) } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill").font(.body.weight(.medium))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .padding(.leading, 8)
+            .accessibilityLabel(Text(playing ? "Pause" : "Play"))
             Button { router.showsSearch = true } label: {
                 Image(systemName: "magnifyingglass").font(.body.weight(.medium))
             }

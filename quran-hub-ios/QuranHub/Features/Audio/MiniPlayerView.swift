@@ -1,0 +1,252 @@
+import SwiftUI
+
+/// Recitation controls shared by the reader bar, the ayah sheet and the mini player.
+enum Recitation {
+    /// The reciter chosen for `riwayah` (the first one by default).
+    static func reciter(for riwayah: Riwayah) -> Reciter? {
+        Reciters.reciter(id: UserDefaults.standard.string(forKey: "audio.reciter.\(riwayah.rawValue)"))
+            ?? Reciters.for(riwayah).first
+    }
+
+    static func setReciter(_ reciter: Reciter) {
+        UserDefaults.standard.set(reciter.id, forKey: "audio.reciter.\(reciter.riwayah.rawValue)")
+    }
+
+    /// First ayah that starts on `page` (or continues onto it).
+    static func firstAyah(onPage page: Int, store: MushafStore) -> AyahRef? {
+        for line in store.page(page)?.lines ?? [] {
+            if case .words(let words) = line, let word = words.first {
+                return AyahRef(surah: word.surah, ayah: word.ayah)
+            }
+        }
+        return nil
+    }
+
+    /// `ayah` has words on `page`.
+    static func page(_ page: Int, of store: MushafStore, contains ayah: AyahRef) -> Bool {
+        (store.page(page)?.lines ?? []).contains { line in
+            if case .words(let words) = line { return words.contains { $0.surah == ayah.surah && $0.ayah == ayah.ayah } }
+            return false
+        }
+    }
+
+    @MainActor
+    static func play(from ayah: AyahRef, riwayah: Riwayah) {
+        guard let store = Mushaf.store(for: riwayah), let reciter = reciter(for: riwayah) else { return }
+        RecitationPlayer.shared.play(from: ayah, reciter: reciter, store: store)
+    }
+}
+
+/// Floating player bar: what is playing, previous / play-pause / next, options and close.
+struct MiniPlayerView: View {
+    @State private var player = RecitationPlayer.shared
+    @State private var showsOptions = false
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        if let ayah = player.currentAyah, let reciter = player.reciter {
+            let store = Mushaf.store(for: reciter.riwayah)
+            HStack(spacing: 4) {
+                Button { showsOptions = true } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "waveform")
+                            .symbolEffect(.variableColor.iterative, isActive: player.isPlaying && !player.isBuffering)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(verbatim: "\(store?.surahName(ayah.surah) ?? "") · \(Digits.format(ayah.ayah, locale: locale))")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            Text(verbatim: reciter.name(locale))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Recitation options"))
+
+                control("backward.fill", label: "Previous ayah") { player.previous() }
+                Button { player.togglePlayPause() } label: {
+                    ZStack {
+                        if player.isBuffering && player.isPlaying {
+                            ProgressView()
+                        } else {
+                            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.title3)
+                                .contentTransition(.symbolEffect(.replace))
+                        }
+                    }
+                    .frame(width: 40, height: 40)
+                }
+                .accessibilityLabel(Text(player.isPlaying ? "Pause" : "Play"))
+                control("forward.fill", label: "Next ayah") { player.next() }
+                control("xmark", label: "Stop") { withAnimation { player.stop() } }
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.primary)
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+            .padding(.vertical, 6)
+            .background(.regularMaterial, in: Capsule())
+            .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+            .padding(.horizontal, 12)
+            // Media controls keep their usual left-to-right order.
+            .environment(\.layoutDirection, .leftToRight)
+            .sheet(isPresented: $showsOptions) {
+                RecitationOptionsView()
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+    }
+
+    private func control(_ systemImage: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.body)
+                .frame(width: 36, height: 40)
+        }
+        .accessibilityLabel(Text(label))
+    }
+}
+
+/// Reciter, speed, repeat and sleep timer.
+struct RecitationOptionsView: View {
+    @State private var player = RecitationPlayer.shared
+    @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+
+    private static let speeds: [Float] = [0.75, 1, 1.25, 1.5]
+    private static let repeats = [1, 2, 3, 5, 10, RepeatOptions.forever]
+    private static let sleepMinutes = [5, 10, 15, 30, 45, 60]
+
+    enum RangeChoice: Hashable { case none, surah, custom }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let riwayah = player.riwayah {
+                    Section("Reciter") {
+                        ForEach(Reciters.for(riwayah)) { reciter in
+                            Button { choose(reciter) } label: {
+                                HStack {
+                                    Text(verbatim: reciter.name(locale)).foregroundStyle(.primary)
+                                    Spacer()
+                                    if reciter.id == player.reciter?.id {
+                                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Section("Speed") {
+                    Picker("Speed", selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
+                        ForEach(Self.speeds, id: \.self) { speed in
+                            Text(verbatim: "\(speed.formatted(.number.precision(.fractionLength(0...2))))×").tag(speed)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                Section {
+                    Picker("Repeat each ayah", selection: Binding(get: { player.options.ayahTimes },
+                                                                set: { player.options.ayahTimes = $0 })) {
+                        ForEach(Self.repeats, id: \.self) { Text(timesLabel($0)).tag($0) }
+                    }
+                    Picker("Range", selection: rangeChoice) {
+                        Text("Off").tag(RangeChoice.none)
+                        Text("This surah").tag(RangeChoice.surah)
+                        Text("Custom").tag(RangeChoice.custom)
+                    }
+                    if let range = player.options.range {
+                        if rangeChoice.wrappedValue == .custom {
+                            Stepper(value: lowerBinding(range), in: 1...range.upperBound.ayah) {
+                                Text("From ayah \(range.lowerBound.ayah)")
+                            }
+                            Stepper(value: upperBinding(range), in: range.lowerBound.ayah...versesCount(range.lowerBound.surah)) {
+                                Text("To ayah \(range.upperBound.ayah)")
+                            }
+                        }
+                        Picker("Repeat range", selection: Binding(get: { player.options.rangeTimes },
+                                                                  set: { player.options.rangeTimes = $0 })) {
+                            ForEach(Self.repeats, id: \.self) { Text(timesLabel($0)).tag($0) }
+                        }
+                    }
+                } header: {
+                    Text("Repeat")
+                }
+                Section("Sleep timer") {
+                    Picker("Stop after", selection: Binding(get: { player.sleepDate == nil ? nil : sleepChoice },
+                                                           set: { sleepChoice = $0; player.setSleepTimer(minutes: $0) })) {
+                        Text("Off").tag(Int?.none)
+                        ForEach(Self.sleepMinutes, id: \.self) { Text("\($0) min").tag(Int?.some($0)) }
+                    }
+                    if let date = player.sleepDate {
+                        Text(timerInterval: Date.now...date, countsDown: true)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+            }
+            .navigationTitle("Recitation")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+
+    @State private var sleepChoice: Int?
+
+    private func timesLabel(_ times: Int) -> LocalizedStringKey {
+        times == RepeatOptions.forever ? "Forever" : (times == 1 ? "Once" : "\(times) times")
+    }
+
+    private func versesCount(_ surah: Int) -> Int {
+        player.riwayah.flatMap { Mushaf.store(for: $0) }?.surahs.first { $0.number == surah }?.versesCount ?? 1
+    }
+
+    private var rangeChoice: Binding<RangeChoice> {
+        Binding {
+            guard let range = player.options.range else { return .none }
+            let surah = range.lowerBound.surah
+            return range.lowerBound.ayah == 1 && range.upperBound.ayah == versesCount(surah) ? .surah : .custom
+        } set: { choice in
+            guard let ayah = player.currentAyah else { return }
+            switch choice {
+            case .none: player.options.range = nil
+            case .surah:
+                player.options.range = AyahRef(surah: ayah.surah, ayah: 1)...AyahRef(surah: ayah.surah, ayah: versesCount(ayah.surah))
+            case .custom:
+                let end = min(ayah.ayah + 4, versesCount(ayah.surah))
+                player.options.range = ayah...AyahRef(surah: ayah.surah, ayah: end)
+            }
+        }
+    }
+
+    private func lowerBinding(_ range: ClosedRange<AyahRef>) -> Binding<Int> {
+        Binding { range.lowerBound.ayah } set: {
+            player.options.range = AyahRef(surah: range.lowerBound.surah, ayah: $0)...range.upperBound
+        }
+    }
+
+    private func upperBinding(_ range: ClosedRange<AyahRef>) -> Binding<Int> {
+        Binding { range.upperBound.ayah } set: {
+            player.options.range = range.lowerBound...AyahRef(surah: range.upperBound.surah, ayah: $0)
+        }
+    }
+
+    private func choose(_ reciter: Reciter) {
+        Recitation.setReciter(reciter)
+        guard let ayah = player.currentAyah, let store = Mushaf.store(for: reciter.riwayah) else { return }
+        let wasPlaying = player.isPlaying
+        player.play(from: ayah, reciter: reciter, store: store)
+        if !wasPlaying { player.pause() }
+    }
+}
