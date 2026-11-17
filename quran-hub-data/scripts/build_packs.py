@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Build versioned, downloadable resource packs + manifest.json from out/.
+
+DEV/PROTOTYPE ONLY: the Hafs (Quran.com / QPC) and Warsh (KFGQPC) data is not
+licensed for distribution. Packs are for local testing against
+quran-hub-server's dev server. Do not upload them anywhere public.
+
+Usage:
+    /usr/bin/python3 scripts/build_packs.py                     # -> ../quran-hub-server/public
+    /usr/bin/python3 scripts/build_packs.py --version 2 --out DIR
+
+Packs (each a deterministic zip; files at the zip root):
+    core              shared fonts (surah-name calligraphy)
+    hafs-layout       hafs_layout.db (pages, words, surahs, juz, rub) - also feeds the index
+    hafs-fonts-NN     QPC V2 page fonts for juz NN (pages by juz start), NN = 01..30
+    warsh-text        warsh_text.db (HarfBuzz-shaped) + KFGQPC Warsh font
+
+manifest.json (schemaVersion 1):
+    {"schemaVersion": 1, "generatedAt": ..., "minAppVersion": "0.1.0",
+     "packs": [{"id", "version", "riwayah", "kind", "title", "titleAr",
+                "pages": [first, last] | null, "url", "sha256", "size",
+                "installedSize", "files": [...], "minAppVersion"}]}
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import sqlite3
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # deterministic zips: same input -> same sha256
+
+
+def zip_files(target: Path, files: list[Path]) -> None:
+    tmp = target.with_suffix(".zip.tmp")
+    with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in files:
+            info = zipfile.ZipInfo(f.name, FIXED_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, f.read_bytes())
+    tmp.replace(target)
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def juz_ranges(db: Path) -> list[tuple[int, int, int]]:
+    starts = [p for (p,) in sqlite3.connect(db).execute("SELECT start_page FROM juz ORDER BY number")]
+    if len(starts) != 30:
+        raise SystemExit(f"{db}: expected 30 juz, found {len(starts)} (build all 604 pages first)")
+    return [(i + 1, s, (starts[i + 1] - 1) if i + 1 < 30 else 604) for i, s in enumerate(starts)]
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--src", default=str(ROOT / "out"))
+    ap.add_argument("--out", default=str(ROOT.parent / "quran-hub-server" / "public"))
+    ap.add_argument("--version", type=int, default=1, help="pack version (bump to publish an update)")
+    ap.add_argument("--min-app-version", default="0.1.0")
+    args = ap.parse_args()
+
+    src, out = Path(args.src), Path(args.out)
+    packs_dir = out / "packs"
+    packs_dir.mkdir(parents=True, exist_ok=True)
+    fonts = src / "fonts"
+
+    specs: list[dict] = [
+        dict(id="core", riwayah=None, kind="core", title="Core", titleAr="الأساسيات",
+             pages=None, files=[fonts / "sura_names.ttf"]),
+        dict(id="hafs-layout", riwayah="hafs", kind="layout", title="Hafs page layout",
+             titleAr="تخطيط صفحات حفص", pages=[1, 604], files=[src / "hafs_layout.db"]),
+    ]
+    for juz, first, last in juz_ranges(src / "hafs_layout.db"):
+        specs.append(dict(
+            id=f"hafs-fonts-{juz:02d}", riwayah="hafs", kind="fonts",
+            title=f"Hafs juz {juz}", titleAr=f"حفص - الجزء {juz}", pages=[first, last],
+            files=[fonts / f"p{p}.ttf" for p in range(first, last + 1)]))
+    specs.append(dict(id="warsh-text", riwayah="warsh", kind="text", title="Warsh mushaf",
+                      titleAr="مصحف ورش", pages=[1, 604],
+                      files=[src / "warsh_text.db", fonts / "warsh.10.ttf"]))
+
+    entries = []
+    for spec in specs:
+        missing = [f for f in spec["files"] if not f.exists()]
+        if missing:
+            raise SystemExit(f"{spec['id']}: missing {missing[0]}")
+        name = f"{spec['id']}-v{args.version}.zip"
+        target = packs_dir / name
+        zip_files(target, spec["files"])
+        entries.append({
+            "id": spec["id"],
+            "version": args.version,
+            "riwayah": spec["riwayah"],
+            "kind": spec["kind"],
+            "title": spec["title"],
+            "titleAr": spec["titleAr"],
+            "pages": spec["pages"],
+            "url": f"packs/{name}",
+            "sha256": sha256(target),
+            "size": target.stat().st_size,
+            "installedSize": sum(f.stat().st_size for f in spec["files"]),
+            "files": [f.name for f in spec["files"]],
+            "minAppVersion": args.min_app_version,
+        })
+        print(f"{name}: {entries[-1]['size'] / 1e6:.1f} MB", file=sys.stderr)
+
+    manifest = {
+        "schemaVersion": 1,
+        "generatedAt": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
+        "minAppVersion": args.min_app_version,
+        "packs": entries,
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+    # Older versions of rebuilt packs are no longer referenced.
+    current = {e["url"].split("/")[-1] for e in entries}
+    for old in packs_dir.glob("*.zip"):
+        if old.name not in current:
+            old.unlink()
+    total = sum(e["size"] for e in entries)
+    print(f"wrote {out / 'manifest.json'}: {len(entries)} packs, {total / 1e6:.1f} MB", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

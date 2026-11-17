@@ -34,3 +34,6 @@ quran-hub-android/app/src/main/assets/devpack/fonts/*
 !quran-hub-android/app/src/main/assets/devpack/fonts/p3.ttf
 !quran-hub-android/app/src/main/assets/devpack/fonts/warsh.10.ttf
 !quran-hub-android/app/src/main/assets/devpack/fonts/sura_names.ttf
+# Generated resource packs (quran-hub-data/scripts/build_packs.py)
+quran-hub-server/public/
+__pycache__/

@@ -1,0 +1,90 @@
+# quran-hub-server
+
+Resource packs for the Quran Hub apps: a `manifest.json` plus versioned zip
+packs, served as **static files**. In production they belong on a CDN /
+object storage (Cloudflare R2 or S3 + CloudFront); no application server is
+needed. For development, `dev_server.py` serves them locally with HTTP Range
+so app downloads can resume.
+
+> **Do not deploy the current packs publicly.** They are built from the
+> DEV/PROTOTYPE Hafs data (Quran.com API / QPC fonts) and the KFGQPC Warsh
+> data, neither of which is licensed for redistribution yet (see
+> `quran-hub-data/README.md` and `quran-hub-data/docs/warsh-sources.md`).
+> Publish only packs built from data you have written permission to ship.
+
+## Layout
+
+```
+public/                   generated, git-ignored
+  manifest.json           schemaVersion 1, list of packs (see below)
+  packs/<id>-v<N>.zip     immutable: a new version gets a new file name
+```
+
+Packs (built by `quran-hub-data/scripts/build_packs.py`):
+
+| id | contents | size (zip) |
+| --- | --- | --- |
+| `core` | surah-name calligraphy font | ~0.2 MB |
+| `hafs-layout` | `hafs_layout.db` (pages, words, surahs, juz, rub) | ~2.6 MB |
+| `hafs-fonts-01` … `hafs-fonts-30` | QPC V2 page fonts, one pack per juz | 3-6 MB each |
+| `warsh-text` | `warsh_text.db` (HarfBuzz-shaped) + KFGQPC Warsh font | ~2.8 MB |
+
+Total about 141 MB (217 MB unpacked).
+
+Manifest entry:
+
+```json
+{"id": "hafs-fonts-15", "version": 1, "riwayah": "hafs", "kind": "fonts",
+ "title": "Hafs juz 15", "titleAr": "حفص - الجزء 15", "pages": [282, 301],
+ "url": "packs/hafs-fonts-15-v1.zip", "sha256": "…", "size": 4791234,
+ "installedSize": 7321098, "files": ["p282.ttf", "…"], "minAppVersion": "0.1.0"}
+```
+
+`url` is relative to the manifest. Clients verify `sha256` before unpacking,
+keep the installed `version`, and offer an update when the manifest's
+version is higher. A pack whose `minAppVersion` is above the app's version is
+hidden.
+
+## Build and run locally
+
+```sh
+cd quran-hub-data
+/usr/bin/python3 scripts/build_packs.py            # writes ../quran-hub-server/public
+/usr/bin/python3 -m unittest tests.test_packs      # sizes, sha256, zip contents, page coverage
+
+cd ../quran-hub-server
+/usr/bin/python3 dev_server.py                     # http://0.0.0.0:8080/manifest.json
+/usr/bin/python3 dev_server.py --throttle 1        # 1 MB/s, to watch progress and resume
+/usr/bin/python3 -m unittest test_dev_server       # Range / If-Range / 416 behaviour
+```
+
+Pointing the apps at it:
+
+- **iOS simulator:** `http://localhost:8080/manifest.json` (the default in debug builds).
+- **Android emulator:** `http://10.0.2.2:8080/manifest.json`.
+- **A phone over USB:** `adb reverse tcp:8080 tcp:8080`, then `http://127.0.0.1:8080/manifest.json`
+  (the Android default). Or use the Mac's LAN address, e.g.
+  `http://192.168.1.20:8080/manifest.json`, in Settings › Downloads › Server
+  (the Mac firewall must allow incoming connections for Python).
+
+To publish an update: rebuild with `--version N+1`; apps see the higher
+version and offer "Update".
+
+## Deploying (later, once data is licensed)
+
+1. Build the packs with the licensed data and a new version number.
+2. Upload `public/packs/*.zip` first (immutable, `Cache-Control: public,
+   max-age=31536000, immutable`), then `public/manifest.json`
+   (`Cache-Control: no-cache`) so clients never see a manifest pointing at
+   missing files. Example with Cloudflare R2 (S3 API):
+
+   ```sh
+   aws s3 sync public/packs s3://quranhub-packs/packs --endpoint-url "$R2_ENDPOINT" \
+       --cache-control "public, max-age=31536000, immutable"
+   aws s3 cp public/manifest.json s3://quranhub-packs/manifest.json --endpoint-url "$R2_ENDPOINT" \
+       --cache-control "no-cache" --content-type application/json
+   ```
+
+3. Put the bucket behind a custom domain (e.g. `packs.quranhub.app`) with
+   HTTPS; R2 and CloudFront both support Range requests.
+4. Set that manifest URL as the release default in the apps.
