@@ -56,6 +56,25 @@ Output (`out/`, git-ignored):
 Lines that have no words (surah headers and basmalah lines) are not in `words`.
 The reader fills them in from where the next surah starts.
 
+## Warsh text (KFGQPC v10)
+
+```bash
+brew install harfbuzz                                       # provides hb-shape
+/usr/bin/python3 scripts/build_warsh_text.py --sample 1-3   # out/warsh_text.db (+ _sample) + font
+```
+
+CoreText (iOS/macOS) does not apply this font's mark positioning, so harakat
+collapse into the letters. The script therefore shapes every word once with
+HarfBuzz and stores glyph IDs + offsets in `shaped(surah, ayah, word_index,
+glyphs)` ("gid:dx:dy:ax,…", font units, `meta.units_per_em`); the app draws
+those glyphs with the unmodified font.
+
+`surahs(number, name_arabic, name_en, revelation_place, verses_count, start_page)`,
+`ayahs(surah, ayah, page, page_end, line_start, line_end, juz, text)`, `juz(...)`.
+6214 ayat (Madani count), 604 pages, text unchanged. **No published licence**:
+sources, licence notes and what is missing (word-level layout, page images) are
+in `docs/warsh-sources.md`.
+
 ## Installing into the iOS app
 
 `scripts/install_devpack.sh` copies `out/hafs_layout.db` and `out/fonts/*.ttf` into
