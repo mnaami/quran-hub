@@ -103,60 +103,73 @@ class SwipeSequenceTest {
     private fun pageOf(ayah: AyahRef) = (ayah.ayah - 1) / 3 + 1
     private fun onPage(page: Int) = (1..3).map { SwipeFollow.PageAyah(a((page - 1) * 3 + it), true) }
 
+    /** Reader page, playing ayah and the user-detached flag, as the reader applies the rules. */
     private inner class Sim {
         var page = 1
         var playing: AyahRef? = null
+        var detached = false
         val pages = mutableListOf<Int>()
 
         fun ayahChanged(to: AyahRef, scrolling: Boolean = false) {
-            val previous = playing
             playing = to
-            if (SwipeFollow.shouldFollow(pageOf(to) == page, previous?.let { pageOf(it) == page }, scrolling)) {
-                page = pageOf(to); pages += page
-            }
+            if (SwipeFollow.shouldFollow(pageOf(to) == page, detached, scrolling)) { page = pageOf(to); pages += page }
         }
 
-        fun userSettled(on: Int, followSwipes: Boolean = true) {
-            page = on; pages += page
-            SwipeFollow.restartAyah(onPage(on), playing, followSwipes, autoTurn = false)?.let { ayahChanged(it) }
+        /** The user drags to [page] (no settle yet). */
+        fun drag(to: Int) { detached = true; page = to; pages += page }
+
+        /** The pager settles after a drag; 400 ms later the swipe restart runs. */
+        fun settle(followSwipes: Boolean = true) {
+            playing?.let { if (pageOf(it) == page) detached = false }
+            SwipeFollow.restartAyah(onPage(page), playing, followSwipes, autoTurn = false)?.let { playing = it; detached = false }
         }
     }
 
-    @Test fun fastMultiPageSwipeWithLateAyahEventsEndsOnLastPage() {
+    @Test fun idleFollowsAcrossThreePageBoundaries() {
+        val sim = Sim()
+        for (n in 1..10) sim.ayahChanged(a(n))
+        assertEquals(listOf(2, 3, 4), sim.pages)
+        assertEquals(4, sim.page)
+    }
+
+    @Test fun pageTurnInterruptedThenIdleStillFollows() {
+        // The screen went off mid-turn: the reader stayed on page 1 while 2:4 (page 2) played.
+        val sim = Sim()
+        sim.ayahChanged(a(3)); sim.playing = a(4)
+        sim.ayahChanged(a(5))
+        assertEquals(2, sim.page)
+    }
+
+    @Test fun fastMultiSwipeWithLateAyahEventsEndsOnLastPage() {
         val sim = Sim()
         sim.ayahChanged(a(1))
-        for ((page, ayah) in listOf(2 to 2, 3 to 3, 4 to 3)) {
-            sim.page = page; sim.pages += page
-            sim.ayahChanged(a(ayah), scrolling = page == 3)
-        }
+        for (page in 2..4) { sim.drag(page); sim.ayahChanged(a(page), scrolling = page == 3) }
         sim.ayahChanged(a(4))
-        sim.userSettled(5)
+        sim.drag(5); sim.settle()
         assertEquals(5, sim.page)
         assertEquals(a(13), sim.playing)
         assertEquals(listOf(2, 3, 4, 5), sim.pages)
     }
 
-    @Test fun slowSwipesRestartOnEachSettledPage() {
+    @Test fun multiSwipeThenIdleFollowsAgain() {
         val sim = Sim()
         sim.ayahChanged(a(1))
-        for (page in 2..5) sim.userSettled(page)
-        assertEquals(a(13), sim.playing)
-        assertEquals(listOf(2, 3, 4, 5), sim.pages)
+        sim.drag(2); sim.drag(3); sim.settle()
+        assertEquals(a(7), sim.playing)
+        for (n in 8..13) sim.ayahChanged(a(n))
+        assertEquals(5, sim.page)
     }
 
-    @Test fun recitationStillTurnsPagesWhenTheReaderFollows() {
-        val sim = Sim()
-        for (n in 1..7) sim.ayahChanged(a(n))
-        assertEquals(listOf(2, 3), sim.pages)
-    }
-
-    @Test fun settingOffKeepsPlayingWithoutPullingBack() {
+    @Test fun settingOffStaysWhereTheUserWent() {
         val sim = Sim()
         sim.ayahChanged(a(1))
-        sim.userSettled(4, followSwipes = false)
+        sim.drag(4); sim.settle(followSwipes = false)
         sim.ayahChanged(a(2)); sim.ayahChanged(a(4))
         assertEquals(4, sim.page)
-        assertEquals(a(4), sim.playing)
+        // Back on the playing page: following resumes.
+        sim.drag(2); sim.settle(followSwipes = false)
+        sim.ayahChanged(a(7))
+        assertEquals(3, sim.page)
     }
 }
 

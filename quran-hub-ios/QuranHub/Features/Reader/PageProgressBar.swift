@@ -94,8 +94,8 @@ private struct ScrubBubble: View {
         let key = around?.current.first?.surah ?? 0
         HStack(spacing: 6) {
             neighbour(around?.previous, from: direction == .rightToLeft ? .trailing : .leading)
-            CurrentSurahBubble(page: page, progress: progress, showsHizb: showsHizb, surahs: around?.current ?? [])
-                .layoutPriority(1)
+            CurrentSurahBubble(page: page, progress: progress, showsHizb: showsHizb, surahs: around?.current ?? [],
+                               isCurrent: true)
             neighbour(around?.next, from: direction == .rightToLeft ? .leading : .trailing)
         }
         .animation(.spring(duration: 0.3), value: key)
@@ -111,33 +111,18 @@ private struct ScrubBubble: View {
     }
 }
 
-/// A previous / next surah beside the scrub bubble: name and start page, smaller and dimmed.
+/// A previous / next surah beside the scrub bubble: the same bubble as the current one,
+/// for that surah's first page.
 private struct NeighbourBubble: View {
-    @Environment(\.locale) private var locale
     let start: PageProgress.SurahStart
     let progress: PageProgress
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 1) {
-                Text(verbatim: progress.surahName(start.surah) ?? "")
-                    .font(.footnote.weight(.medium))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .foregroundStyle(.secondary)
-                Text("Page \(start.page)")
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .frame(maxWidth: 84)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            CurrentSurahBubble(page: start.page, progress: progress, surahs: [start])
         }
         .buttonStyle(.plain)
-        .shadow(color: .black.opacity(0.10), radius: 6, y: 2)
         .accessibilityLabel(Text(verbatim: progress.surahName(start.surah) ?? ""))
     }
 }
@@ -149,6 +134,8 @@ private struct CurrentSurahBubble: View {
     let progress: PageProgress
     var showsHizb = false
     let surahs: [PageProgress.SurahStart]
+    /// The page under the finger: marked with a thin accent outline.
+    var isCurrent = false
 
     var body: some View {
         VStack(spacing: 2) {
@@ -183,6 +170,12 @@ private struct CurrentSurahBubble: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            if isCurrent {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 1.5)
+            }
+        }
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
         .fixedSize()
     }
@@ -287,10 +280,10 @@ private struct BooksProgress: View {
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .topLeading) {
                     if isScrubbing {
-                        ScrubBubble(page: shown, progress: progress, onJump: jump)
-                            .environment(\.layoutDirection, uiDirection)
-                            .fixedSize()
-                            .position(x: min(max(x, 160), width - 160), y: -36)
+                        FittedScrubBubble(x: x, width: width, y: -36) {
+                            ScrubBubble(page: shown, progress: progress, onJump: jump)
+                                .environment(\.layoutDirection, uiDirection)
+                        }
                             .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
                 }
@@ -380,10 +373,10 @@ private struct MushafMapProgress: View {
                 }
                 .overlay(alignment: .topLeading) {
                     if isScrubbing {
-                        ScrubBubble(page: shown, progress: progress, showsHizb: true, onJump: jump)
-                            .environment(\.layoutDirection, uiDirection)
-                            .fixedSize()
-                            .position(x: min(max(x, 165), width - 165), y: -38)
+                        FittedScrubBubble(x: x, width: width, y: -38) {
+                            ScrubBubble(page: shown, progress: progress, showsHizb: true, onJump: jump)
+                                .environment(\.layoutDirection, uiDirection)
+                        }
                             .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
                 }
@@ -587,5 +580,26 @@ enum ThumbnailCache {
         }.withRenderingMode(.alwaysTemplate)
         cache.setObject(image, forKey: cacheKey)
         return image
+    }
+}
+
+/// Places the scrub bubble row over the thumb at `x`, inside a track of `width` (plus the
+/// card's margins); when the three bubbles are wider than that they shrink together.
+private struct FittedScrubBubble<Content: View>: View {
+    let x: CGFloat
+    let width: CGFloat
+    let y: CGFloat
+    @ViewBuilder let content: Content
+    @State private var natural: CGFloat = 0
+
+    var body: some View {
+        let available = width + 36
+        let scale = natural > available ? available / natural : 1
+        let half = natural * scale / 2
+        content
+            .fixedSize()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { natural = $0 }
+            .scaleEffect(scale, anchor: .bottom)
+            .position(x: half * 2 >= available ? width / 2 : min(max(x, half - 18), width + 18 - half), y: y)
     }
 }

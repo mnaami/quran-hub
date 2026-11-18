@@ -19,12 +19,12 @@ object SwipeFollow {
      * recitation, never a reason to restart.
      */
     /**
-     * Turn the reader to the new playing ayah's page? Only when the reader was showing the
-     * previous ayah (or playback just started) and the user isn't dragging: a user who swiped
-     * elsewhere is never pulled back by a late ayah change.
+     * Turn the reader to the new playing ayah's page? Yes unless the user dragged the reader
+     * away from the recitation ([userDetached], cleared once the reader rests on the playing
+     * page again) or is dragging now: a user who swiped elsewhere is never pulled back.
      */
-    fun shouldFollow(pageShowsAyah: Boolean, pageShowsPrevious: Boolean?, userScrolling: Boolean) =
-        !pageShowsAyah && !userScrolling && pageShowsPrevious != false
+    fun shouldFollow(pageShowsAyah: Boolean, userDetached: Boolean, userScrolling: Boolean) =
+        !pageShowsAyah && !userDetached && !userScrolling
 
     fun restartAyah(onPage: List<PageAyah>, playing: AyahRef?, enabled: Boolean, autoTurn: Boolean): AyahRef? {
         if (!enabled || autoTurn || playing == null || onPage.isEmpty()) return null

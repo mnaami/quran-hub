@@ -20,11 +20,11 @@ enum SwipeFollow {
     /// The ayah to restart from after the reader settled on a page showing `onPage`
     /// (in page order), or nil to keep reciting. `autoTurn` is true when the page was
     /// turned by the player following the recitation, never a reason to restart.
-    /// Turn the reader to the new playing ayah's page? Only when the reader was showing the
-    /// previous ayah (or playback just started) and the user isn't dragging: a user who swiped
-    /// elsewhere is never pulled back by a late ayah change.
-    static func shouldFollow(pageShowsAyah: Bool, pageShowsPrevious: Bool?, userScrolling: Bool) -> Bool {
-        !pageShowsAyah && !userScrolling && pageShowsPrevious != false
+    /// Turn the reader to the new playing ayah's page? Yes unless the user dragged the reader
+    /// away from the recitation (`userDetached`, cleared once the reader rests on the playing
+    /// page again) or is dragging now: a user who swiped elsewhere is never pulled back.
+    static func shouldFollow(pageShowsAyah: Bool, userDetached: Bool, userScrolling: Bool) -> Bool {
+        !pageShowsAyah && !userDetached && !userScrolling
     }
 
     static func restartAyah(onPage: [PageAyah], playing: AyahRef?, enabled: Bool, autoTurn: Bool) -> AyahRef? {

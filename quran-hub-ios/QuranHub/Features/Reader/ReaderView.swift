@@ -28,6 +28,9 @@ struct ReaderView: View {
     /// Page the player is turning to while following the recitation (not a user swipe).
     @State private var autoTurnTarget: Int?
     @State private var swipeRestart: Task<Void, Never>?
+    /// The user dragged the reader away from the recitation; cleared once it rests on the playing page.
+    @State private var userDetached = false
+    @Environment(\.scenePhase) private var scenePhase
     /// The page slider is being dragged (the progress card must not move then).
     @State private var isScrubbing = false
 
@@ -55,6 +58,16 @@ struct ReaderView: View {
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
         .scrollPosition(id: Binding(get: { page }, set: { if let new = $0 { page = new } }))
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { value in
+            if abs(value.translation.width) > abs(value.translation.height) { userDetached = true }
+        }.onEnded { _ in
+            // A drag that ended back on the playing page re-attaches once the pager rests.
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                if let ayah = player.currentAyah, let store = Mushaf.store(for: settings.riwayah),
+                   Recitation.page(page, of: store, contains: ayah) { userDetached = false }
+            }
+        })
         .environment(\.layoutDirection, .leftToRight)
         .opacity(isPositioned ? 1 : 0)
         .animation(.easeOut(duration: 0.15), value: isPositioned)
@@ -126,7 +139,7 @@ struct ReaderView: View {
         .onChange(of: router.pageRequest) { _, request in
             if let request { apply(request) }
         }
-        .onChange(of: player.currentAyah) { previous, ayah in followRecitation(ayah, previous: previous) }
+        .onChange(of: player.currentAyah) { _, ayah in followRecitation(ayah) }
         .onChange(of: page) { _, newPage in
             // Restart from the new page once the pager has settled (one jump for a fast multi-page swipe).
             swipeRestart?.cancel()
@@ -137,19 +150,19 @@ struct ReaderView: View {
             }
         }
         .onAppear { followRecitation(player.currentAyah) }
+        // Back in the foreground (screen on again): catch up with the recitation.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { followRecitation(player.currentAyah) } }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
     }
 
     /// Follow the recitation: turn to the page of the ayah being recited.
-    /// Only when the reader was showing `previous` (or playback just started): a user who
-    /// swiped elsewhere is never pulled back.
-    private func followRecitation(_ ayah: AyahRef?, previous: AyahRef? = nil) {
+    /// Unless the user dragged elsewhere: a user who swiped away is never pulled back.
+    private func followRecitation(_ ayah: AyahRef?) {
         let riwayah = settings.riwayah
         guard let ayah, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
               SwipeFollow.shouldFollow(pageShowsAyah: Recitation.page(page, of: store, contains: ayah),
-                                       pageShowsPrevious: previous.map { Recitation.page(page, of: store, contains: $0) },
-                                       userScrolling: false),
+                                       userDetached: userDetached, userScrolling: false),
               let target = store.page(of: ayah) else { return }
         autoTurnTarget = target
         withAnimation(.easeInOut(duration: 0.35)) { page = target }
@@ -160,12 +173,14 @@ struct ReaderView: View {
         let autoTurn = autoTurnTarget == page
         autoTurnTarget = nil
         let riwayah = settings.riwayah
-        guard player.isActive, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
-              let ayah = SwipeFollow.restartAyah(onPage: Recitation.ayahs(onPage: page, store: store),
+        guard player.isActive, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah) else { return }
+        if let playing = player.currentAyah, Recitation.page(page, of: store, contains: playing) { userDetached = false }
+        guard let ayah = SwipeFollow.restartAyah(onPage: Recitation.ayahs(onPage: page, store: store),
                                                  playing: player.currentAyah,
                                                  enabled: settings.audioFollowsSwipes, autoTurn: autoTurn)
         else { return }
         player.jump(to: ayah)
+        userDetached = false
     }
 
     /// Keep the chrome open while scrubbing; close it 2.5 s after release.

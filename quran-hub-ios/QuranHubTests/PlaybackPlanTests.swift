@@ -122,73 +122,77 @@ final class SwipeFollowTests: XCTestCase {
 /// The reader and player together: a fake mushaf of 6 pages, 3 ayat each, in surah 2.
 final class SwipeSequenceTests: XCTestCase {
     private func a(_ n: Int) -> AyahRef { AyahRef(surah: 2, ayah: n) }
-    private func pageOf(_ ayah: AyahRef) -> Int { (ayah.ayah - 1) / 3 + 1 }
-    private func onPage(_ page: Int) -> [SwipeFollow.PageAyah] { (1...3).map { .init(ayah: a((page - 1) * 3 + $0), starts: true) } }
+    private static func pageOf(_ ayah: AyahRef) -> Int { (ayah.ayah - 1) / 3 + 1 }
+    private static func onPage(_ page: Int) -> [SwipeFollow.PageAyah] {
+        (1...3).map { .init(ayah: AyahRef(surah: 2, ayah: (page - 1) * 3 + $0), starts: true) }
+    }
 
-    /// Reader page, playing ayah, and the follow / restart rules as the apps apply them.
+    /// Reader page, playing ayah and the user-detached flag, as the reader applies the rules.
     private struct Sim {
         var page = 1
         var playing: AyahRef?
+        var detached = false
         var pages: [Int] = []
-        let test: SwipeSequenceTests
 
         mutating func ayahChanged(to ayah: AyahRef, scrolling: Bool = false) {
-            let previous = playing
             playing = ayah
-            let current = page, test = self.test
-            let shows = { (x: AyahRef) in test.pageOf(x) == current }
-            if SwipeFollow.shouldFollow(pageShowsAyah: shows(ayah), pageShowsPrevious: previous.map(shows), userScrolling: scrolling) {
-                page = test.pageOf(ayah); pages.append(page)
+            if SwipeFollow.shouldFollow(pageShowsAyah: SwipeSequenceTests.pageOf(ayah) == page, userDetached: detached, userScrolling: scrolling) {
+                page = SwipeSequenceTests.pageOf(ayah); pages.append(page)
             }
         }
 
-        mutating func userSettled(on newPage: Int, followSwipes: Bool = true) {
-            page = newPage; pages.append(page)
-            if let restart = SwipeFollow.restartAyah(onPage: test.onPage(newPage), playing: playing, enabled: followSwipes, autoTurn: false) {
-                ayahChanged(to: restart)
+        mutating func drag(to newPage: Int) { detached = true; page = newPage; pages.append(page) }
+
+        mutating func settle(followSwipes: Bool = true) {
+            if let playing, SwipeSequenceTests.pageOf(playing) == page { detached = false }
+            if let restart = SwipeFollow.restartAyah(onPage: SwipeSequenceTests.onPage(page), playing: playing, enabled: followSwipes, autoTurn: false) {
+                playing = restart; detached = false
             }
         }
     }
 
-    func testFastMultiPageSwipeWithLateAyahEventsEndsOnLastPage() {
-        var sim = Sim(test: self)
+    func testIdleFollowsAcrossThreePageBoundaries() {
+        var sim = Sim()
+        for n in 1...10 { sim.ayahChanged(to: a(n)) }
+        XCTAssertEqual(sim.pages, [2, 3, 4])
+    }
+
+    func testPageTurnInterruptedThenIdleStillFollows() {
+        var sim = Sim()
+        sim.ayahChanged(to: a(3)); sim.playing = a(4) // the turn to page 2 never happened (screen off)
+        sim.ayahChanged(to: a(5))
+        XCTAssertEqual(sim.page, 2)
+    }
+
+    func testFastMultiSwipeWithLateAyahEventsEndsOnLastPage() {
+        var sim = Sim()
         sim.ayahChanged(to: a(1))
-        // Swiping 1→5; ayat keep finishing on page 1 meanwhile (late events), the debounce
-        // only fires for page 5.
-        for (page, ayah) in [(2, 2), (3, 3), (4, 3)] {
-            sim.page = page; sim.pages.append(page)
-            sim.ayahChanged(to: a(ayah), scrolling: page == 3)
-        }
-        sim.ayahChanged(to: a(4)) // page 2's first ayah: still not where the reader is
-        sim.userSettled(on: 5)
+        for page in 2...4 { sim.drag(to: page); sim.ayahChanged(to: a(page), scrolling: page == 3) }
+        sim.ayahChanged(to: a(4))
+        sim.drag(to: 5); sim.settle()
         XCTAssertEqual(sim.page, 5)
         XCTAssertEqual(sim.playing, a(13))
         XCTAssertEqual(sim.pages, [2, 3, 4, 5], "the pager must never be moved back")
     }
 
-    func testSlowSwipesRestartOnEachSettledPage() {
-        var sim = Sim(test: self)
+    func testMultiSwipeThenIdleFollowsAgain() {
+        var sim = Sim()
         sim.ayahChanged(to: a(1))
-        for page in 2...5 { sim.userSettled(on: page) }
-        XCTAssertEqual(sim.playing, a(13))
-        XCTAssertEqual(sim.pages, [2, 3, 4, 5])
+        sim.drag(to: 2); sim.drag(to: 3); sim.settle()
+        XCTAssertEqual(sim.playing, a(7))
+        for n in 8...13 { sim.ayahChanged(to: a(n)) }
+        XCTAssertEqual(sim.page, 5)
     }
 
-    func testRecitationStillTurnsPagesWhenTheReaderFollows() {
-        var sim = Sim(test: self)
-        for n in 1...7 { sim.ayahChanged(to: a(n)) }
-        XCTAssertEqual(sim.pages, [2, 3])
-        XCTAssertEqual(sim.page, 3)
-    }
-
-    func testSettingOffKeepsPlayingWithoutPullingBack() {
-        var sim = Sim(test: self)
+    func testSettingOffStaysWhereTheUserWent() {
+        var sim = Sim()
         sim.ayahChanged(to: a(1))
-        sim.userSettled(on: 4, followSwipes: false)
-        sim.ayahChanged(to: a(2))
-        sim.ayahChanged(to: a(4))
+        sim.drag(to: 4); sim.settle(followSwipes: false)
+        sim.ayahChanged(to: a(2)); sim.ayahChanged(to: a(4))
         XCTAssertEqual(sim.page, 4)
-        XCTAssertEqual(sim.playing, a(4))
+        sim.drag(to: 2); sim.settle(followSwipes: false)
+        sim.ayahChanged(to: a(7))
+        XCTAssertEqual(sim.page, 3)
     }
 }
 

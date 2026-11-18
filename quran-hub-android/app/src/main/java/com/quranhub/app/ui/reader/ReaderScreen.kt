@@ -1,5 +1,8 @@
 package com.quranhub.app.ui.reader
 
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.flow.drop
 import com.quranhub.app.audio.SwipeFollow
 import com.quranhub.app.ui.audio.pageAyahs
@@ -130,18 +133,35 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     val playing = RecitationController.currentAyah?.takeIf { RecitationController.riwayah == riwayah }
     /** Page the player is turning to while following the recitation (not a user swipe). */
     var autoTurnTarget by remember { mutableStateOf<Int?>(null) }
-    /** The ayah the reader last followed, to tell whether the user is still on the playing page. */
-    var followedAyah by remember { mutableStateOf<AyahRef?>(null) }
-    // Follow the recitation: turn to the page of the ayah being recited, but only when the
-    // reader was showing the previous one. A user who swiped elsewhere is never pulled back.
-    LaunchedEffect(playing) {
-        val previous = followedAyah
-        followedAyah = playing
+    /** The user dragged the reader away from the recitation; cleared once it rests on the playing page. */
+    var userDetached by remember { mutableStateOf(false) }
+    LaunchedEffect(pagerState) {
+        pagerState.interactionSource.interactions.collect { if (it is DragInteraction.Start) userDetached = true }
+    }
+    LaunchedEffect(pagerState, store) {
+        snapshotFlow { pagerState.isScrollInProgress }.collect { scrolling ->
+            val ayah = RecitationController.currentAyah
+            if (!scrolling && ayah != null && store != null && pageContains(pagerState.currentPage + 1, store, ayah)) userDetached = false
+        }
+    }
+    // Back in the foreground (screen on again): catch up with the recitation.
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Follow the recitation: turn to the page of the ayah being recited unless the user
+    // dragged elsewhere. Explicit, so a page turn interrupted by the screen going off can't
+    // leave the reader stuck.
+    LaunchedEffect(playing, resumeTick) {
         val ayah = playing ?: return@LaunchedEffect
         val store = store ?: return@LaunchedEffect
         val current = pagerState.currentPage + 1
-        if (!SwipeFollow.shouldFollow(pageContains(current, store, ayah), previous?.let { pageContains(current, store, it) },
-                pagerState.isScrollInProgress)) return@LaunchedEffect
+        if (!SwipeFollow.shouldFollow(pageContains(current, store, ayah), userDetached, pagerState.isScrollInProgress)) return@LaunchedEffect
         store.pageOf(ayah)?.let {
             autoTurnTarget = it
             pagerState.animateScrollToPage(it - 1)
@@ -158,7 +178,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             val s = store ?: return@collectLatest
             if (!RecitationController.isActive || RecitationController.riwayah != riwayah) return@collectLatest
             SwipeFollow.restartAyah(pageAyahs(page, s), RecitationController.currentAyah, state.audioFollowsSwipes, autoTurn)
-                ?.let { RecitationController.jump(it) }
+                ?.let { RecitationController.jump(it); userDetached = false }
         }
     }
     LaunchedEffect(riwayah) {

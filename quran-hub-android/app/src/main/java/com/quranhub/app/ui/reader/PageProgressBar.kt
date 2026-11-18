@@ -147,9 +147,14 @@ fun PageProgressBar(
 private fun CurrentSurahBubble(
     page: Int, progress: PageProgress, pack: DevPack, showsHizb: Boolean,
     surahs: List<PageProgress.SurahStart>, store: com.quranhub.app.data.MushafStore?,
+    isCurrent: Boolean = false, modifier: Modifier = Modifier,
 ) {
     val namesFont = remember { pack.surahNamesTypeface?.let { FontFamily(it) } }
-    Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 6.dp, shadowElevation = 8.dp) {
+    Surface(
+        shape = RoundedCornerShape(14.dp), tonalElevation = 6.dp, shadowElevation = 8.dp, modifier = modifier,
+        // The page under the finger: a thin accent outline.
+        border = if (isCurrent) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)) else null,
+    ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // Pages with several surahs (juz 30) list them all.
             if (surahs.size > 1) Text(surahs.mapNotNull { store?.surahName(it.surah) }.joinToString(" · "),
@@ -509,23 +514,36 @@ private fun ScrubBubbleRow(
         content = {
             CompositionLocalProvider(LocalLayoutDirection provides uiDirection) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NeighbourSlot(around?.previous, store, forward = false, onJump)
-                    CurrentSurahBubble(page, progress, pack, showsHizb, around?.current.orEmpty(), store)
-                    NeighbourSlot(around?.next, store, forward = true, onJump)
+                    NeighbourSlot(around?.previous, store, pack, progress, showsHizb, forward = false, onJump)
+                    CurrentSurahBubble(page, progress, pack, showsHizb, around?.current.orEmpty(), store, isCurrent = true)
+                    NeighbourSlot(around?.next, store, pack, progress, showsHizb, forward = true, onJump)
                 }
             }
         },
     ) { measurables, constraints ->
         val placeable = measurables.first().measure(androidx.compose.ui.unit.Constraints())
-        // Inside the track; centred over it when the row is wider than the track.
-        val spare = widthPx.roundToInt() - placeable.width
-        val left = if (spare < 0) spare / 2 else (x - placeable.width / 2f).roundToInt().coerceIn(0, spare)
-        layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(left, -liftPx) }
+        // Inside the track plus the card's margins; when wider, all three shrink together.
+        val margin = 18.dp.roundToPx()
+        val available = widthPx.roundToInt() + 2 * margin
+        val scale = if (placeable.width > available) available.toFloat() / placeable.width else 1f
+        val shown = (placeable.width * scale).roundToInt()
+        val center = if (shown >= available) widthPx / 2f
+            else x.coerceIn(shown / 2f - margin, widthPx + margin - shown / 2f)
+        val left = (center - placeable.width / 2f).roundToInt()
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeable.placeWithLayer(left, -liftPx) {
+                scaleX = scale; scaleY = scale
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+            }
+        }
     }
 }
 
 @Composable
-private fun NeighbourSlot(start: PageProgress.SurahStart?, store: com.quranhub.app.data.MushafStore?, forward: Boolean, onJump: (Int) -> Unit) {
+private fun NeighbourSlot(
+    start: PageProgress.SurahStart?, store: com.quranhub.app.data.MushafStore?, pack: DevPack, progress: PageProgress,
+    showsHizb: Boolean, forward: Boolean, onJump: (Int) -> Unit,
+) {
     androidx.compose.animation.AnimatedContent(
         targetState = start,
         transitionSpec = {
@@ -537,17 +555,9 @@ private fun NeighbourSlot(start: PageProgress.SurahStart?, store: com.quranhub.a
         label = "neighbour",
     ) { s ->
         if (s != null) {
-            Surface(
-                shape = RoundedCornerShape(12.dp), tonalElevation = 3.dp, shadowElevation = 4.dp,
-                modifier = Modifier.widthIn(max = 92.dp).clickable { onJump(s.page) },
-            ) {
-                Column(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(store?.surahName(s.surah).orEmpty(), style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.page_n, s.page), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1)
-                }
-            }
+            // The same bubble as the current one, for that surah's first page.
+            CurrentSurahBubble(s.page, progress, pack, showsHizb, listOf(s), store,
+                modifier = Modifier.clickable { onJump(s.page) })
         }
     }
 }
