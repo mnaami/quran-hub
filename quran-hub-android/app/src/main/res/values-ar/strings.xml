@@ -162,4 +162,7 @@
     <string name="reset_speed">إعادة إلى ١×</string>
     <string name="slower">أبطأ</string>
     <string name="faster">أسرع</string>
+    <string name="reading">القراءة</string>
+    <string name="keep_screen_on">إبقاء الشاشة مضاءة أثناء القراءة</string>
+    <string name="keep_screen_on_footer">تبقى الشاشة مضاءة في صفحة القراءة. بعد ٢٠ دقيقة دون لمس قد تنطفئ، إلا أثناء التلاوة.</string>
 </resources>

@@ -42,6 +42,13 @@ class AppState(context: Context) {
         private set
     /** Debug/screenshot only: show the scrub preview as if dragging to this page. */
     var debugScrubPreview by mutableStateOf<Int?>(null)
+    /** Keep the screen on while the reader is shown (default on). */
+    var keepScreenOn by mutableStateOf(prefs.getBoolean(KEY_KEEP_SCREEN_ON, true))
+        private set
+    fun updateKeepScreenOn(value: Boolean) {
+        keepScreenOn = value
+        prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+    }
     /** Turning the page while reciting restarts from the new page (default on). */
     var audioFollowsSwipes by mutableStateOf(prefs.getBoolean(KEY_FOLLOW_SWIPES, true))
         private set
@@ -89,6 +96,7 @@ class AppState(context: Context) {
         const val KEY_RIWAYAH = "settings.riwayah"
         const val KEY_PROGRESS = "settings.progressStyle"
         const val KEY_FOLLOW_SWIPES = "audio.followsSwipes"
+        const val KEY_KEEP_SCREEN_ON = "reading.keepScreenOn"
         const val KEY_DIGITS = "settings.digitStyle"
         const val KEY_WELCOME = "packs.didShowWelcome"
         const val KEY_LAST_PAGE = "reading.lastPage"

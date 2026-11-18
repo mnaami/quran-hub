@@ -146,4 +146,7 @@
     <string name="reset_speed">Reset to 1×</string>
     <string name="slower">Slower</string>
     <string name="faster">Faster</string>
+    <string name="reading">Reading</string>
+    <string name="keep_screen_on">Keep screen on while reading</string>
+    <string name="keep_screen_on_footer">The screen stays on in the reader. After 20 minutes without a touch it may sleep again, unless a recitation is playing.</string>
 </resources>

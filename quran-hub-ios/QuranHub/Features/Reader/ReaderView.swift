@@ -38,6 +38,8 @@ struct ReaderView: View {
     @State private var swipeRestart: Task<Void, Never>?
     /// The user dragged the reader away from the recitation; cleared once it rests on the playing page.
     @State private var userDetached = false
+    @State private var isVisible = false
+    @State private var lastTouch = Date.now
     @Environment(\.scenePhase) private var scenePhase
     /// The page slider is being dragged (the progress card must not move then).
     @State private var isScrubbing = false
@@ -158,7 +160,21 @@ struct ReaderView: View {
                 restartFromSwipe(on: newPage)
             }
         }
-        .onAppear { followRecitation(player.currentAyah) }
+        .onAppear {
+            isVisible = true
+            lastTouch = .now
+            followRecitation(player.currentAyah)
+        }
+        .onDisappear { isVisible = false; updateKeepAwake() }
+        // Keep the screen on while reading (Settings › Reading); re-checked every 30 s for the idle limit.
+        .task(id: "\(isVisible)\(scenePhase)\(settings.keepScreenOn)\(player.isPlaying)") {
+            while !Task.isCancelled {
+                updateKeepAwake()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+        .onChange(of: page) { lastTouch = .now }
+        .simultaneousGesture(TapGesture().onEnded { lastTouch = .now })
         // Back in the foreground (screen on again): catch up with the recitation.
         .onChange(of: scenePhase) { _, phase in if phase == .active { followRecitation(player.currentAyah) } }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
@@ -166,6 +182,12 @@ struct ReaderView: View {
     }
 
     /// Follow the recitation: turn to the page of the ayah being recited.
+    private func updateKeepAwake() {
+        UIApplication.shared.isIdleTimerDisabled = KeepAwake.shouldKeepAwake(
+            enabled: settings.keepScreenOn, readerVisible: isVisible, foreground: scenePhase == .active,
+            audioPlaying: player.isPlaying, idleFor: Date.now.timeIntervalSince(lastTouch))
+    }
+
     /// Unless the user dragged elsewhere: a user who swiped away is never pulled back.
     private func followRecitation(_ ayah: AyahRef?) {
         let riwayah = settings.riwayah

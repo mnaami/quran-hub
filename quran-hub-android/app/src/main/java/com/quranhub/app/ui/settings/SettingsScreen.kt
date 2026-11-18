@@ -66,6 +66,16 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
             Text(stringResource(R.string.downloads), modifier = Modifier.weight(1f).padding(start = 16.dp))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Section(R.string.reading)
+        Row(
+            Modifier.fillMaxWidth().clickable { state.updateKeepScreenOn(!state.keepScreenOn) }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.keep_screen_on), Modifier.weight(1f))
+            androidx.compose.material3.Switch(state.keepScreenOn, state::updateKeepScreenOn)
+        }
+        Text(stringResource(R.string.keep_screen_on_footer), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Section(R.string.audio)
         Row(
             Modifier.fillMaxWidth().clickable { state.updateAudioFollowsSwipes(!state.audioFollowsSwipes) }.padding(vertical = 8.dp),

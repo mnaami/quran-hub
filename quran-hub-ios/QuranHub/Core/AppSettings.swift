@@ -37,6 +37,8 @@ final class AppSettings {
     var progressStyle: PageProgressStyle {
         didSet { defaults.set(progressStyle.rawValue, forKey: Keys.progressStyle) }
     }
+    /// Keep the screen on while the reader is shown (default on).
+    var keepScreenOn: Bool { didSet { defaults.set(keepScreenOn, forKey: Keys.keepScreenOn) } }
     /// Turning the page while reciting restarts from the new page (default on).
     var audioFollowsSwipes: Bool { didSet { defaults.set(audioFollowsSwipes, forKey: Keys.audioFollowsSwipes) } }
     /// Last page read, per riwayah.
@@ -50,6 +52,7 @@ final class AppSettings {
         didShowWelcome = defaults.bool(forKey: Keys.didShowWelcome)
         digitStyle = DigitStyle(rawValue: defaults.string(forKey: Keys.digitStyle) ?? "") ?? .automatic
         progressStyle = PageProgressStyle(rawValue: defaults.string(forKey: Keys.progressStyle) ?? "") ?? .books
+        keepScreenOn = defaults.object(forKey: Keys.keepScreenOn) as? Bool ?? true
         audioFollowsSwipes = defaults.object(forKey: Keys.audioFollowsSwipes) as? Bool ?? true
         let stored = defaults.dictionary(forKey: Keys.lastPage) as? [String: Int] ?? [:]
         lastPage = Dictionary(uniqueKeysWithValues: stored.compactMap { key, value in
@@ -75,5 +78,6 @@ final class AppSettings {
         static let didShowWelcome = "packs.didShowWelcome"
         static let lastPage = "reading.lastPage"
         static let audioFollowsSwipes = "audio.followsSwipes"
+        static let keepScreenOn = "reading.keepScreenOn"
     }
 }

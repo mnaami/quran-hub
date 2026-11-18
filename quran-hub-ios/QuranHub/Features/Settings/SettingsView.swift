@@ -24,6 +24,13 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Toggle("Keep screen on while reading", isOn: $settings.keepScreenOn)
+                } header: {
+                    Text("Reading")
+                } footer: {
+                    Text("The screen stays on in the reader. After 20 minutes without a touch it may sleep again, unless a recitation is playing.")
+                }
+                Section {
                     Toggle("Follow page when I swipe", isOn: $settings.audioFollowsSwipes)
                 } header: {
                     Text("Audio")

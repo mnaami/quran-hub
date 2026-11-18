@@ -1459,6 +1459,36 @@
           }
         }
       }
+    },
+    "Keep screen on while reading": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إبقاء الشاشة مضاءة أثناء القراءة"
+          }
+        }
+      }
+    },
+    "Reading": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القراءة"
+          }
+        }
+      }
+    },
+    "The screen stays on in the reader. After 20 minutes without a touch it may sleep again, unless a recitation is playing.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى الشاشة مضاءة في صفحة القراءة. بعد ٢٠ دقيقة دون لمس قد تنطفئ، إلا أثناء التلاوة."
+          }
+        }
+      }
     }
   }
 }

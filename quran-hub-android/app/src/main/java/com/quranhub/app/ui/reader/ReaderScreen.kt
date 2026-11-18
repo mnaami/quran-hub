@@ -189,6 +189,23 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     LaunchedEffect(riwayah) {
         if (RecitationController.isActive && RecitationController.riwayah != riwayah) RecitationController.stop()
     }
+    // Keep the screen on while reading (Settings › Reading). The reader is only composed on
+    // the Read tab; the window flag only matters while it is in front. Re-checked every 30 s
+    // for the idle limit; any page change or tap counts as a touch.
+    var lastTouch by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { lastTouch = System.currentTimeMillis() } }
+    LaunchedEffect(state.readerChrome) { lastTouch = System.currentTimeMillis() }
+    val keepOnView = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick) {
+        while (true) {
+            keepOnView.keepScreenOn = KeepAwake.shouldKeepAwake(
+                state.keepScreenOn, readerVisible = true, foreground = true,
+                audioPlaying = RecitationController.isPlaying, idleMs = System.currentTimeMillis() - lastTouch,
+            )
+            delay(30_000)
+        }
+    }
+    DisposableEffect(Unit) { onDispose { keepOnView.keepScreenOn = false } }
     // The status bar hides with the chrome (swipe from the edge shows it briefly), and comes
     // back when leaving the reader.
     val view = androidx.compose.ui.platform.LocalView.current
