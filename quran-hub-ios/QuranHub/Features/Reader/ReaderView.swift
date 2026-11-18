@@ -102,6 +102,7 @@ struct ReaderView: View {
             // so the first page doesn't flash.
             isPositioned = false
             if player.isActive && player.riwayah != riwayah { player.stop() }
+            autoTurnTarget = target // the page the reader opens on is not a page turn
             page = target
             try? await Task.sleep(for: .milliseconds(60))
             isPositioned = true

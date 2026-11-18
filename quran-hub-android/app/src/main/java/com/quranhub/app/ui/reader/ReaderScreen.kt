@@ -1,5 +1,6 @@
 package com.quranhub.app.ui.reader
 
+import kotlinx.coroutines.flow.drop
 import com.quranhub.app.audio.SwipeFollow
 import com.quranhub.app.ui.audio.pageAyahs
 import kotlinx.coroutines.flow.collectLatest
@@ -149,7 +150,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     // Turned to another page while reciting: restart there, 400 ms after the pager settles
     // (one jump for a fast multi-page swipe).
     LaunchedEffect(pagerState, riwayah) {
-        snapshotFlow { pagerState.settledPage + 1 }.collectLatest { page ->
+        // drop(1): the page the reader opens on is not a page turn.
+        snapshotFlow { pagerState.settledPage + 1 }.drop(1).collectLatest { page ->
             delay(400)
             val autoTurn = autoTurnTarget == page
             autoTurnTarget = null
