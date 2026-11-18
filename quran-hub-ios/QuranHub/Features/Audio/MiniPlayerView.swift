@@ -149,7 +149,8 @@ struct RecitationOptionsView: View {
         NavigationStack {
             Form {
                 if let riwayah = player.riwayah {
-                    Section("Reciter") {
+                    // Only reciters of the mushaf's riwayah, so the audio matches the text.
+                    Section {
                         ForEach(Reciters.for(riwayah)) { reciter in
                             Button { choose(reciter) } label: {
                                 HStack {
@@ -160,6 +161,12 @@ struct RecitationOptionsView: View {
                                     }
                                 }
                             }
+                        }
+                    } header: {
+                        Text("Reciter") + Text(verbatim: " · ") + Text(riwayah.localizedName)
+                    } footer: {
+                        if let reciter = player.reciter, let timings = Reciters.timings(for: reciter), !timings.untimed.isEmpty {
+                            Text("This reciter's timings don't match our ayah numbering in \(timings.untimed.count) surahs: they play whole, without highlighting.")
                         }
                     }
                 }

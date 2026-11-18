@@ -1026,6 +1026,16 @@
         }
       }
     },
+    "This reciter's timings don't match our ayah numbering in %lld surahs: they play whole, without highlighting.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توقيتات هذا القارئ لا توافق ترقيم الآيات عندنا في %lld سورة: تُشغَّل كاملة دون تظليل الآيات."
+          }
+        }
+      }
+    },
     "Reciter": {
       "localizations": {
         "ar": {

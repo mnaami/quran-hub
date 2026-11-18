@@ -113,7 +113,7 @@ struct ReaderView: View {
             try? await Task.sleep(for: .milliseconds(60))
             isPositioned = true
             if let request = router.pageRequest { apply(request) }
-            followRecitation(player.currentAyah)
+            followRecitation(player.highlightAyah)
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.showChrome") { showsChrome = true }
             let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
@@ -126,7 +126,7 @@ struct ReaderView: View {
         .onChange(of: router.pageRequest) { _, request in
             if let request { apply(request) }
         }
-        .onChange(of: player.currentAyah) { previous, ayah in followRecitation(ayah, previous: previous) }
+        .onChange(of: player.highlightAyah) { previous, ayah in followRecitation(ayah, previous: previous) }
         .onChange(of: page) { _, newPage in
             // Restart from the new page once the pager has settled (one jump for a fast multi-page swipe).
             swipeRestart?.cancel()
@@ -136,7 +136,7 @@ struct ReaderView: View {
                 restartFromSwipe(on: newPage)
             }
         }
-        .onAppear { followRecitation(player.currentAyah) }
+        .onAppear { followRecitation(player.highlightAyah) }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
     }
@@ -162,7 +162,7 @@ struct ReaderView: View {
         let riwayah = settings.riwayah
         guard player.isActive, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
               let ayah = SwipeFollow.restartAyah(onPage: Recitation.ayahs(onPage: page, store: store),
-                                                 playing: player.currentAyah,
+                                                 playing: player.highlightAyah,
                                                  enabled: settings.audioFollowsSwipes, autoTurn: autoTurn)
         else { return }
         player.jump(to: ayah)
@@ -191,7 +191,7 @@ struct ReaderView: View {
     private func highlight(on page: Int) -> AyahRef? {
         if let selection, selection.page == page { return selection.ayah }
         if let flash, flash.page == page { return flash.ayah }
-        if player.riwayah == settings.riwayah, let ayah = player.currentAyah { return ayah }
+        if player.riwayah == settings.riwayah, let ayah = player.highlightAyah { return ayah }
         return nil
     }
 
