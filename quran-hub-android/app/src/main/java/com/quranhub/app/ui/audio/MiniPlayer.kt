@@ -20,8 +20,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -123,9 +121,6 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
                 }
                 // Media controls keep their usual left-to-right order.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { RecitationController.previous() }) {
-                    Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previous_ayah))
-                }
                 IconButton(onClick = { RecitationController.togglePlayPause() }) {
                     if (RecitationController.isBuffering && RecitationController.isPlaying) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -136,9 +131,6 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
                             Modifier.size(30.dp),
                         )
                     }
-                }
-                IconButton(onClick = { RecitationController.next() }) {
-                    Icon(Icons.Filled.SkipNext, stringResource(R.string.next_ayah))
                 }
                 IconButton(onClick = { RecitationController.stop() }) {
                     Icon(Icons.Filled.Close, stringResource(R.string.stop), tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -90,7 +90,6 @@ struct MiniPlayerView: View {
 
                 // Media controls keep their usual left-to-right order.
                 HStack(spacing: 4) {
-                control("backward.fill", label: "Previous ayah") { player.previous() }
                 Button { player.togglePlayPause() } label: {
                     ZStack {
                         if player.isBuffering && player.isPlaying {
@@ -104,7 +103,6 @@ struct MiniPlayerView: View {
                     .frame(width: 40, height: 40)
                 }
                 .accessibilityLabel(Text(player.isPlaying ? "Pause" : "Play"))
-                control("forward.fill", label: "Next ayah") { player.next() }
                 control("xmark", label: "Stop") { withAnimation { player.stop() } }
                     .foregroundStyle(.secondary)
                 }

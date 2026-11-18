@@ -178,12 +178,15 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             ) { index ->
                 val page = index + 1
                 val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah ?: playing
-                MushafPage(
-                    page = page, riwayah = riwayah, pack = pack, highlight = highlight,
-                    bookmarked = bookmarkedByPage[page].orEmpty(),
-                    onTap = { state.readerChrome = !state.readerChrome },
-                    onLongPressAyah = { selection = AyahSelection(page, it) },
-                )
+                // Keep the page's last line clear of the mini player.
+                Box(Modifier.fillMaxSize().padding(bottom = if (playing != null) 72.dp else 0.dp)) {
+                    MushafPage(
+                        page = page, riwayah = riwayah, pack = pack, highlight = highlight,
+                        bookmarked = bookmarkedByPage[page].orEmpty(),
+                        onTap = { state.readerChrome = !state.readerChrome },
+                        onLongPressAyah = { selection = AyahSelection(page, it) },
+                    )
+                }
             }
         }
 

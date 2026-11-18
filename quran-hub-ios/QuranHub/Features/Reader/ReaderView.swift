@@ -42,6 +42,8 @@ struct ReaderView: View {
                     MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
                                    highlight: highlight(on: number),
                                    onLongPressAyah: { ayah in select(ayah, page: number) })
+                        // Keep the page's last line clear of the mini player.
+                        .padding(.bottom, player.isActive && player.riwayah == riwayah ? 64 : 0)
                         .containerRelativeFrame([.horizontal, .vertical])
                         .id(number)
                 }
