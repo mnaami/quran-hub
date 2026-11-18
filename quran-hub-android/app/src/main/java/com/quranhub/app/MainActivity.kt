@@ -100,7 +100,7 @@ fun QuranHubApp() {
         LocalConfiguration provides numberedContext.second,
         LocalResources provides numberedContext.first.resources,
     ) {
-    QuranHubTheme(state.theme) {
+    QuranHubTheme(state.theme, state.pageTheme, inReader = state.tab == Tab.Read) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             bottomBar = {

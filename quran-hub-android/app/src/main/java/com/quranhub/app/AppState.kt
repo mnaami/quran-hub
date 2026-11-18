@@ -12,7 +12,13 @@ import com.quranhub.app.data.Riwayah
 
 enum class Tab { Read, Index, Bookmarks, Settings }
 
-enum class ThemeChoice { System, Light, Sepia, Dark }
+/** App appearance: drives the chrome, sheets and lists. */
+enum class ThemeChoice { System, Light, Dark }
+
+/** Colours of the mushaf page. Automatic: Sepia in light mode, Night in dark mode. */
+enum class PageTheme { Automatic, White, Sepia, Night, Black;
+    fun resolved(dark: Boolean) = if (this == Automatic) (if (dark) Night else Sepia) else this
+}
 
 /** How the reader chrome shows and scrubs the page position. */
 enum class ProgressStyle { Books, MushafMap, Filmstrip }
@@ -32,7 +38,9 @@ class AppState(context: Context) {
     /** Reader chrome (top bar, page progress, tab bar) visible. */
     var readerChrome by mutableStateOf(false)
 
-    var theme by mutableStateOf(enumPref(KEY_THEME, ThemeChoice.System))
+    // Before page themes, "Sepia" was an app theme: keep it as a light app with sepia pages.
+    private val oldSepia = prefs.getString(KEY_THEME, null) == "Sepia"
+    var theme by mutableStateOf(if (oldSepia) ThemeChoice.Light else enumPref(KEY_THEME, ThemeChoice.System))
         private set
     var riwayah by mutableStateOf(enumPref(KEY_RIWAYAH, Riwayah.Hafs))
         private set
@@ -74,6 +82,12 @@ class AppState(context: Context) {
     }
 
     fun updateTheme(choice: ThemeChoice) { theme = choice; save(KEY_THEME, choice.name) }
+    var pageTheme by mutableStateOf(
+        prefs.getString(KEY_PAGE_THEME, null)?.let { n -> PageTheme.entries.firstOrNull { it.name == n } }
+            ?: if (oldSepia) PageTheme.Sepia else PageTheme.Automatic
+    )
+        private set
+    fun updatePageTheme(choice: PageTheme) { pageTheme = choice; save(KEY_PAGE_THEME, choice.name) }
     fun updateRiwayah(choice: Riwayah) { riwayah = choice; save(KEY_RIWAYAH, choice.name) }
     fun updateProgressStyle(choice: ProgressStyle) { progressStyle = choice; save(KEY_PROGRESS, choice.name) }
     fun updateDigitStyle(choice: DigitStyle) { digitStyle = choice; save(KEY_DIGITS, choice.name) }
@@ -93,6 +107,7 @@ class AppState(context: Context) {
 
     private companion object {
         const val KEY_THEME = "settings.theme"
+        const val KEY_PAGE_THEME = "settings.pageTheme"
         const val KEY_RIWAYAH = "settings.riwayah"
         const val KEY_PROGRESS = "settings.progressStyle"
         const val KEY_FOLLOW_SWIPES = "audio.followsSwipes"

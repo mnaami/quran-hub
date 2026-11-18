@@ -149,4 +149,9 @@
     <string name="reading">Reading</string>
     <string name="keep_screen_on">Keep screen on while reading</string>
     <string name="keep_screen_on_footer">The screen stays on in the reader. After 20 minutes without a touch it may sleep again, unless a recitation is playing.</string>
+    <string name="page_theme">Page</string>
+    <string name="page_auto">Automatic</string>
+    <string name="page_white">White</string>
+    <string name="page_night">Night</string>
+    <string name="page_black">Black</string>
 </resources>

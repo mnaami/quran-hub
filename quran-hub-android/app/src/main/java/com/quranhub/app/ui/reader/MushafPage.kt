@@ -104,9 +104,11 @@ private fun TextPage(
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
-    val ink = MaterialTheme.colorScheme.onBackground
+    // Page colours from the page theme (Settings › Appearance › Page).
+    val pageStyle = com.quranhub.app.ui.theme.LocalPageStyle.current
+    val ink = pageStyle.ink
     val accent = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val secondary = pageStyle.secondary
     val store = pack.store(riwayah)
     val hafsPage1 = remember { pack.pageTypeface(1) }
     val basmalah = remember { pack.hafs?.basmalahGlyphs.orEmpty() }
@@ -147,7 +149,7 @@ private fun TextPage(
                 highlight?.let { ayah ->
                     geometry.highlightRects(ayah).forEach { r ->
                         val padY = geometry.lineHeight * 0.06f
-                        drawRoundRect(accent.copy(alpha = 0.22f), Offset(r.left - 6f, r.top + padY),
+                        drawRoundRect(pageStyle.highlight, Offset(r.left - 6f, r.top + padY),
                             Size(r.width + 12f, r.height - 2 * padY), CornerRadius(18f))
                     }
                 }
@@ -160,7 +162,7 @@ private fun TextPage(
                     when (row) {
                         is PageGeometry.Row.SurahHeader -> drawSurahHeader(
                             measurer, density, row.surah, store?.surahName(row.surah).orEmpty(), namesFont,
-                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, accent, secondary,
+                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, pageStyle.ornament, secondary,
                         )
                         PageGeometry.Row.Basmalah -> drawBasmalah(
                             measurer, density, basmalah, hafsPage1?.let { FontFamily(it) },
@@ -225,7 +227,7 @@ private fun DrawScope.drawSurahHeader(
 ) {
     val h = minOf(rowHeight * 0.92f, fontSize * 1.6f)
     val top = midY - h / 2
-    drawRoundRect(accent.copy(alpha = 0.07f), Offset(left, top), Size(width, h), CornerRadius(h / 2))
+    drawRoundRect(accent, Offset(left, top), Size(width, h), CornerRadius(h / 2))
     drawRoundRect(secondary.copy(alpha = 0.7f), Offset(left, top), Size(width, h), CornerRadius(h / 2), style = Stroke(2.4f))
     drawRoundRect(secondary.copy(alpha = 0.45f), Offset(left + 10f, top + 8f), Size(width - 20f, h - 16f),
         CornerRadius((h - 16f) / 2), style = Stroke(1.2f))

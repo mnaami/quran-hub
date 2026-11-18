@@ -1,5 +1,11 @@
 package com.quranhub.app.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.sp
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -88,7 +94,9 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Section(R.string.theme)
         Choices(listOf(ThemeChoice.System to R.string.theme_system, ThemeChoice.Light to R.string.theme_light,
-            ThemeChoice.Sepia to R.string.theme_sepia, ThemeChoice.Dark to R.string.theme_dark), state.theme, state::updateTheme)
+            ThemeChoice.Dark to R.string.theme_dark), state.theme, state::updateTheme)
+        Text(stringResource(R.string.page_theme), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+        PageThemeSwatches(state.pageTheme, state::updatePageTheme)
         Section(R.string.numbers)
         Choices(listOf(DigitStyle.Automatic to R.string.digits_automatic, DigitStyle.ArabicIndic to R.string.digits_arabic_indic,
             DigitStyle.Western to R.string.digits_western), state.digitStyle, state::updateDigitStyle)
@@ -135,6 +143,55 @@ private fun <T> Choices(options: List<Pair<T, Int>>, selected: T, onSelect: (T) 
         ) {
             RadioButton(selected = selected == value, onClick = null)
             Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
+        }
+    }
+}
+
+/** Page theme swatches: each one a tiny page in its colours, with the name under it. */
+@Composable
+private fun PageThemeSwatches(selected: com.quranhub.app.PageTheme, onSelect: (com.quranhub.app.PageTheme) -> Unit) {
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val names = mapOf(
+        com.quranhub.app.PageTheme.Automatic to R.string.page_auto, com.quranhub.app.PageTheme.White to R.string.page_white,
+        com.quranhub.app.PageTheme.Sepia to R.string.theme_sepia, com.quranhub.app.PageTheme.Night to R.string.page_night,
+        com.quranhub.app.PageTheme.Black to R.string.page_black,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        com.quranhub.app.PageTheme.entries.forEach { theme ->
+            val style = com.quranhub.app.ui.theme.PageStyle.of(theme.resolved(dark))
+            val isSelected = theme == selected
+            Column(
+                Modifier.weight(1f).clickable { onSelect(theme) }.padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(width = 46.dp, height = 60.dp)
+                        .background(style.background, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .border(
+                            if (isSelected) 2.5.dp else 0.8.dp,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                            androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (theme == com.quranhub.app.PageTheme.Automatic) {
+                        // Half sepia, half night.
+                        val other = com.quranhub.app.ui.theme.PageStyle.of(if (dark) com.quranhub.app.PageTheme.Sepia else com.quranhub.app.PageTheme.Night)
+                        androidx.compose.foundation.layout.Box(Modifier.align(Alignment.CenterEnd).size(23.dp, 60.dp)
+                            .background(other.background, androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(6.dp)) {
+                        Text("بِسْمِ ٱللَّهِ", color = style.ink, fontSize = 10.sp, maxLines = 1)
+                        repeat(3) {
+                            androidx.compose.foundation.layout.Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(2.dp)
+                                .background(style.ink.copy(alpha = 0.55f), androidx.compose.foundation.shape.RoundedCornerShape(1.dp)))
+                        }
+                    }
+                }
+                Text(stringResource(names.getValue(theme)), style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
         }
     }
 }

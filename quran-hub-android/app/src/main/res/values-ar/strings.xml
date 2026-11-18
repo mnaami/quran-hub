@@ -165,4 +165,9 @@
     <string name="reading">القراءة</string>
     <string name="keep_screen_on">إبقاء الشاشة مضاءة أثناء القراءة</string>
     <string name="keep_screen_on_footer">تبقى الشاشة مضاءة في صفحة القراءة. بعد ٢٠ دقيقة دون لمس قد تنطفئ، إلا أثناء التلاوة.</string>
+    <string name="page_theme">الصفحة</string>
+    <string name="page_auto">تلقائي</string>
+    <string name="page_white">أبيض</string>
+    <string name="page_night">ليلي</string>
+    <string name="page_black">أسود</string>
 </resources>

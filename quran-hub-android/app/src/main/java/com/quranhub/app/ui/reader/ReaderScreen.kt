@@ -222,7 +222,9 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         pack.bookmarks.all(riwayah).groupBy({ it.page }, { it.ayah }).mapValues { it.value.toSet() }
     }
 
-    Box(Modifier.fillMaxSize().background(LocalPaperColor.current)) {
+    // Theme changes crossfade the paper.
+    val paper by androidx.compose.animation.animateColorAsState(LocalPaperColor.current, label = "paper")
+    Box(Modifier.fillMaxSize().background(paper)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             HorizontalPager(
                 state = pagerState,
