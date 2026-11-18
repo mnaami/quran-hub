@@ -16,7 +16,15 @@ final class RecitationPlayer {
     private(set) var reciter: Reciter?
     private(set) var riwayah: Riwayah?
     /// What is playing (or paused); nil when stopped.
-    private(set) var position: PlaybackPosition?
+    private(set) var position: PlaybackPosition? {
+        didSet {
+            #if DEBUG
+            if let ayah = position?.item.ayah, ayah != oldValue?.item.ayah || position?.ayahPlay != oldValue?.ayahPlay {
+                print("[recitation] \(ayah.surah):\(ayah.ayah) play \(position?.ayahPlay ?? 0) at \(currentMs) ms")
+            }
+            #endif
+        }
+    }
     private(set) var isPlaying = false
     /// The player is waiting for audio (streaming).
     private(set) var isBuffering = false
@@ -151,7 +159,7 @@ final class RecitationPlayer {
         guard let plan, let position else { return }
         // Restart the ayah if it has been playing a while, like a music player.
         let start = timings.map { SurahFilePlayback.startMs(position, timings: $0) } ?? 0
-        if player.currentTime().seconds - Double(start) / 1000 > 3 {
+        if currentMs - start > 3000 {
             seek(ms: start)
             return
         }
@@ -288,6 +296,12 @@ final class RecitationPlayer {
         updateNowPlaying()
     }
 
+    /// Playback time of the current item in ms (0 without one).
+    private var currentMs: Int {
+        let seconds = player.currentTime().seconds
+        return seconds.isFinite ? Int(seconds * 1000) : 0
+    }
+
     private func seek(ms: Int) {
         seeking = true
         player.seek(to: CMTime(value: CMTimeValue(ms), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
@@ -306,7 +320,7 @@ final class RecitationPlayer {
         var fileEnded = fileEnded
         for _ in 0..<300 {
             guard let position else { return }
-            let ms = Int(player.currentTime().seconds * 1000)
+            let ms = currentMs
             switch SurahFilePlayback.step(position, timeMs: ms, fileEnded: fileEnded, plan: plan, timings: timings) {
             case .keep:
                 return

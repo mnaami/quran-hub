@@ -127,6 +127,9 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     }
 
     val context = LocalContext.current
+    /** Recitation of this riwayah is on (mini player shown). */
+    val reciting = RecitationController.currentAyah != null && RecitationController.riwayah == riwayah
+    /** The ayah to highlight and follow; null while a surah without ayah timings plays. */
     val playing = RecitationController.highlightAyah?.takeIf { RecitationController.riwayah == riwayah }
     /** Page the player is turning to while following the recitation (not a user swipe). */
     var autoTurnTarget by remember { mutableStateOf<Int?>(null) }
@@ -181,7 +184,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 val page = index + 1
                 val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah ?: playing
                 // Keep the page's last line clear of the mini player.
-                Box(Modifier.fillMaxSize().padding(bottom = if (playing != null) 72.dp else 0.dp)) {
+                Box(Modifier.fillMaxSize().padding(bottom = if (reciting) 72.dp else 0.dp)) {
                     MushafPage(
                         page = page, riwayah = riwayah, pack = pack, highlight = highlight,
                         bookmarked = bookmarkedByPage[page].orEmpty(),
@@ -200,7 +203,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         ) {
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1)?.nameArabic,
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
-                playing = RecitationController.isPlaying && playing != null,
+                playing = RecitationController.isPlaying && reciting,
                 onPlay = {
                     if (RecitationController.isActive && RecitationController.riwayah == riwayah) RecitationController.togglePlayPause()
                     else store?.let { s -> firstAyah(pagerState.currentPage + 1, s)?.let { playFrom(context, it, riwayah, s) } }
@@ -211,7 +214,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
         AnimatedVisibility(
-            visible = playing != null,
+            visible = reciting,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {

@@ -63,6 +63,8 @@ struct RootView: View {
         case "search": router.showsSearch = true
         default: break
         }
+        // -debug.reciter yassin_warsh picks the reciter (of its riwayah).
+        if let reciter = Reciters.reciter(id: defaults.string(forKey: "debug.reciter")) { Recitation.setReciter(reciter) }
         // -debug.play 2:255 starts recitation there.
         if let parts = defaults.string(forKey: "debug.play")?.split(separator: ":").compactMap({ Int($0) }), parts.count == 2 {
             let ayah = AyahRef(surah: parts[0], ayah: parts[1])

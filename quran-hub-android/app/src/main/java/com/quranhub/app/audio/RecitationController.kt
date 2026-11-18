@@ -38,7 +38,17 @@ import java.util.Locale
  */
 object RecitationController {
     var reciter by mutableStateOf<Reciter?>(null); private set
-    var position by mutableStateOf<PlaybackPosition?>(null); private set
+    private var positionState = mutableStateOf<PlaybackPosition?>(null)
+    var position: PlaybackPosition?
+        get() = positionState.value
+        private set(value) {
+            val old = positionState.value
+            positionState.value = value
+            if (com.quranhub.app.BuildConfig.DEBUG && value != null &&
+                (value.item.ayah != old?.item?.ayah || value.ayahPlay != old.ayahPlay)) {
+                android.util.Log.d("Recitation", "${value.item.ayah.surah}:${value.item.ayah.ayah} play ${value.ayahPlay} at ${player?.currentPosition} ms")
+            }
+        }
     var isPlaying by mutableStateOf(false); private set
     var isBuffering by mutableStateOf(false); private set
     var lastError by mutableStateOf<String?>(null); private set

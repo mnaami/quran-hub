@@ -56,6 +56,10 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.play")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) ->
                 val riwayah = AppState(this).riwayah
+                // `--es debug.reciter yassin_warsh` picks the reciter (of its riwayah).
+                intent?.getStringExtra("debug.reciter")?.let { id ->
+                    com.quranhub.app.audio.Reciters.all(this).firstOrNull { it.id == id }?.let { com.quranhub.app.audio.Reciters.select(this, it) }
+                }
                 val store = com.quranhub.app.data.DevPack.get(this).store(riwayah)
                 com.quranhub.app.ui.audio.playFrom(this, com.quranhub.app.data.AyahRef(s, a), riwayah, store)
             }
