@@ -75,6 +75,12 @@ fun QuranHubApp() {
             if (BuildConfig.DEBUG && (context as? android.app.Activity)?.intent?.hasExtra("debug.search") == true) it.showsSearch = true
             // `--ei debug.scrubPreview 301` shows the chrome with the scrub preview at that page.
             val intent = (context as? android.app.Activity)?.intent
+            // `--es debug.theme Dark --es debug.pageTheme Night` for theme screenshots.
+            if (BuildConfig.DEBUG) {
+                intent?.getStringExtra("debug.theme")?.let { n -> ThemeChoice.entries.firstOrNull { e -> e.name == n }?.let(it::updateTheme) }
+                intent?.getStringExtra("debug.pageTheme")?.let { n -> PageTheme.entries.firstOrNull { e -> e.name == n }?.let(it::updatePageTheme) }
+                if (intent?.getBooleanExtra("debug.showChrome", false) == true) it.readerChrome = true
+            }
             if (BuildConfig.DEBUG && intent?.hasExtra("debug.scrubPreview") == true) {
                 it.debugScrubPreview = intent.getIntExtra("debug.scrubPreview", 0).takeIf { p -> p > 0 }
                 it.readerChrome = true
@@ -100,13 +106,20 @@ fun QuranHubApp() {
         LocalConfiguration provides numberedContext.second,
         LocalResources provides numberedContext.first.resources,
     ) {
+    // Settings › Reading › Lock portrait.
+    androidx.compose.runtime.SideEffect {
+        (context as? android.app.Activity)?.requestedOrientation =
+            if (state.lockPortrait) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
     QuranHubTheme(state.theme, state.pageTheme, inReader = state.tab == Tab.Read) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             bottomBar = {
                 // The reader is full-bleed: the tab bar slides in and out with its chrome.
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = state.tab != Tab.Read || state.readerChrome,
+                    // In landscape the reader leaves the tab bar out, so the page keeps some room.
+                    visible = state.tab != Tab.Read || (state.readerChrome && !isLandscape()),
                     enter = com.quranhub.app.ui.reader.ChromeMotion.enter(fromTop = false),
                     exit = com.quranhub.app.ui.reader.ChromeMotion.exit(toTop = false),
                 ) { NavigationBar {
@@ -122,7 +135,7 @@ fun QuranHubApp() {
                 // Full-bleed: the chrome overlays the page instead of resizing it.
                 // The chrome's bottom inset is computed, not taken from the Scaffold, so nothing
                 // jumps when the tab bar leaves: tab bar height with the chrome, else the gesture area.
-                Tab.Read -> ReaderScreen(state, pack, bookmarksVersion, com.quranhub.app.ui.reader.ChromeMotion.bottomInset(state.readerChrome))
+                Tab.Read -> ReaderScreen(state, pack, bookmarksVersion, com.quranhub.app.ui.reader.ChromeMotion.bottomInset(state.readerChrome && !isLandscape()))
                 Tab.Index -> IndexScreen(state, pack.store(state.riwayah), modifier)
                 Tab.Bookmarks -> BookmarksScreen(state, pack, bookmarksVersion, modifier)
                 Tab.Settings -> SettingsScreen(state, modifier)
@@ -172,3 +185,7 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
         alwaysShowLabel = false,
     )
 }
+
+@Composable
+private fun isLandscape() =
+    androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE

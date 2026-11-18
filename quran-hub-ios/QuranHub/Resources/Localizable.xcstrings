@@ -1519,6 +1519,16 @@
           }
         }
       }
+    },
+    "Lock portrait": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تثبيت الوضع العمودي"
+          }
+        }
+      }
     }
   }
 }

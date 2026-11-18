@@ -44,6 +44,13 @@ final class AppSettings {
     var progressStyle: PageProgressStyle {
         didSet { defaults.set(progressStyle.rawValue, forKey: Keys.progressStyle) }
     }
+    /// Keep the app in portrait (default off).
+    var lockPortrait: Bool {
+        didSet {
+            defaults.set(lockPortrait, forKey: Keys.lockPortrait)
+            MainActor.assumeIsolated { OrientationLock.apply(lockPortrait) }
+        }
+    }
     /// Keep the screen on while the reader is shown (default on).
     var keepScreenOn: Bool { didSet { defaults.set(keepScreenOn, forKey: Keys.keepScreenOn) } }
     /// Turning the page while reciting restarts from the new page (default on).
@@ -64,6 +71,8 @@ final class AppSettings {
         digitStyle = DigitStyle(rawValue: defaults.string(forKey: Keys.digitStyle) ?? "") ?? .automatic
         progressStyle = PageProgressStyle(rawValue: defaults.string(forKey: Keys.progressStyle) ?? "") ?? .books
         keepScreenOn = defaults.object(forKey: Keys.keepScreenOn) as? Bool ?? true
+        lockPortrait = defaults.bool(forKey: Keys.lockPortrait)
+        OrientationLock.isLocked = defaults.bool(forKey: Keys.lockPortrait)
         audioFollowsSwipes = defaults.object(forKey: Keys.audioFollowsSwipes) as? Bool ?? true
         let stored = defaults.dictionary(forKey: Keys.lastPage) as? [String: Int] ?? [:]
         lastPage = Dictionary(uniqueKeysWithValues: stored.compactMap { key, value in
@@ -91,5 +100,6 @@ final class AppSettings {
         static let lastPage = "reading.lastPage"
         static let audioFollowsSwipes = "audio.followsSwipes"
         static let keepScreenOn = "reading.keepScreenOn"
+        static let lockPortrait = "reading.lockPortrait"
     }
 }

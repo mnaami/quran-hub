@@ -25,6 +25,7 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle("Keep screen on while reading", isOn: $settings.keepScreenOn)
+                    Toggle("Lock portrait", isOn: $settings.lockPortrait)
                 } header: {
                     Text("Reading")
                 } footer: {

@@ -2,6 +2,8 @@
 
 package com.quranhub.app.ui.reader
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -235,8 +237,9 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             ) { index ->
                 val page = index + 1
                 val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah ?: playing
-                // Keep the page's last line clear of the mini player.
-                Box(Modifier.fillMaxSize().padding(bottom = if (playing != null) 72.dp else 0.dp)) {
+                // Keep the page's last line clear of the mini player. In landscape the page is
+                // fit to the width and scrolls vertically, so the whole line width stays readable.
+                LandscapeFit(Modifier.fillMaxSize().padding(bottom = if (playing != null) 72.dp else 0.dp)) {
                     MushafPage(
                         page = page, riwayah = riwayah, pack = pack, highlight = highlight,
                         bookmarked = bookmarkedByPage[page].orEmpty(),
@@ -262,7 +265,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 })
         }
         Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
+            // Narrower on wide screens (landscape), centred.
+            Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset).widthIn(max = 640.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
         AnimatedVisibility(
@@ -309,7 +313,7 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Uni
         shadowElevation = 4.dp,
         // Ignoring visibility: the status bar hides with the chrome, and the bar must not shift.
         modifier = Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-            .padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(),
+            .padding(horizontal = 12.dp, vertical = 6.dp).widthIn(max = 640.dp).fillMaxWidth(),
     ) {
         Row(
             Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
@@ -409,3 +413,24 @@ private fun SheetAction(label: Int, icon: @Composable () -> Unit, modifier: Modi
 /** Keeps the floating mini player above the gesture bar when the tab bar is hidden. */
 private fun Modifier.navigationBarsPaddingIf(apply: Boolean): Modifier =
     if (apply) this.then(Modifier.navigationBarsPadding()) else this
+
+/** Mushaf pages are about 1 : 1.62. */
+private const val PAGE_ASPECT = 1.62f
+
+/**
+ * Portrait: the page fills the space. Landscape: the page is laid out at the full width with
+ * its normal proportions and scrolls vertically inside the (still horizontal) pager.
+ */
+@Composable
+private fun LandscapeFit(modifier: Modifier, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val width = this.maxWidth
+        if (width > this.maxHeight) {
+            Box(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                Box(Modifier.fillMaxWidth().height(width * PAGE_ASPECT)) { content() }
+            }
+        } else {
+            Box(Modifier.fillMaxSize()) { content() }
+        }
+    }
+}

@@ -154,4 +154,5 @@
     <string name="page_white">White</string>
     <string name="page_night">Night</string>
     <string name="page_black">Black</string>
+    <string name="lock_portrait">Lock portrait</string>
 </resources>

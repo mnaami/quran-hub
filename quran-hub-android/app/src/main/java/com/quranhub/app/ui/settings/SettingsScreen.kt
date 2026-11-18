@@ -82,6 +82,13 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
         }
         Text(stringResource(R.string.keep_screen_on_footer), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.fillMaxWidth().clickable { state.updateLockPortrait(!state.lockPortrait) }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.lock_portrait), Modifier.weight(1f))
+            androidx.compose.material3.Switch(state.lockPortrait, state::updateLockPortrait)
+        }
         Section(R.string.audio)
         Row(
             Modifier.fillMaxWidth().clickable { state.updateAudioFollowsSwipes(!state.audioFollowsSwipes) }.padding(vertical = 8.dp),

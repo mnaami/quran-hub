@@ -170,4 +170,5 @@
     <string name="page_white">أبيض</string>
     <string name="page_night">ليلي</string>
     <string name="page_black">أسود</string>
+    <string name="lock_portrait">تثبيت الوضع العمودي</string>
 </resources>

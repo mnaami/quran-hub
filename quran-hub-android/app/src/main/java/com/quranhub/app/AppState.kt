@@ -50,6 +50,13 @@ class AppState(context: Context) {
         private set
     /** Debug/screenshot only: show the scrub preview as if dragging to this page. */
     var debugScrubPreview by mutableStateOf<Int?>(null)
+    /** Keep the app in portrait (default off). */
+    var lockPortrait by mutableStateOf(prefs.getBoolean(KEY_LOCK_PORTRAIT, false))
+        private set
+    fun updateLockPortrait(value: Boolean) {
+        lockPortrait = value
+        prefs.edit().putBoolean(KEY_LOCK_PORTRAIT, value).apply()
+    }
     /** Keep the screen on while the reader is shown (default on). */
     var keepScreenOn by mutableStateOf(prefs.getBoolean(KEY_KEEP_SCREEN_ON, true))
         private set
@@ -112,6 +119,7 @@ class AppState(context: Context) {
         const val KEY_PROGRESS = "settings.progressStyle"
         const val KEY_FOLLOW_SWIPES = "audio.followsSwipes"
         const val KEY_KEEP_SCREEN_ON = "reading.keepScreenOn"
+        const val KEY_LOCK_PORTRAIT = "reading.lockPortrait"
         const val KEY_DIGITS = "settings.digitStyle"
         const val KEY_WELCOME = "packs.didShowWelcome"
         const val KEY_LAST_PAGE = "reading.lastPage"

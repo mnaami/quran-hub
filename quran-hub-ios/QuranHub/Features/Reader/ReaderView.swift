@@ -57,9 +57,11 @@ struct ReaderView: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(stride(from: riwayah.pageCount, through: 1, by: -1)), id: \.self) { number in
-                    MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
-                                   highlight: highlight(on: number),
-                                   onLongPressAyah: { ayah in select(ayah, page: number) })
+                    LandscapeFit {
+                        MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
+                                       highlight: highlight(on: number),
+                                       onLongPressAyah: { ayah in select(ayah, page: number) })
+                    }
                         // Keep the page's last line clear of the mini player.
                         .padding(.bottom, player.isActive && player.riwayah == riwayah ? 64 : 0)
                         .containerRelativeFrame([.horizontal, .vertical])
@@ -69,6 +71,14 @@ struct ReaderView: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
+        // Rotation changes the page width: snap back onto the current page.
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
+            let current = page
+            Task { @MainActor in
+                page = current == 1 ? 2 : current - 1
+                page = current
+            }
+        }
         .scrollIndicators(.hidden)
         .scrollPosition(id: Binding(get: { page }, set: { if let new = $0 { page = new } }))
         .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { value in
@@ -88,8 +98,10 @@ struct ReaderView: View {
         // Page colours for everything the mushaf draws; a quick crossfade when they change.
         .environment(\.pageStyle, pageStyle)
         .animation(.easeInOut(duration: 0.25), value: settings.pageTheme.resolved(colorScheme))
-        // Both edges: the page keeps its size when the tab bar and status bar come and go.
-        .ignoresSafeArea(edges: [.top, .bottom])
+        // All edges: the page keeps its size when the tab bar and status bar come and go, and
+        // in landscape the pages are as wide as the paging (the notch insets are on the sides;
+        // LandscapeFit keeps the text clear of them).
+        .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture {
             guard Date.now.timeIntervalSince(lastLongPress) > 2 else { return }
@@ -320,6 +332,7 @@ private struct ReaderTopBar: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
         .background(.regularMaterial, in: Capsule())
+        .frame(maxWidth: 640)
         .padding(.horizontal, 16)
         .padding(.top, 4)
     }
@@ -331,4 +344,26 @@ private struct ReaderTopBar: View {
         .environment(AppSettings())
         .environment(Router())
         .modelContainer(for: Bookmark.self, inMemory: true)
+}
+
+/// Portrait: the page fills the space. Landscape: the page is laid out at the full width with
+/// its normal proportions (about 1 : 1.62) and scrolls vertically; pages still swipe sideways.
+private struct LandscapeFit<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { geo in
+            if geo.size.width > geo.size.height {
+                let side = max(geo.safeAreaInsets.leading, geo.safeAreaInsets.trailing, 16)
+                let width = geo.size.width - 2 * side
+                ScrollView(.vertical, showsIndicators: false) {
+                    content
+                        .frame(width: width, height: width * 1.62)
+                        .frame(maxWidth: .infinity)
+                }
+            } else {
+                content
+            }
+        }
+    }
 }
