@@ -31,6 +31,23 @@ struct PageProgress {
     let surahStarts: [(surah: Int, page: Int)]
     /// Arabic surah name lookup (from the riwayah's store).
     var surahName: (Int) -> String? = { _ in nil }
+    /// Surahs with text on a page, in order, when the layout is known (from the store).
+    var surahsOnPage: (Int) -> [Int]? = { _ in nil }
+
+    /// The surahs around a page, for the scrub preview.
+    struct Neighborhood: Equatable {
+        /// The surah before the first one on the page, with its start page.
+        let previous: SurahStart?
+        /// Surahs on the page (several on short-surah pages like 604).
+        let current: [SurahStart]
+        /// The surah after the last one on the page.
+        let next: SurahStart?
+    }
+
+    struct SurahStart: Equatable, Hashable {
+        let surah: Int
+        let page: Int
+    }
 
     init(pageCount: Int, juzStarts: [Int], rubStarts: [Int] = [], surahStarts: [(surah: Int, page: Int)] = []) {
         self.pageCount = max(pageCount, 1)
@@ -45,6 +62,20 @@ struct PageProgress {
                   rubStarts: store.rubStartPages,
                   surahStarts: store.surahs.compactMap { s in s.startPage.map { (s.number, $0) } })
         surahName = { [weak store] in store?.surahName($0) }
+        surahsOnPage = { [weak store] page in
+            guard let lines = store?.page(page)?.lines else { return nil }
+            var out: [Int] = []
+            for line in lines {
+                let surah: Int?
+                switch line {
+                case .surahHeader(let s, _): surah = s
+                case .words(let words): surah = words.first?.surah
+                default: surah = nil
+                }
+                if let surah, out.last != surah { out.append(surah) }
+            }
+            return out.isEmpty ? nil : out
+        }
     }
 
     // MARK: Position <-> page (right to left)
@@ -88,6 +119,24 @@ struct PageProgress {
 
     func surah(forPage page: Int) -> Int? {
         surahStarts.last { $0.page <= page }?.surah
+    }
+
+    func startPage(ofSurah surah: Int) -> Int? { surahStarts.first { $0.surah == surah }?.page }
+
+    func neighborhood(forPage page: Int) -> Neighborhood? {
+        let page = clamp(page)
+        var onPage = surahsOnPage(page) ?? []
+        if onPage.isEmpty {
+            // Without layout data: the surah in effect plus any that start on this page.
+            let starting = surahStarts.filter { $0.page == page }.map(\.surah)
+            if let top = surahStarts.last(where: { $0.page < page })?.surah { onPage.append(top) }
+            onPage += starting.filter { !onPage.contains($0) }
+        }
+        guard let first = onPage.first, let last = onPage.last else { return nil }
+        func start(_ surah: Int) -> SurahStart? { startPage(ofSurah: surah).map { SurahStart(surah: surah, page: $0) } }
+        return Neighborhood(previous: first > 1 ? start(first - 1) : nil,
+                            current: onPage.compactMap(start),
+                            next: last < 114 ? start(last + 1) : nil)
     }
 
     /// Full pages after `page` before the next surah begins (0 when the next

@@ -60,3 +60,44 @@ final class PageProgressTests: XCTestCase {
         XCTAssertEqual(p.pagesLeftInSurah(fromPage: 604), 0)
     }
 }
+
+final class SurahNeighborhoodTests: XCTestCase {
+    private func progress() -> PageProgress {
+        var p = PageProgress(pageCount: 604, juzStarts: [1], surahStarts: [
+            (1, 1), (2, 2), (17, 282), (18, 293), (19, 305), (111, 603), (112, 604), (113, 604), (114, 604),
+        ])
+        p.surahsOnPage = { $0 == 604 ? [112, 113, 114] : nil }
+        return p
+    }
+
+    private typealias S = PageProgress.SurahStart
+
+    func testMidSurahShowsNeighboursWithStartPages() {
+        let n = progress().neighborhood(forPage: 301)
+        XCTAssertEqual(n?.previous, S(surah: 17, page: 282))
+        XCTAssertEqual(n?.current, [S(surah: 18, page: 293)])
+        XCTAssertEqual(n?.next, S(surah: 19, page: 305))
+    }
+
+    func testShortSurahsShareThePage() {
+        let n = progress().neighborhood(forPage: 604)
+        XCTAssertEqual(n?.current.map(\.surah), [112, 113, 114])
+        XCTAssertEqual(n?.previous, S(surah: 111, page: 603))
+        XCTAssertNil(n?.next, "An-Nas is the last surah")
+    }
+
+    func testFirstPageHasNoPrevious() {
+        let n = progress().neighborhood(forPage: 1)
+        XCTAssertNil(n?.previous)
+        XCTAssertEqual(n?.current.map(\.surah), [1])
+        XCTAssertEqual(n?.next, S(surah: 2, page: 2))
+    }
+
+    func testLayoutFromTheBundledSample() throws {
+        let store = try LayoutStore(url: try XCTUnwrap(Bundle.main.url(forResource: "hafs_layout_sample", withExtension: "db")))
+        let n = try XCTUnwrap(PageProgress(store: store, pageCount: 604).neighborhood(forPage: 2))
+        XCTAssertEqual(n.current.map(\.surah), [2])
+        XCTAssertEqual(n.previous?.surah, 1)
+        XCTAssertEqual(n.next?.surah, 3)
+    }
+}

@@ -79,16 +79,86 @@ struct PageProgressBar: View {
 
 // MARK: - Shared pieces
 
-/// Floating preview while scrubbing: surah title calligraphy, juz and page.
+/// Floating preview while scrubbing: the current surah (title calligraphy, juz and page)
+/// with the previous and next surahs beside it, smaller and dimmed, in reading order
+/// (previous on the leading side). Neighbours jump to their first page.
 private struct ScrubBubble: View {
+    let page: Int
+    let progress: PageProgress
+    var showsHizb = false
+    var onJump: (Int) -> Void = { _ in }
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        let around = progress.neighborhood(forPage: page)
+        let key = around?.current.first?.surah ?? 0
+        HStack(spacing: 6) {
+            neighbour(around?.previous, from: direction == .rightToLeft ? .trailing : .leading)
+            CurrentSurahBubble(page: page, progress: progress, showsHizb: showsHizb, surahs: around?.current ?? [])
+                .layoutPriority(1)
+            neighbour(around?.next, from: direction == .rightToLeft ? .leading : .trailing)
+        }
+        .animation(.spring(duration: 0.3), value: key)
+    }
+
+    @ViewBuilder
+    private func neighbour(_ start: PageProgress.SurahStart?, from edge: Edge) -> some View {
+        if let start {
+            NeighbourBubble(start: start, progress: progress) { onJump(start.page) }
+                .id(start.surah)
+                .transition(.move(edge: edge).combined(with: .opacity))
+        }
+    }
+}
+
+/// A previous / next surah beside the scrub bubble: name and start page, smaller and dimmed.
+private struct NeighbourBubble: View {
+    @Environment(\.locale) private var locale
+    let start: PageProgress.SurahStart
+    let progress: PageProgress
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 1) {
+                Text(verbatim: progress.surahName(start.surah) ?? "")
+                    .font(.footnote.weight(.medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(.secondary)
+                Text("Page \(start.page)")
+                    .font(.caption2)
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: 84)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .shadow(color: .black.opacity(0.10), radius: 6, y: 2)
+        .accessibilityLabel(Text(verbatim: progress.surahName(start.surah) ?? ""))
+    }
+}
+
+/// The current surah bubble (unchanged look); pages with several surahs list them.
+private struct CurrentSurahBubble: View {
     @Environment(\.locale) private var locale
     let page: Int
     let progress: PageProgress
     var showsHizb = false
+    let surahs: [PageProgress.SurahStart]
 
     var body: some View {
         VStack(spacing: 2) {
-            if let surah = progress.surah(forPage: page) {
+            if surahs.count > 1 {
+                Text(verbatim: surahs.compactMap { progress.surahName($0.surah) }.joined(separator: " · "))
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(height: 30)
+            } else if let surah = progress.surah(forPage: page) {
                 if let font = PageFontLoader.surahNamesFont() {
                     Text(verbatim: String(format: "%03d", surah))
                         .font(.custom(font, fixedSize: 34))
@@ -171,12 +241,32 @@ private struct BooksProgress: View {
     let previewPage: Int?
 
     @State private var scrubPage: Int?
+    /// The bubble stays a moment after scrubbing so its neighbours can be tapped.
+    @State private var lingerPage: Int?
+    @State private var lingerTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var uiDirection
 
+    private func linger(_ page: Int) {
+        lingerTask?.cancel()
+        lingerPage = page
+        lingerTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.25)) { lingerPage = nil }
+        }
+    }
+
+    private func jump(_ target: Int) {
+        lingerTask?.cancel()
+        page = target
+        withAnimation(.easeOut(duration: 0.2)) { lingerPage = nil }
+        onScrubbing(false)
+    }
+
     var body: some View {
-        let shown = scrubPage ?? previewPage ?? page
-        let isScrubbing = scrubPage != nil || previewPage != nil
+        let shown = scrubPage ?? previewPage ?? lingerPage ?? page
+        let isScrubbing = scrubPage != nil || previewPage != nil || lingerPage != nil
         VStack(spacing: 10) {
             GeometryReader { geo in
                 let width = geo.size.width
@@ -197,9 +287,10 @@ private struct BooksProgress: View {
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .topLeading) {
                     if isScrubbing {
-                        ScrubBubble(page: shown, progress: progress)
+                        ScrubBubble(page: shown, progress: progress, onJump: jump)
                             .environment(\.layoutDirection, uiDirection)
-                            .position(x: min(max(x, 80), width - 80), y: -36)
+                            .fixedSize()
+                            .position(x: min(max(x, 160), width - 160), y: -36)
                             .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
                 }
@@ -209,6 +300,7 @@ private struct BooksProgress: View {
                     withAnimation(reduceMotion ? nil : .interactiveSpring) { scrubPage = new }
                 }, ended: { new, _ in
                     page = new
+                    linger(new)
                     withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { scrubPage = nil }
                     onScrubbing(false)
                 }))
@@ -217,6 +309,7 @@ private struct BooksProgress: View {
             // Positions are computed right to left already; don't let an Arabic UI mirror them again.
             .environment(\.layoutDirection, .leftToRight)
             .sensoryFeedback(.selection, trigger: scrubPage.flatMap { progress.juz(forPage: $0) })
+            .sensoryFeedback(.selection, trigger: scrubPage.flatMap { progress.neighborhood(forPage: $0)?.current.first?.surah })
             Caption(page: shown, progress: progress)
         }
     }
@@ -231,12 +324,32 @@ private struct MushafMapProgress: View {
     let previewPage: Int?
 
     @State private var scrubPage: Int?
+    /// The bubble stays a moment after scrubbing so its neighbours can be tapped.
+    @State private var lingerPage: Int?
+    @State private var lingerTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var uiDirection
 
+    private func linger(_ page: Int) {
+        lingerTask?.cancel()
+        lingerPage = page
+        lingerTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.25)) { lingerPage = nil }
+        }
+    }
+
+    private func jump(_ target: Int) {
+        lingerTask?.cancel()
+        page = target
+        withAnimation(.easeOut(duration: 0.2)) { lingerPage = nil }
+        onScrubbing(false)
+    }
+
     var body: some View {
-        let shown = scrubPage ?? previewPage ?? page
-        let isScrubbing = scrubPage != nil || previewPage != nil
+        let shown = scrubPage ?? previewPage ?? lingerPage ?? page
+        let isScrubbing = scrubPage != nil || previewPage != nil || lingerPage != nil
         let currentJuz = progress.juz(forPage: shown)
         VStack(spacing: 10) {
             GeometryReader { geo in
@@ -267,9 +380,10 @@ private struct MushafMapProgress: View {
                 }
                 .overlay(alignment: .topLeading) {
                     if isScrubbing {
-                        ScrubBubble(page: shown, progress: progress, showsHizb: true)
+                        ScrubBubble(page: shown, progress: progress, showsHizb: true, onJump: jump)
                             .environment(\.layoutDirection, uiDirection)
-                            .position(x: min(max(x, 90), width - 90), y: -38)
+                            .fixedSize()
+                            .position(x: min(max(x, 165), width - 165), y: -38)
                             .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
                 }
@@ -285,6 +399,7 @@ private struct MushafMapProgress: View {
                         page = progress.juzStarts[juz - 1]
                     } else {
                         page = new
+                        linger(new)
                     }
                     withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { scrubPage = nil }
                     onScrubbing(false)
@@ -293,6 +408,7 @@ private struct MushafMapProgress: View {
             .frame(height: 32)
             .environment(\.layoutDirection, .leftToRight)
             .sensoryFeedback(.impact(weight: .light), trigger: scrubPage.flatMap { progress.juz(forPage: $0) })
+            .sensoryFeedback(.selection, trigger: scrubPage.flatMap { progress.neighborhood(forPage: $0)?.current.first?.surah })
             Caption(page: shown, progress: progress, showsHizb: true)
         }
     }

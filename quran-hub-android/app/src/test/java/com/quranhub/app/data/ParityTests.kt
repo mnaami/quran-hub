@@ -178,3 +178,31 @@ class WarshStoreTest {
         assertNull(ShapedGlyphs.parse("bad", 2048))
     }
 }
+
+/** Same cases as iOS SurahNeighborhoodTests. */
+class SurahNeighborhoodTest {
+    private val progress = PageProgress(
+        604, listOf(1), surahStarts = listOf(1 to 1, 2 to 2, 17 to 282, 18 to 293, 19 to 305, 111 to 603, 112 to 604, 113 to 604, 114 to 604),
+        surahsOnPage = { if (it == 604) listOf(112, 113, 114) else null },
+    )
+
+    @org.junit.Test fun midSurahShowsNeighbours() {
+        val n = progress.neighborhood(301)!!
+        org.junit.Assert.assertEquals(PageProgress.SurahStart(17, 282), n.previous)
+        org.junit.Assert.assertEquals(listOf(PageProgress.SurahStart(18, 293)), n.current)
+        org.junit.Assert.assertEquals(PageProgress.SurahStart(19, 305), n.next)
+    }
+
+    @org.junit.Test fun shortSurahsShareThePage() {
+        val n = progress.neighborhood(604)!!
+        org.junit.Assert.assertEquals(listOf(112, 113, 114), n.current.map { it.surah })
+        org.junit.Assert.assertEquals(PageProgress.SurahStart(111, 603), n.previous)
+        org.junit.Assert.assertNull(n.next)
+    }
+
+    @org.junit.Test fun firstPageHasNoPrevious() {
+        val n = progress.neighborhood(1)!!
+        org.junit.Assert.assertNull(n.previous)
+        org.junit.Assert.assertEquals(PageProgress.SurahStart(2, 2), n.next)
+    }
+}

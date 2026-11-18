@@ -10,7 +10,33 @@ class PageProgress(
     val rubStarts: List<Int> = emptyList(),
     /** (surah, start page), in order. */
     val surahStarts: List<Pair<Int, Int>> = emptyList(),
+    /** Surahs with text on a page, in order, when the layout is known. */
+    val surahsOnPage: (Int) -> List<Int>? = { null },
 ) {
+    data class SurahStart(val surah: Int, val page: Int)
+
+    /** The surahs around a page, for the scrub preview (same rules as iOS). */
+    data class Neighborhood(val previous: SurahStart?, val current: List<SurahStart>, val next: SurahStart?)
+
+    fun startPage(surah: Int): Int? = surahStarts.firstOrNull { it.first == surah }?.second
+
+    fun neighborhood(page: Int): Neighborhood? {
+        val p = clamp(page)
+        val onPage = surahsOnPage(p)?.toMutableList() ?: mutableListOf()
+        if (onPage.isEmpty()) {
+            surahStarts.lastOrNull { it.second < p }?.first?.let { onPage += it }
+            onPage += surahStarts.filter { it.second == p }.map { it.first }.filterNot { it in onPage }
+        }
+        val first = onPage.firstOrNull() ?: return null
+        val last = onPage.last()
+        fun start(surah: Int) = startPage(surah)?.let { SurahStart(surah, it) }
+        return Neighborhood(
+            previous = if (first > 1) start(first - 1) else null,
+            current = onPage.mapNotNull { start(it) },
+            next = if (last < 114) start(last + 1) else null,
+        )
+    }
+
     data class JuzSegment(val juz: Int, val startPage: Int, val endPage: Int)
     data class HizbQuarter(val hizb: Int, val quarter: Int) {
         val fraction: String get() = arrayOf("", " ¼", " ½", " ¾")[quarter]
@@ -56,6 +82,15 @@ class PageProgress(
         fun of(store: MushafStore, pageCount: Int = LayoutStore.PAGE_COUNT) = PageProgress(
             pageCount, store.juz.map { it.startPage }, store.rubStartPages,
             store.surahs.mapNotNull { s -> s.startPage?.let { s.number to it } },
+            surahsOnPage = { page ->
+                store.page(page)?.lines?.mapNotNull { line ->
+                    when (line) {
+                        is LayoutLine.SurahHeader -> line.surah
+                        is LayoutLine.Words -> line.words.firstOrNull()?.surah
+                        LayoutLine.Basmalah -> null
+                    }
+                }?.fold(mutableListOf<Int>()) { acc, s -> if (acc.lastOrNull() != s) acc += s; acc }?.takeIf { it.isNotEmpty() }
+            },
         )
     }
 }
