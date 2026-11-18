@@ -4,14 +4,15 @@ import Observation
 /// User preferences, persisted in UserDefaults.
 @Observable
 final class AppSettings {
+    /// App appearance: drives the chrome, sheets and lists.
     enum Theme: String, CaseIterable, Identifiable {
-        case system, light, sepia, dark
+        case system, light, dark
         var id: String { rawValue }
 
         var colorScheme: ColorScheme? {
             switch self {
             case .system: return nil
-            case .light, .sepia: return .light
+            case .light: return .light
             case .dark: return .dark
             }
         }
@@ -20,7 +21,6 @@ final class AppSettings {
             switch self {
             case .system: return "System"
             case .light: return "Light"
-            case .sepia: return "Sepia"
             case .dark: return "Dark"
             }
         }
@@ -31,6 +31,13 @@ final class AppSettings {
     var riwayah: Riwayah { didSet { defaults.set(riwayah.rawValue, forKey: Keys.riwayah) } }
     var mode: MushafMode { didSet { defaults.set(mode.rawValue, forKey: Keys.mode) } }
     var theme: Theme { didSet { defaults.set(theme.rawValue, forKey: Keys.theme) } }
+    /// Mushaf page colours.
+    var pageTheme: PageTheme { didSet { defaults.set(pageTheme.rawValue, forKey: Keys.pageTheme) } }
+
+    /// Colour scheme in the reader: the app's for Automatic pages, else the page's own.
+    var readerColorScheme: ColorScheme? {
+        pageTheme == .automatic ? theme.colorScheme : (pageTheme.style.isDark ? .dark : .light)
+    }
     /// The first-launch download prompt was shown (answered or postponed).
     var didShowWelcome: Bool { didSet { defaults.set(didShowWelcome, forKey: Keys.didShowWelcome) } }
     var digitStyle: DigitStyle { didSet { defaults.set(digitStyle.rawValue, forKey: Keys.digitStyle) } }
@@ -48,7 +55,11 @@ final class AppSettings {
         self.defaults = defaults
         riwayah = Riwayah(rawValue: defaults.string(forKey: Keys.riwayah) ?? "") ?? .hafs
         mode = MushafMode(rawValue: defaults.string(forKey: Keys.mode) ?? "") ?? .text
-        theme = Theme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
+        // Before page themes, "sepia" was an app theme: keep it as a light app with sepia pages.
+        let storedTheme = defaults.string(forKey: Keys.theme) ?? ""
+        theme = storedTheme == "sepia" ? .light : Theme(rawValue: storedTheme) ?? .system
+        pageTheme = PageTheme(rawValue: defaults.string(forKey: Keys.pageTheme) ?? "")
+            ?? (storedTheme == "sepia" ? .sepia : .automatic)
         didShowWelcome = defaults.bool(forKey: Keys.didShowWelcome)
         digitStyle = DigitStyle(rawValue: defaults.string(forKey: Keys.digitStyle) ?? "") ?? .automatic
         progressStyle = PageProgressStyle(rawValue: defaults.string(forKey: Keys.progressStyle) ?? "") ?? .books
@@ -73,6 +84,7 @@ final class AppSettings {
         static let riwayah = "settings.riwayah"
         static let mode = "settings.mode"
         static let theme = "settings.theme"
+        static let pageTheme = "settings.pageTheme"
         static let progressStyle = "settings.progressStyle"
         static let digitStyle = "settings.digitStyle"
         static let didShowWelcome = "packs.didShowWelcome"

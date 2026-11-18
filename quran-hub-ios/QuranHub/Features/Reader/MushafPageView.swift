@@ -157,11 +157,12 @@ private struct MissingPageView: View {
 
 private struct PageNumber: View {
     let page: Int
+    @Environment(\.pageStyle) private var pageStyle
 
     var body: some View {
         Text(page, format: .number)
             .font(.footnote.monospacedDigit())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(pageStyle.secondary)
             .padding(.bottom, 24)
     }
 }
@@ -178,7 +179,7 @@ private struct MushafTextPage: View {
     let onLongPressAyah: (AyahRef) -> Void
 
     private let unitWidths: [[CGFloat]]
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.pageStyle) private var pageStyle
 
     init(layout: PageLayout, fontName: String, basmalah: [String], surahName: @escaping (Int) -> String,
          highlight: AyahRef?,
@@ -215,14 +216,14 @@ private struct MushafTextPage: View {
             for rect in geometry.highlightRects(for: highlight) {
                 let box = rect.insetBy(dx: -4, dy: geometry.lineHeight * 0.06)
                 context.fill(Path(roundedRect: box, cornerRadius: 8),
-                             with: .color(.accentColor.opacity(0.22)))
+                             with: .color(pageStyle.highlight))
             }
         }
 
         let glyphFont = Font.custom(fontName, fixedSize: fontSize)
         let shapedWords = geometry.placedWords.filter { $0.word.shaped != nil }
         for placed in geometry.placedWords where placed.word.shaped == nil {
-            let text = context.resolve(Text(verbatim: placed.word.glyph).font(glyphFont).foregroundStyle(.primary))
+            let text = context.resolve(Text(verbatim: placed.word.glyph).font(glyphFont).foregroundStyle(pageStyle.inkColor))
             context.draw(text, at: CGPoint(x: placed.frame.midX, y: placed.frame.midY), anchor: .center)
         }
         if !shapedWords.isEmpty {
@@ -252,8 +253,7 @@ private struct MushafTextPage: View {
     private func drawShaped(_ words: [PageGeometry.PlacedWord], fontSize: CGFloat, context: inout GraphicsContext) {
         let ctFont = CTFontCreateWithName(fontName as CFString, fontSize, nil)
         let ascent = CTFontGetAscent(ctFont), descent = CTFontGetDescent(ctFont)
-        let style: UIUserInterfaceStyle = colorScheme == .dark ? .dark : .light
-        let color = UIColor.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).cgColor
+        let color = pageStyle.ink.cgColor
         context.withCGContext { cg in
             cg.setFillColor(color)
             cg.textMatrix = .identity
@@ -283,9 +283,9 @@ private struct MushafTextPage: View {
         let height = min(rect.height * 0.92, fontSize * 1.6)
         let frame = CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width, height: height)
         let ornament = SurahHeaderFrame()
-        context.fill(ornament.path(in: frame), with: .color(.accentColor.opacity(0.07)))
-        context.stroke(ornament.path(in: frame), with: .color(.secondary.opacity(0.7)), lineWidth: 1.2)
-        context.stroke(ornament.path(in: frame.insetBy(dx: 5, dy: 4)), with: .color(.secondary.opacity(0.45)), lineWidth: 0.6)
+        context.fill(ornament.path(in: frame), with: .color(pageStyle.ornament))
+        context.stroke(ornament.path(in: frame), with: .color(pageStyle.secondary.opacity(0.7)), lineWidth: 1.2)
+        context.stroke(ornament.path(in: frame.insetBy(dx: 5, dy: 4)), with: .color(pageStyle.secondary.opacity(0.45)), lineWidth: 0.6)
         for x in [frame.minX + height * 0.55, frame.maxX - height * 0.55] {
             let d = height * 0.16
             var diamond = Path()
@@ -294,7 +294,7 @@ private struct MushafTextPage: View {
             diamond.addLine(to: CGPoint(x: x, y: frame.midY + d))
             diamond.addLine(to: CGPoint(x: x - d, y: frame.midY))
             diamond.closeSubpath()
-            context.fill(diamond, with: .color(.secondary.opacity(0.6)))
+            context.fill(diamond, with: .color(pageStyle.secondary.opacity(0.6)))
         }
 
         let label: Text
@@ -307,14 +307,14 @@ private struct MushafTextPage: View {
             label = Text(verbatim: "سورة \(surahName(surah))")
                 .font(.system(size: height * 0.45, weight: .semibold))
         }
-        context.draw(context.resolve(label.foregroundStyle(.primary)),
+        context.draw(context.resolve(label.foregroundStyle(pageStyle.inkColor)),
                      at: CGPoint(x: frame.midX, y: frame.midY), anchor: .center)
     }
 
     private func drawBasmalah(in rect: CGRect, fontSize: CGFloat, context: inout GraphicsContext) {
         guard !basmalah.isEmpty, let page1Font = PageFontLoader.postScriptName(forPage: 1) else {
             let text = Text(verbatim: "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ").font(.system(size: fontSize * 0.62))
-            context.draw(context.resolve(text.foregroundStyle(.primary)), at: CGPoint(x: rect.midX, y: rect.midY))
+            context.draw(context.resolve(text.foregroundStyle(pageStyle.inkColor)), at: CGPoint(x: rect.midX, y: rect.midY))
             return
         }
         let size = fontSize * 0.9
@@ -323,7 +323,7 @@ private struct MushafTextPage: View {
         let total = widths.reduce(0, +) + gap * CGFloat(widths.count - 1)
         var x = rect.midX + total / 2
         for (glyph, width) in zip(basmalah, widths) {
-            let text = Text(verbatim: glyph).font(.custom(page1Font, fixedSize: size)).foregroundStyle(.primary)
+            let text = Text(verbatim: glyph).font(.custom(page1Font, fixedSize: size)).foregroundStyle(pageStyle.inkColor)
             context.draw(context.resolve(text), at: CGPoint(x: x - width / 2, y: rect.midY), anchor: .center)
             x -= width + gap
         }

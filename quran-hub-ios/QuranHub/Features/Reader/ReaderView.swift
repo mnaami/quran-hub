@@ -10,9 +10,12 @@ struct ReaderView: View {
     @State private var page: Int = 1
     @State private var showsChrome = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     /// One motion for the whole chrome (top bar, progress card, tab bar, status bar, mini
     /// player): a no-bounce spring of about 0.35 s, or a short fade with Reduce Motion.
+    private var pageStyle: PageStyle { settings.pageTheme.resolved(colorScheme).style }
+
     private var chromeAnimation: Animation { reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0) }
     private func chromeTransition(_ edge: Edge) -> AnyTransition {
         reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
@@ -81,7 +84,10 @@ struct ReaderView: View {
         .environment(\.layoutDirection, .leftToRight)
         .opacity(isPositioned ? 1 : 0)
         .animation(.easeOut(duration: 0.15), value: isPositioned)
-        .background(PaperBackground(theme: settings.theme))
+        .background(pageStyle.background.ignoresSafeArea())
+        // Page colours for everything the mushaf draws; a quick crossfade when they change.
+        .environment(\.pageStyle, pageStyle)
+        .animation(.easeInOut(duration: 0.25), value: settings.pageTheme.resolved(colorScheme))
         // Both edges: the page keeps its size when the tab bar and status bar come and go.
         .ignoresSafeArea(edges: [.top, .bottom])
         .contentShape(Rectangle())
@@ -319,20 +325,6 @@ private struct ReaderTopBar: View {
     }
 }
 
-struct PaperBackground: View {
-    let theme: AppSettings.Theme
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        switch theme {
-        case .sepia:
-            Color(red: 0.98, green: 0.95, blue: 0.88).ignoresSafeArea()
-        default:
-            (colorScheme == .dark ? Color.black : Color(red: 1.0, green: 0.996, blue: 0.98))
-                .ignoresSafeArea()
-        }
-    }
-}
 
 #Preview {
     ReaderView()

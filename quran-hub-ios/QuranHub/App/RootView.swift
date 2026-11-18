@@ -28,6 +28,9 @@ struct RootView: View {
                 .tag(Router.Tab.settings)
         }
         .environment(router)
+        // App appearance; in the reader the bars take the page's light or dark look, so they
+        // (and the status bar) stay readable on Night and Black pages.
+        .preferredColorScheme(router.tab == .read ? settings.readerColorScheme : settings.theme.colorScheme)
         .sheet(isPresented: $router.showsSearch) {
             SearchView(initialQuery: UserDefaults.standard.string(forKey: "debug.search") ?? "")
                 .environment(router) // sheets sit outside the TabView's .environment(router)
