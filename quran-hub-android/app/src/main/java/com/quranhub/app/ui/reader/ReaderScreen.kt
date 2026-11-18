@@ -222,6 +222,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {
+            SwipeDownToDismiss(onDismiss = { autoHide?.cancel(); state.readerChrome = false }) {
             PageProgressBar(
                 style = state.progressStyle,
                 page = pagerState.currentPage + 1,
@@ -234,6 +235,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                     if (!scrubbing) autoHide = scope.launch { delay(2500); state.readerChrome = false }
                 },
             )
+            }
         }
         }
     }

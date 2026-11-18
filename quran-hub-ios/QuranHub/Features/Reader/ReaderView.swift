@@ -28,6 +28,8 @@ struct ReaderView: View {
     /// Page the player is turning to while following the recitation (not a user swipe).
     @State private var autoTurnTarget: Int?
     @State private var swipeRestart: Task<Void, Never>?
+    /// The page slider is being dragged (the progress card must not move then).
+    @State private var isScrubbing = false
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -81,6 +83,10 @@ struct ReaderView: View {
                                     pageCount: riwayah.pageCount,
                                     onScrubbing: scrubbingChanged,
                                     previewPage: debugScrubPreview)
+                        .swipeDownToDismiss(isLocked: isScrubbing) {
+                            autoHide?.cancel()
+                            withAnimation(.easeInOut(duration: 0.25)) { showsChrome = false }
+                        }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -164,6 +170,7 @@ struct ReaderView: View {
 
     /// Keep the chrome open while scrubbing; close it 2.5 s after release.
     private func scrubbingChanged(_ scrubbing: Bool) {
+        isScrubbing = scrubbing
         autoHide?.cancel()
         guard !scrubbing else { return }
         autoHide = Task {
