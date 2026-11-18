@@ -178,7 +178,7 @@ these owners.** That is the main open item.
 | Use the Quran Foundation API instead | Accept their developer terms. No bundling or re-hosting packs. Caching is limited to 1 week unless done through Content Sync. |
 | Use mp3quran.net | Their stated policy allows developers to copy, but get a confirming email that covers re-hosting, and check the rights for each reciter. |
 
-## 7. Surah files with ayah timings (mp3quran.net, 2026-11-18)
+## 6. Surah files with ayah timings (mp3quran.net, 2026-11-18)
 
 The apps have a second playback mode, `"mode": "surah"` in `data/reciters.json`: one
 gapless MP3 per surah (`<base_url>SSS.mp3`) and the start/end of each ayah in ms. Playing
@@ -271,7 +271,7 @@ files, 96 kbps, all 114 surahs timed) instead.
 The picker lists only the reciters of the current mushaf's riwayah (this was already the
 behaviour) and its header now names it ("Reciter · Warsh").
 
-## 6. Draft permission request (not sent)
+## 7. Draft permission request (not sent)
 
 ### English
 
