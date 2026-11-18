@@ -18,6 +18,14 @@ object SwipeFollow {
      * order), or null to keep reciting. [autoTurn]: the player turned the page to follow the
      * recitation, never a reason to restart.
      */
+    /**
+     * Turn the reader to the new playing ayah's page? Only when the reader was showing the
+     * previous ayah (or playback just started) and the user isn't dragging: a user who swiped
+     * elsewhere is never pulled back by a late ayah change.
+     */
+    fun shouldFollow(pageShowsAyah: Boolean, pageShowsPrevious: Boolean?, userScrolling: Boolean) =
+        !pageShowsAyah && !userScrolling && pageShowsPrevious != false
+
     fun restartAyah(onPage: List<PageAyah>, playing: AyahRef?, enabled: Boolean, autoTurn: Boolean): AyahRef? {
         if (!enabled || autoTurn || playing == null || onPage.isEmpty()) return null
         if (onPage.any { it.ayah == playing }) return null

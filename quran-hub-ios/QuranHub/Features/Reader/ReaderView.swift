@@ -117,7 +117,7 @@ struct ReaderView: View {
         .onChange(of: router.pageRequest) { _, request in
             if let request { apply(request) }
         }
-        .onChange(of: player.currentAyah) { _, ayah in followRecitation(ayah) }
+        .onChange(of: player.currentAyah) { previous, ayah in followRecitation(ayah, previous: previous) }
         .onChange(of: page) { _, newPage in
             // Restart from the new page once the pager has settled (one jump for a fast multi-page swipe).
             swipeRestart?.cancel()
@@ -133,10 +133,14 @@ struct ReaderView: View {
     }
 
     /// Follow the recitation: turn to the page of the ayah being recited.
-    private func followRecitation(_ ayah: AyahRef?) {
+    /// Only when the reader was showing `previous` (or playback just started): a user who
+    /// swiped elsewhere is never pulled back.
+    private func followRecitation(_ ayah: AyahRef?, previous: AyahRef? = nil) {
         let riwayah = settings.riwayah
         guard let ayah, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
-              !Recitation.page(page, of: store, contains: ayah),
+              SwipeFollow.shouldFollow(pageShowsAyah: Recitation.page(page, of: store, contains: ayah),
+                                       pageShowsPrevious: previous.map { Recitation.page(page, of: store, contains: $0) },
+                                       userScrolling: false),
               let target = store.page(of: ayah) else { return }
         autoTurnTarget = target
         withAnimation(.easeInOut(duration: 0.35)) { page = target }

@@ -129,11 +129,18 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     val playing = RecitationController.currentAyah?.takeIf { RecitationController.riwayah == riwayah }
     /** Page the player is turning to while following the recitation (not a user swipe). */
     var autoTurnTarget by remember { mutableStateOf<Int?>(null) }
-    // Follow the recitation: turn to the page of the ayah being recited.
+    /** The ayah the reader last followed, to tell whether the user is still on the playing page. */
+    var followedAyah by remember { mutableStateOf<AyahRef?>(null) }
+    // Follow the recitation: turn to the page of the ayah being recited, but only when the
+    // reader was showing the previous one. A user who swiped elsewhere is never pulled back.
     LaunchedEffect(playing) {
+        val previous = followedAyah
+        followedAyah = playing
         val ayah = playing ?: return@LaunchedEffect
         val store = store ?: return@LaunchedEffect
-        if (pageContains(pagerState.currentPage + 1, store, ayah)) return@LaunchedEffect
+        val current = pagerState.currentPage + 1
+        if (!SwipeFollow.shouldFollow(pageContains(current, store, ayah), previous?.let { pageContains(current, store, it) },
+                pagerState.isScrollInProgress)) return@LaunchedEffect
         store.pageOf(ayah)?.let {
             autoTurnTarget = it
             pagerState.animateScrollToPage(it - 1)

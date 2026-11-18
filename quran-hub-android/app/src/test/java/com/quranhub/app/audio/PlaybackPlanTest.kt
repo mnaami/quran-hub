@@ -96,3 +96,66 @@ class SwipeFollowTest {
 
     @Test fun nothingPlaying() = assertNull(SwipeFollow.restartAyah(page3, null, enabled = true, autoTurn = false))
 }
+
+/** Same cases as iOS SwipeSequenceTests: a fake mushaf of 6 pages, 3 ayat each, in surah 2. */
+class SwipeSequenceTest {
+    private fun a(n: Int) = AyahRef(2, n)
+    private fun pageOf(ayah: AyahRef) = (ayah.ayah - 1) / 3 + 1
+    private fun onPage(page: Int) = (1..3).map { SwipeFollow.PageAyah(a((page - 1) * 3 + it), true) }
+
+    private inner class Sim {
+        var page = 1
+        var playing: AyahRef? = null
+        val pages = mutableListOf<Int>()
+
+        fun ayahChanged(to: AyahRef, scrolling: Boolean = false) {
+            val previous = playing
+            playing = to
+            if (SwipeFollow.shouldFollow(pageOf(to) == page, previous?.let { pageOf(it) == page }, scrolling)) {
+                page = pageOf(to); pages += page
+            }
+        }
+
+        fun userSettled(on: Int, followSwipes: Boolean = true) {
+            page = on; pages += page
+            SwipeFollow.restartAyah(onPage(on), playing, followSwipes, autoTurn = false)?.let { ayahChanged(it) }
+        }
+    }
+
+    @Test fun fastMultiPageSwipeWithLateAyahEventsEndsOnLastPage() {
+        val sim = Sim()
+        sim.ayahChanged(a(1))
+        for ((page, ayah) in listOf(2 to 2, 3 to 3, 4 to 3)) {
+            sim.page = page; sim.pages += page
+            sim.ayahChanged(a(ayah), scrolling = page == 3)
+        }
+        sim.ayahChanged(a(4))
+        sim.userSettled(5)
+        assertEquals(5, sim.page)
+        assertEquals(a(13), sim.playing)
+        assertEquals(listOf(2, 3, 4, 5), sim.pages)
+    }
+
+    @Test fun slowSwipesRestartOnEachSettledPage() {
+        val sim = Sim()
+        sim.ayahChanged(a(1))
+        for (page in 2..5) sim.userSettled(page)
+        assertEquals(a(13), sim.playing)
+        assertEquals(listOf(2, 3, 4, 5), sim.pages)
+    }
+
+    @Test fun recitationStillTurnsPagesWhenTheReaderFollows() {
+        val sim = Sim()
+        for (n in 1..7) sim.ayahChanged(a(n))
+        assertEquals(listOf(2, 3), sim.pages)
+    }
+
+    @Test fun settingOffKeepsPlayingWithoutPullingBack() {
+        val sim = Sim()
+        sim.ayahChanged(a(1))
+        sim.userSettled(4, followSwipes = false)
+        sim.ayahChanged(a(2)); sim.ayahChanged(a(4))
+        assertEquals(4, sim.page)
+        assertEquals(a(4), sim.playing)
+    }
+}
