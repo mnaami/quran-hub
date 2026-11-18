@@ -1,4 +1,4 @@
-# Per-ayah audio sources (research, 2026-11-17)
+# Audio sources (research, 2026-11-17; surah files and timings added 2026-11-18)
 
 Goal: per-ayah MP3 recitation for Hafs and Warsh, and what we may do with it.
 Data file: `data/reciters.json`. **Nothing here comes with a licence that
@@ -15,6 +15,7 @@ until we have written permission.
 | Warsh numbering | **Abdul Basit Warsh uses the Madani count (6214 files, matching our text) except in surahs 26 and 67. Dosary and Jazaery use the Hafs/Kufi count (6236 files)** even though the recitation is Warsh. |
 | Terms of use | everyayah.com publishes none. quranicaudio.com: personal use only, no commercial use. mp3quran.net: "all rights available to everyone", developers may copy. |
 | Permission needed | Streaming: written OK from the everyayah operator. Packs server (re-hosting): their OK **and** the recording rights holders' OK. |
+| Surah files + timings (2026-11-18) | mp3quran.net: one gapless MP3 per surah plus per-ayah start/end times. 5 Warsh reciters and Saad Al-Ghamdi (Hafs). See section 7. **Ask mp3quran for permission before release: https://www.mp3quran.net/eng/contact-us** |
 
 ## 1. Folders checked (everyayah.com)
 
@@ -176,6 +177,99 @@ these owners.** That is the main open item.
 | Re-host on our packs server, or bundle in the app | (a) The site operator, for their segmented per-ayah files and checksums, **and** (b) each recording's rights holder (the reciter, his estate or his publisher or broadcaster), because re-hosting is redistribution. Per reciter, in writing, naming the use (free, non-commercial, attribution, offline caching). |
 | Use the Quran Foundation API instead | Accept their developer terms. No bundling or re-hosting packs. Caching is limited to 1 week unless done through Content Sync. |
 | Use mp3quran.net | Their stated policy allows developers to copy, but get a confirming email that covers re-hosting, and check the rights for each reciter. |
+
+## 7. Surah files with ayah timings (mp3quran.net, 2026-11-18)
+
+The apps have a second playback mode, `"mode": "surah"` in `data/reciters.json`: one
+gapless MP3 per surah (`<base_url>SSS.mp3`) and the start/end of each ayah in ms. Playing
+an ayah seeks in the surah file, highlighting follows the timings, next/previous and
+repeats seek, downloads are one file per surah. Ayah 1 starts from 0 ms so the basmala
+(and any isti'adha) before it is heard. Per-ayah reciters (`"mode": "ayah"`) are unchanged.
+
+- Audio: moshaf `server` + 3-digit surah + `.mp3`, e.g.
+  https://cdn.mp3quran.net/audio/yassen-jazairi/r1/002.mp3. HEAD 200 `audio/mpeg` for
+  001, 002, 067, 114 of every reciter below (2026-11-18).
+- Timing: https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R (R = moshaf id), list of
+  reads with timing: https://mp3quran.net/api/v3/ayat_timing/reads. We keep `ayah`,
+  `start_time`, `end_time` and drop `page`, `polygon`, `x`, `y`. No reciter below had an
+  ayah-0 entry.
+- The files are CBR MP3 with an ID3 tag but **no Xing/VBRI seek table**. Android needs
+  `DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)` or ExoPlayer can't
+  seek in them. AVPlayer seeks fine.
+- Surah 2 is large (85-147 MB per reciter), so streaming is the default; downloading is per surah.
+
+Scripts:
+- `scripts/fetch_timings.py [id ...]` downloads the 114 timing lists per reciter
+  (cached in `out/timing-cache/<read>/`) into `data/timings/<id>.json`
+  (`{"read", "riwayah", "untimed": {surah: reason}, "intro": {}, "surahs": {surah: [[start, end], ...]}}`).
+  A surah whose timed ayah count differs from our text (Hafs 6236, Warsh 6214, Madani
+  count) goes to `untimed`.
+- `scripts/check_timing_alignment.py --hafs <hafs_layout.db> --warsh <warsh_text.db> [--fix]`
+  checks the boundaries too: equal counts can still be split differently (al-Fatiha has 7
+  ayat in both counts). It correlates each ayah's duration with its letter count in our text
+  and in the other riwayah's text, and flags a surah when the other text fits clearly better
+  (+0.15). `--fix` moves flagged surahs to `untimed`.
+- `scripts/app_reciters.py` copies the timings into the apps (iOS
+  `Resources/Timings/timing_<id>.json`, Android `assets/timings/<id>.json`) as
+  `{"surahs": ..., "untimed": [...]}`.
+
+In the apps, an **untimed surah plays whole from its start with no ayah highlighted** (and the
+reader doesn't follow it), rather than highlighting the wrong ayah. The reciter list says how
+many surahs that is.
+
+| id | Reciter | Riwayah | read | Folder | kbps | Count check | Boundary check | Timed surahs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| yassin_warsh | Yassin Al-Jazairi / القارئ ياسين | Warsh | 14 | `yassen-jazairi/r1` | 96 mono 22 kHz | 114/114 match | ok | 114 |
+| kouchi_warsh | Laayoun El Kouchi / العيون الكوشي | Warsh | 16 | `laayoun-kouchi/r1` | 128 | 114/114 match | ok | 114 |
+| qazabri_warsh | Omar Al-Qazabri / عمر القزابري | Warsh | 80 | `omar-kazabri/r1` | 128 | 114/114 match | ok | 114 |
+| husary_warsh | Mahmoud Khalil Al-Husary (Warsh) / محمود خليل الحصري | Warsh | 120 | `mahmoud-husary/r3` | 64 mono 11 kHz | 114/114 match | ok | 114 |
+| saayed_warsh | Mohammad Saayed / محمد سايد | Warsh | 134 | `muhammad-saayed/r1` | 128 | **50 surahs differ** | **8 more on Kufi boundaries** | **56** |
+| ghamdi | Saad Al-Ghamdi / سعد الغامدي | Hafs | 30 | `saad-ghamdi/r1` | 96 | 114/114 match | ok | 114 |
+
+**Mohammad Saayed's timings are cut on Hafs/Kufi ayah boundaries** even though he recites Warsh:
+the timed counts equal the Hafs counts in every surah, and differ from our Warsh text in the
+50 surahs where the two counts differ (2, 4, 5, 6, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 22, 23,
+24, 26, 27, 30, 31, 35, 36, 38, 39, 40, 41, 42, 44, 45, 46, 47, 52, 53, 55, 56, 57, 58, 67, 71,
+73, 74, 75, 79, 89, 96, 99, 101, 106, 107). Of the surahs with equal counts, the boundary check
+flags 3, 7, 28, 29, 32, 43, 69 (duration fits the Hafs text at r≈0.9, our Warsh text at
+0.3-0.65), and al-Fatiha by hand (his longest of ayat 2-6 is the 5th, *iyyāka naʿbudu*, which is
+Hafs 1:5 and our Warsh 1:4). Those 58 surahs play whole. Fixing them would need a Madani-to-Kufi
+map of where our ayat start inside his Kufi segments.
+
+Alignment checks (2026-11-18):
+- Boundary check, median duration~letters correlation per reciter: Ghamdi 0.94, Husary Warsh 0.92,
+  Qazabri 0.91, Kouchi 0.89, Yassin 0.87. Surahs 88, 94, 96, 104, 105 score low for every reciter
+  (short, even ayat), so a low score alone is not used as a flag.
+- Silence check on surah 67 (31 ayat in our Warsh text, 30 in Hafs): the start of each ayah
+  2..N lies in one of the quietest 10% of 50 ms frames within ±0.15 s for Yassin 29/30, Kouchi
+  28/30, Qazabri 28/30, Husary Warsh 29/30, Ghamdi 29/29; random times score 14-21%.
+- Al-Fatiha for the four good Warsh reciters starts ayah 1 after 5-14 s of isti'adha + basmala,
+  and the longest of ayat 2-6 is the 4th (*iyyāka naʿbudu*, Madani 1:4): Warsh split.
+- In the apps (iOS simulator, Android emulator), Yassin's ayah changes land within 20-40 ms of
+  the timings (1:2 at 17801 ms for 17800, 2:2 at 22200 for 22180, 67:2 at 13884 for 13880).
+
+Not ear-checked: where the basmala ends inside each surah file, and the Ghamdi files are a Hafs
+murattal from mp3quran (everyayah only has Ghamdi at 40 kbps).
+
+### More Hafs reciters (everyayah per-ayah, 2026-11-18)
+
+From https://everyayah.com/data/recitations.js, highest-bitrate murattal folder. HEAD 200
+`audio/mpeg` for 001001, 002255, 002286, 114006 (and 002001); Kufi count, so 001001 is the
+basmala and is played before surahs 2-114 except 9, like the other Hafs folders.
+
+| id | Reciter | Folder | kbps | SSS000 |
+| --- | --- | --- | --- | --- |
+| maher | Maher Al-Muaiqly / ماهر المعيقلي | `MaherAlMuaiqly128kbps` (also 64k) | 128 | 002000 exists (not ear-checked) |
+| sudais | Abdur-Rahman As-Sudais / عبد الرحمن السديس | `Abdurrahmaan_As-Sudais_192kbps` (also 64k) | 192 | 002000 exists (not ear-checked) |
+| yasser_dosari | Yasser Al-Dosari / ياسر الدوسري | `Yasser_Ad-Dussary_128kbps` | 128 | 002000 exists (not ear-checked) |
+
+Saad Al-Ghamdi is only on everyayah as `Ghamadi_40kbps`, so he comes from mp3quran (surah
+files, 96 kbps, all 114 surahs timed) instead.
+
+### Reciter picker
+
+The picker lists only the reciters of the current mushaf's riwayah (this was already the
+behaviour) and its header now names it ("Reciter · Warsh").
 
 ## 6. Draft permission request (not sent)
 
