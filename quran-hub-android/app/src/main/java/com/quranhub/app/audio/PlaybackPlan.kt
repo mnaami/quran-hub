@@ -54,8 +54,11 @@ data class PlaybackPlan(
     val versesCount: List<Int>,
     val options: RepeatOptions = RepeatOptions(),
     val basmala: Boolean = true,
+    /** Surahs played as one piece from their ayah 1 (surah files without usable ayah timings). */
+    val wholeSurahs: Set<Int> = emptySet(),
 ) {
     fun start(at: AyahRef, rangePass: Int = 1): PlaybackPosition {
+        @Suppress("NAME_SHADOWING") val at = if (at.surah in wholeSurahs) AyahRef(at.surah, 1) else at
         val withBasmala = basmala && at.ayah == 1 && at.surah != 1 && at.surah != 9
         return PlaybackPosition(RecitationItem(at, withBasmala), 1, rangePass)
     }
@@ -81,13 +84,96 @@ data class PlaybackPlan(
 
     fun following(ayah: AyahRef): AyahRef? {
         if (ayah.surah !in 1..versesCount.size) return null
-        if (ayah.ayah < versesCount[ayah.surah - 1]) return AyahRef(ayah.surah, ayah.ayah + 1)
+        if (ayah.ayah < versesCount[ayah.surah - 1] && ayah.surah !in wholeSurahs) return AyahRef(ayah.surah, ayah.ayah + 1)
         return if (ayah.surah < versesCount.size) AyahRef(ayah.surah + 1, 1) else null
     }
 
     fun preceding(ayah: AyahRef): AyahRef? {
-        if (ayah.ayah > 1) return AyahRef(ayah.surah, ayah.ayah - 1)
+        if (ayah.ayah > 1 && ayah.surah !in wholeSurahs) return AyahRef(ayah.surah, ayah.ayah - 1)
         if (ayah.surah <= 1 || ayah.surah - 1 > versesCount.size) return null
-        return AyahRef(ayah.surah - 1, versesCount[ayah.surah - 2])
+        val surah = ayah.surah - 1
+        return AyahRef(surah, if (surah in wholeSurahs) 1 else versesCount[surah - 1])
+    }
+}
+
+/**
+ * Where each ayah is in a reciter's surah files: [start, end] ms from the file start
+ * (quran-hub-data/scripts/fetch_timings.py). Surahs in [untimed] (or missing) have no usable
+ * timings: they play whole, with no ayah highlighted. Same as iOS SurahTimings.
+ */
+class SurahTimings(private val surahs: Map<Int, List<IntArray>>, val untimed: List<Int> = emptyList()) {
+    /** [start, end] ms of each ayah of [surah] (index 0 = ayah 1), or null if untimed. */
+    fun segments(surah: Int): List<IntArray>? = surahs[surah]
+
+    fun isTimed(surah: Int) = surahs.containsKey(surah)
+
+    /** Surahs to play whole. */
+    val untimedSurahs: Set<Int> get() = (1..114).filterNot { isTimed(it) }.toSet()
+
+    companion object {
+        /** Parses timing JSON: {"surahs": {"1": [[start, end], ...]}, "untimed": [26, ...]}. */
+        fun parse(json: String): SurahTimings {
+            val o = org.json.JSONObject(json)
+            val s = o.getJSONObject("surahs")
+            val surahs = s.keys().asSequence().associate { key ->
+                val array = s.getJSONArray(key)
+                key.toInt() to (0 until array.length()).map { i ->
+                    array.getJSONArray(i).let { intArrayOf(it.getInt(0), it.getInt(1)) }
+                }
+            }
+            val u = o.optJSONArray("untimed")
+            return SurahTimings(surahs, (0 until (u?.length() ?: 0)).map { u!!.getInt(it) })
+        }
+    }
+}
+
+/**
+ * Playing ayat out of one file per surah: when to move on, and where to seek. Pure; the
+ * controller asks [step] on every time tick and at the file end. Same rules as iOS.
+ */
+object SurahFilePlayback {
+    sealed interface Step {
+        /** Keep playing. */
+        data object Keep : Step
+        /** The next ayah follows on in the file: just move the position (gapless). */
+        data class Advance(val position: PlaybackPosition) : Step
+        /** Seek in the same file (ayah repeat, range repeat). */
+        data class Seek(val position: PlaybackPosition, val ms: Long) : Step
+        /** Open another surah's file at [ms]. */
+        data class Load(val position: PlaybackPosition, val ms: Long) : Step
+        /** End of the plan. */
+        data object End : Step
+    }
+
+    /** Where [position] starts in its file; a surah's first ayah from 0 so its basmala is heard. */
+    fun startMs(position: PlaybackPosition, timings: SurahTimings): Long {
+        val ayah = position.item.ayah
+        val segments = timings.segments(ayah.surah) ?: return 0
+        if (ayah.ayah !in 1..segments.size) return 0
+        if (ayah.ayah == 1 && position.ayahPlay == 1) return 0
+        return segments[ayah.ayah - 1][0].toLong()
+    }
+
+    /** Where [position] ends, or null to play to the end of the file (last ayah, untimed surah). */
+    fun endMs(position: PlaybackPosition, timings: SurahTimings): Long? {
+        val ayah = position.item.ayah
+        val segments = timings.segments(ayah.surah) ?: return null
+        if (ayah.ayah !in 1..segments.size || ayah.ayah == segments.size) return null
+        return segments[ayah.ayah - 1][1].toLong()
+    }
+
+    fun step(position: PlaybackPosition, timeMs: Long, fileEnded: Boolean, plan: PlaybackPlan, timings: SurahTimings): Step {
+        if (!fileEnded) {
+            val end = endMs(position, timings) ?: return Step.Keep
+            if (timeMs < end) return Step.Keep
+        }
+        val next = plan.next(position) ?: return Step.End
+        val current = position.item.ayah
+        val ayah = next.item.ayah
+        if (ayah.surah == current.surah && !fileEnded) {
+            if (next.ayahPlay == 1 && ayah.ayah == current.ayah + 1) return Step.Advance(next)
+            return Step.Seek(next, startMs(next, timings))
+        }
+        return Step.Load(next, startMs(next, timings))
     }
 }

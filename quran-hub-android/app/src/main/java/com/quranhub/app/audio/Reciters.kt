@@ -8,7 +8,8 @@ import java.io.File
 import java.util.Locale
 
 /**
- * A reciter with per-ayah MP3s (everyayah.com layout: SSSAAA.mp3). DEV ONLY: see
+ * A reciter with per-ayah MP3s (everyayah.com layout: SSSAAA.mp3) or one gapless MP3 per surah
+ * with ayah timings (mp3quran.net layout: SSS.mp3, [surahFiles]). DEV ONLY: see
  * quran-hub-data/docs/audio-sources.md before shipping any of these.
  */
 data class Reciter(
@@ -22,10 +23,13 @@ data class Reciter(
     val basmalaFile: String?,
     /** "SSSAAA" -> "SSSAAA" where our ayah is in another file (the reciter splits some surahs differently). */
     val fileMap: Map<String, String> = emptyMap(),
+    /** One file per surah (SSS.mp3), ayat played by seeking with [SurahTimings]. */
+    val surahFiles: Boolean = false,
 ) {
     fun name(locale: Locale) = if (locale.language == "ar") nameAr else nameEn
 
     fun fileName(item: RecitationItem): String {
+        if (surahFiles) return "%03d.mp3".format(Locale.ROOT, item.ayah.surah)
         if (item.isBasmala) return basmalaFile ?: "001001.mp3"
         val name = fileName(item.ayah)
         return fileMap[name.take(6)]?.let { "$it.mp3" } ?: name
@@ -59,8 +63,21 @@ object Reciters {
                 basmalaFile = if (o.has("basmala_file") && !o.isNull("basmala_file")) o.getString("basmala_file")
                 else if (o.has("basmala_file")) null else "001001.mp3",
                 fileMap = o.optJSONObject("file_map")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } }.orEmpty(),
+                surahFiles = o.optString("mode") == "surah",
             )
         }
+    }
+
+    private val timingCache = mutableMapOf<String, SurahTimings>()
+
+    /** Ayah timings of a surah-file reciter (assets/timings/<id>.json), or null. */
+    @Synchronized
+    fun timings(context: Context, reciter: Reciter): SurahTimings? {
+        if (!reciter.surahFiles) return null
+        timingCache[reciter.id]?.let { return it }
+        return runCatching {
+            SurahTimings.parse(context.assets.open("timings/${reciter.id}.json").bufferedReader().use { it.readText() })
+        }.getOrNull()?.also { timingCache[reciter.id] = it }
     }
 
     fun forRiwayah(context: Context, riwayah: Riwayah) = all(context).filter { it.riwayah == riwayah }
@@ -76,7 +93,7 @@ object Reciters {
     }
 }
 
-/** Downloaded audio: files/audio/<reciter id>/SSSAAA.mp3. */
+/** Downloaded audio: files/audio/<reciter id>/SSSAAA.mp3 (or SSS.mp3). */
 object AudioFiles {
     fun folder(context: Context, reciter: Reciter) = File(context.filesDir, "audio/${reciter.id}")
 

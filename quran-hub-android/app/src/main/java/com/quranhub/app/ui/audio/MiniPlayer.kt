@@ -174,7 +174,12 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recitation), style = MaterialTheme.typography.titleLarge)
 
-            Header(R.string.reciter)
+            // Only reciters of the mushaf's riwayah, so the audio matches the text.
+            Text(
+                stringResource(R.string.reciter) + " · " + stringResource(if (riwayah == Riwayah.Warsh) R.string.warsh else R.string.hafs),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             Reciters.forRiwayah(context, riwayah).forEach { reciter ->
                 Row(
                     Modifier.fillMaxWidth().clickable {
@@ -191,6 +196,10 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
                     Text(reciter.name(locale), Modifier.weight(1f))
                     if (reciter.id == RecitationController.reciter?.id) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
                 }
+            }
+            RecitationController.reciter?.let { Reciters.timings(context, it) }?.untimed?.takeIf { it.isNotEmpty() }?.let {
+                Text(stringResource(R.string.reciter_untimed_surahs, it.size), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider()
 

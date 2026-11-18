@@ -127,7 +127,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     }
 
     val context = LocalContext.current
-    val playing = RecitationController.currentAyah?.takeIf { RecitationController.riwayah == riwayah }
+    val playing = RecitationController.highlightAyah?.takeIf { RecitationController.riwayah == riwayah }
     /** Page the player is turning to while following the recitation (not a user swipe). */
     var autoTurnTarget by remember { mutableStateOf<Int?>(null) }
     /** The ayah the reader last followed, to tell whether the user is still on the playing page. */
@@ -157,7 +157,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             autoTurnTarget = null
             val s = store ?: return@collectLatest
             if (!RecitationController.isActive || RecitationController.riwayah != riwayah) return@collectLatest
-            SwipeFollow.restartAyah(pageAyahs(page, s), RecitationController.currentAyah, state.audioFollowsSwipes, autoTurn)
+            SwipeFollow.restartAyah(pageAyahs(page, s), RecitationController.highlightAyah, state.audioFollowsSwipes, autoTurn)
                 ?.let { RecitationController.jump(it) }
         }
     }
