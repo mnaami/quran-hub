@@ -1,5 +1,10 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.quranhub.app.ui.reader
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.DisposableEffect
@@ -184,6 +189,17 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     LaunchedEffect(riwayah) {
         if (RecitationController.isActive && RecitationController.riwayah != riwayah) RecitationController.stop()
     }
+    // The status bar hides with the chrome (swipe from the edge shows it briefly), and comes
+    // back when leaving the reader.
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(state.readerChrome) {
+        val window = (view.context as? android.app.Activity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (state.readerChrome) controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        else controller?.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars()) }
+    }
 
     val bookmarkedByPage = remember(bookmarksVersion, riwayah) {
         pack.bookmarks.all(riwayah).groupBy({ it.page }, { it.ayah }).mapValues { it.value.toSet() }
@@ -214,8 +230,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 
         AnimatedVisibility(
             visible = state.readerChrome,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it },
+            enter = ChromeMotion.enter(fromTop = true),
+            exit = ChromeMotion.exit(toTop = true),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1)?.nameArabic,
@@ -235,12 +251,12 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {
-            MiniPlayer(store, Modifier.padding(bottom = if (state.readerChrome) 0.dp else 12.dp).navigationBarsPaddingIf(!state.readerChrome))
+            MiniPlayer(store, Modifier.padding(bottom = 8.dp))
         }
         AnimatedVisibility(
             visible = state.readerChrome,
-            enter = fadeIn() + slideInVertically { it },
-            exit = fadeOut() + slideOutVertically { it },
+            enter = ChromeMotion.enter(fromTop = false),
+            exit = ChromeMotion.exit(toTop = false),
         ) {
             SwipeDownToDismiss(onDismiss = { autoHide?.cancel(); state.readerChrome = false }) {
             PageProgressBar(
@@ -272,7 +288,9 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Uni
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
         shadowElevation = 4.dp,
-        modifier = Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(),
+        // Ignoring visibility: the status bar hides with the chrome, and the bar must not shift.
+        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(),
     ) {
         Row(
             Modifier.padding(horizontal = 20.dp, vertical = 12.dp),

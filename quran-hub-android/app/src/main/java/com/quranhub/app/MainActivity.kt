@@ -104,19 +104,25 @@ fun QuranHubApp() {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             bottomBar = {
-                // The reader is full-bleed: the tab bar shows with its chrome.
-                if (state.tab != Tab.Read || state.readerChrome) NavigationBar {
+                // The reader is full-bleed: the tab bar slides in and out with its chrome.
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = state.tab != Tab.Read || state.readerChrome,
+                    enter = com.quranhub.app.ui.reader.ChromeMotion.enter(fromTop = false),
+                    exit = com.quranhub.app.ui.reader.ChromeMotion.exit(toTop = false),
+                ) { NavigationBar {
                     TabItem(state, Tab.Read, R.string.tab_read, Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook)
                     TabItem(state, Tab.Index, R.string.tab_index, Icons.AutoMirrored.Filled.FormatListBulleted, Icons.AutoMirrored.Outlined.FormatListBulleted)
                     TabItem(state, Tab.Bookmarks, R.string.tab_bookmarks, Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder)
                     TabItem(state, Tab.Settings, R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
-                }
+                } }
             },
         ) { padding ->
             val modifier = Modifier.padding(padding)
             when (state.tab) {
                 // Full-bleed: the chrome overlays the page instead of resizing it.
-                Tab.Read -> ReaderScreen(state, pack, bookmarksVersion, padding.calculateBottomPadding())
+                // The chrome's bottom inset is computed, not taken from the Scaffold, so nothing
+                // jumps when the tab bar leaves: tab bar height with the chrome, else the gesture area.
+                Tab.Read -> ReaderScreen(state, pack, bookmarksVersion, com.quranhub.app.ui.reader.ChromeMotion.bottomInset(state.readerChrome))
                 Tab.Index -> IndexScreen(state, pack.store(state.riwayah), modifier)
                 Tab.Bookmarks -> BookmarksScreen(state, pack, bookmarksVersion, modifier)
                 Tab.Settings -> SettingsScreen(state, modifier)

@@ -9,6 +9,14 @@ struct ReaderView: View {
     @Environment(Router.self) private var router
     @State private var page: Int = 1
     @State private var showsChrome = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// One motion for the whole chrome (top bar, progress card, tab bar, status bar, mini
+    /// player): a no-bounce spring of about 0.35 s, or a short fade with Reduce Motion.
+    private var chromeAnimation: Animation { reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0) }
+    private func chromeTransition(_ edge: Edge) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
+    }
     /// Ayah chosen by long press; drives the actions sheet.
     @State private var selection: AyahSelection?
     /// Ayah briefly highlighted after opening it from a bookmark.
@@ -72,16 +80,17 @@ struct ReaderView: View {
         .opacity(isPositioned ? 1 : 0)
         .animation(.easeOut(duration: 0.15), value: isPositioned)
         .background(PaperBackground(theme: settings.theme))
-        .ignoresSafeArea(edges: .top)
+        // Both edges: the page keeps its size when the tab bar and status bar come and go.
+        .ignoresSafeArea(edges: [.top, .bottom])
         .contentShape(Rectangle())
         .onTapGesture {
             guard Date.now.timeIntervalSince(lastLongPress) > 2 else { return }
-            withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
+            withAnimation(chromeAnimation) { showsChrome.toggle() }
         }
         .overlay(alignment: .top) {
             if showsChrome {
                 ReaderTopBar(page: page, riwayah: riwayah)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(chromeTransition(.top))
             }
         }
         .overlay(alignment: .bottom) {
@@ -89,7 +98,7 @@ struct ReaderView: View {
                 if player.isActive && player.riwayah == riwayah {
                     MiniPlayerView()
                         .padding(.bottom, showsChrome ? 0 : 8)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(chromeTransition(.bottom))
                 }
                 if showsChrome {
                     PageProgressBar(style: settings.progressStyle, riwayah: riwayah, page: $page,
@@ -98,9 +107,9 @@ struct ReaderView: View {
                                     previewPage: debugScrubPreview)
                         .swipeDownToDismiss(isLocked: isScrubbing) {
                             autoHide?.cancel()
-                            withAnimation(.easeInOut(duration: 0.25)) { showsChrome = false }
+                            withAnimation(chromeAnimation) { showsChrome = false }
                         }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(chromeTransition(.bottom))
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: player.isActive)
@@ -191,7 +200,7 @@ struct ReaderView: View {
         autoHide = Task {
             try? await Task.sleep(for: .seconds(2.5))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.25)) { showsChrome = false }
+            withAnimation(chromeAnimation) { showsChrome = false }
         }
     }
 
