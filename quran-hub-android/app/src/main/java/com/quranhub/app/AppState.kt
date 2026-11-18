@@ -40,6 +40,13 @@ class AppState(context: Context) {
         private set
     var digitStyle by mutableStateOf(enumPref(KEY_DIGITS, DigitStyle.Automatic))
         private set
+    /** Turning the page while reciting restarts from the new page (default on). */
+    var audioFollowsSwipes by mutableStateOf(prefs.getBoolean(KEY_FOLLOW_SWIPES, true))
+        private set
+    fun updateAudioFollowsSwipes(value: Boolean) {
+        audioFollowsSwipes = value
+        prefs.edit().putBoolean(KEY_FOLLOW_SWIPES, value).apply()
+    }
 
     /** The first-launch download prompt was shown (answered or postponed). */
     var didShowWelcome: Boolean
@@ -79,6 +86,7 @@ class AppState(context: Context) {
         const val KEY_THEME = "settings.theme"
         const val KEY_RIWAYAH = "settings.riwayah"
         const val KEY_PROGRESS = "settings.progressStyle"
+        const val KEY_FOLLOW_SWIPES = "audio.followsSwipes"
         const val KEY_DIGITS = "settings.digitStyle"
         const val KEY_WELCOME = "packs.didShowWelcome"
         const val KEY_LAST_PAGE = "reading.lastPage"

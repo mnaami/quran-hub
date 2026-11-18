@@ -66,6 +66,16 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
             Text(stringResource(R.string.downloads), modifier = Modifier.weight(1f).padding(start = 16.dp))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Section(R.string.audio)
+        Row(
+            Modifier.fillMaxWidth().clickable { state.updateAudioFollowsSwipes(!state.audioFollowsSwipes) }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.follow_page_swipe), Modifier.weight(1f))
+            androidx.compose.material3.Switch(state.audioFollowsSwipes, state::updateAudioFollowsSwipes)
+        }
+        Text(stringResource(R.string.follow_page_swipe_footer), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Section(R.string.theme)
         Choices(listOf(ThemeChoice.System to R.string.theme_system, ThemeChoice.Light to R.string.theme_light,
             ThemeChoice.Sepia to R.string.theme_sepia, ThemeChoice.Dark to R.string.theme_dark), state.theme, state::updateTheme)

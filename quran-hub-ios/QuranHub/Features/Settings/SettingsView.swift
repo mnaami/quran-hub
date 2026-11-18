@@ -23,6 +23,13 @@ struct SettingsView: View {
                         Label("Downloads", systemImage: "arrow.down.circle")
                     }
                 }
+                Section {
+                    Toggle("Follow page when I swipe", isOn: $settings.audioFollowsSwipes)
+                } header: {
+                    Text("Audio")
+                } footer: {
+                    Text("While reciting, turning to another page starts from that page's first ayah.")
+                }
                 Section("Appearance") {
                     Picker("Theme", selection: $settings.theme) {
                         ForEach(AppSettings.Theme.allCases) { Text($0.localizedName).tag($0) }

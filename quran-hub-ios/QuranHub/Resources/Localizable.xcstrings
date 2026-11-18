@@ -1409,6 +1409,26 @@
           }
         }
       }
+    },
+    "Follow page when I swipe": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتقل مع الصفحة عند التقليب"
+          }
+        }
+      }
+    },
+    "While reciting, turning to another page starts from that page's first ayah.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أثناء التلاوة، يبدأ تقليب الصفحة التلاوة من أول آية في الصفحة الجديدة."
+          }
+        }
+      }
     }
   }
 }

@@ -22,6 +22,23 @@ enum Recitation {
         return nil
     }
 
+    /// Ayat with words on `page`, in order; `starts` when the ayah's first word is there.
+    static func ayahs(onPage page: Int, store: MushafStore) -> [SwipeFollow.PageAyah] {
+        var out: [SwipeFollow.PageAyah] = []
+        for line in store.page(page)?.lines ?? [] {
+            guard case .words(let words) = line else { continue }
+            for word in words where word.charType == "word" {
+                let ayah = AyahRef(surah: word.surah, ayah: word.ayah)
+                if let i = out.firstIndex(where: { $0.ayah == ayah }) {
+                    if word.wordIndex == 1 { out[i] = .init(ayah: ayah, starts: true) }
+                } else {
+                    out.append(.init(ayah: ayah, starts: word.wordIndex == 1))
+                }
+            }
+        }
+        return out
+    }
+
     /// `ayah` has words on `page`.
     static func page(_ page: Int, of store: MushafStore, contains ayah: AyahRef) -> Bool {
         (store.page(page)?.lines ?? []).contains { line in
@@ -55,7 +72,8 @@ struct MiniPlayerView: View {
                             .foregroundStyle(Color.accentColor)
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 1) {
-                            (Text(verbatim: "\(store?.surahName(ayah.surah) ?? "") · ") + Text("Ayah \(ayah.ayah)"))
+                            // Mark the paragraph direction, or the Arabic surah name flips the English line.
+                            (Text(verbatim: "\(locale.isArabicUI ? "\u{200F}" : "\u{200E}")\(store?.surahName(ayah.surah) ?? "") · ") + Text("Ayah \(ayah.ayah)"))
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
                             Text(verbatim: reciter.name(locale))

@@ -8,6 +8,23 @@ operator fun AyahRef.compareTo(other: AyahRef): Int = compareValuesBy(this, othe
 /** An ayah, or the basmala recited before a surah's first ayah. */
 data class RecitationItem(val ayah: AyahRef, val isBasmala: Boolean = false)
 
+/** Restart recitation when the reader settles on another page (Settings › Audio). Same rules as iOS. */
+object SwipeFollow {
+    /** An ayah with words on a page; [starts] when its first word is on that page. */
+    data class PageAyah(val ayah: AyahRef, val starts: Boolean)
+
+    /**
+     * The ayah to restart from after the reader settled on a page showing [onPage] (in page
+     * order), or null to keep reciting. [autoTurn]: the player turned the page to follow the
+     * recitation, never a reason to restart.
+     */
+    fun restartAyah(onPage: List<PageAyah>, playing: AyahRef?, enabled: Boolean, autoTurn: Boolean): AyahRef? {
+        if (!enabled || autoTurn || playing == null || onPage.isEmpty()) return null
+        if (onPage.any { it.ayah == playing }) return null
+        return (onPage.firstOrNull { it.starts } ?: onPage.first()).ayah
+    }
+}
+
 /** Repeat settings. [range] null = from the start ayah to the end of the mushaf. */
 data class RepeatOptions(
     val ayahTimes: Int = 1,

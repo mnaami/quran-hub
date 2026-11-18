@@ -9,6 +9,24 @@ struct RecitationItem: Hashable {
     static func ayah(_ ayah: AyahRef) -> RecitationItem { RecitationItem(ayah: ayah, isBasmala: false) }
 }
 
+/// Restart recitation when the reader settles on another page (Settings › Audio).
+enum SwipeFollow {
+    /// An ayah with words on a page; `starts` when its first word is on that page.
+    struct PageAyah: Equatable {
+        let ayah: AyahRef
+        let starts: Bool
+    }
+
+    /// The ayah to restart from after the reader settled on a page showing `onPage`
+    /// (in page order), or nil to keep reciting. `autoTurn` is true when the page was
+    /// turned by the player following the recitation, never a reason to restart.
+    static func restartAyah(onPage: [PageAyah], playing: AyahRef?, enabled: Bool, autoTurn: Bool) -> AyahRef? {
+        guard enabled, !autoTurn, let playing, !onPage.isEmpty else { return nil }
+        if onPage.contains(where: { $0.ayah == playing }) { return nil }
+        return (onPage.first { $0.starts } ?? onPage[0]).ayah
+    }
+}
+
 /// Repeat settings for recitation.
 struct RepeatOptions: Hashable, Codable {
     /// Times each ayah is played (`.max` = forever).

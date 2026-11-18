@@ -73,3 +73,26 @@ class PlaybackPlanTest {
         assertNull(reciters[1].basmalaFile)
     }
 }
+
+/** Same cases as iOS SwipeFollowTests. */
+class SwipeFollowTest {
+    private fun a(s: Int, ayah: Int) = AyahRef(s, ayah)
+    private val page3 = listOf(SwipeFollow.PageAyah(a(2, 5), false)) + (6..16).map { SwipeFollow.PageAyah(a(2, it), true) }
+
+    @Test fun userSwipeRestartsAtFirstAyahStartingOnThePage() =
+        assertEquals(a(2, 6), SwipeFollow.restartAyah(page3, a(2, 255), enabled = true, autoTurn = false))
+
+    @Test fun autoTurnNeverRestarts() = assertNull(SwipeFollow.restartAyah(page3, a(2, 255), enabled = true, autoTurn = true))
+
+    @Test fun pageShowingThePlayingAyahKeepsGoing() {
+        assertNull(SwipeFollow.restartAyah(page3, a(2, 5), enabled = true, autoTurn = false))
+        assertNull(SwipeFollow.restartAyah(page3, a(2, 9), enabled = true, autoTurn = false))
+    }
+
+    @Test fun settingOff() = assertNull(SwipeFollow.restartAyah(page3, a(2, 255), enabled = false, autoTurn = false))
+
+    @Test fun pageInsideOneLongAyah() =
+        assertEquals(a(2, 282), SwipeFollow.restartAyah(listOf(SwipeFollow.PageAyah(a(2, 282), false)), a(2, 255), enabled = true, autoTurn = false))
+
+    @Test fun nothingPlaying() = assertNull(SwipeFollow.restartAyah(page3, null, enabled = true, autoTurn = false))
+}

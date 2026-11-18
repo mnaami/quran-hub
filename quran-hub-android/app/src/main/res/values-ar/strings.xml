@@ -119,6 +119,8 @@
         <item quantity="other">%1$s نتيجة</item>
     </plurals>
     <!-- Audio recitation -->
+    <string name="follow_page_swipe">انتقل مع الصفحة عند التقليب</string>
+    <string name="follow_page_swipe_footer">أثناء التلاوة، يبدأ تقليب الصفحة التلاوة من أول آية في الصفحة الجديدة.</string>
     <string name="delete_audio">حذف التنزيلات</string>
     <string name="play">تشغيل</string>
     <string name="pause">إيقاف مؤقت</string>

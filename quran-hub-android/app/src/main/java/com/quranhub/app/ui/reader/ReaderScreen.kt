@@ -1,5 +1,8 @@
 package com.quranhub.app.ui.reader
 
+import com.quranhub.app.audio.SwipeFollow
+import com.quranhub.app.ui.audio.pageAyahs
+import kotlinx.coroutines.flow.collectLatest
 import com.quranhub.app.audio.RecitationController
 import com.quranhub.app.ui.audio.MiniPlayer
 import com.quranhub.app.ui.audio.firstAyah
@@ -124,12 +127,30 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 
     val context = LocalContext.current
     val playing = RecitationController.currentAyah?.takeIf { RecitationController.riwayah == riwayah }
+    /** Page the player is turning to while following the recitation (not a user swipe). */
+    var autoTurnTarget by remember { mutableStateOf<Int?>(null) }
     // Follow the recitation: turn to the page of the ayah being recited.
     LaunchedEffect(playing) {
         val ayah = playing ?: return@LaunchedEffect
         val store = store ?: return@LaunchedEffect
         if (pageContains(pagerState.currentPage + 1, store, ayah)) return@LaunchedEffect
-        store.pageOf(ayah)?.let { pagerState.animateScrollToPage(it - 1) }
+        store.pageOf(ayah)?.let {
+            autoTurnTarget = it
+            pagerState.animateScrollToPage(it - 1)
+        }
+    }
+    // Turned to another page while reciting: restart there, 400 ms after the pager settles
+    // (one jump for a fast multi-page swipe).
+    LaunchedEffect(pagerState, riwayah) {
+        snapshotFlow { pagerState.settledPage + 1 }.collectLatest { page ->
+            delay(400)
+            val autoTurn = autoTurnTarget == page
+            autoTurnTarget = null
+            val s = store ?: return@collectLatest
+            if (!RecitationController.isActive || RecitationController.riwayah != riwayah) return@collectLatest
+            SwipeFollow.restartAyah(pageAyahs(page, s), RecitationController.currentAyah, state.audioFollowsSwipes, autoTurn)
+                ?.let { RecitationController.jump(it) }
+        }
     }
     LaunchedEffect(riwayah) {
         if (RecitationController.isActive && RecitationController.riwayah != riwayah) RecitationController.stop()

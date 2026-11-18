@@ -37,6 +37,8 @@ final class AppSettings {
     var progressStyle: PageProgressStyle {
         didSet { defaults.set(progressStyle.rawValue, forKey: Keys.progressStyle) }
     }
+    /// Turning the page while reciting restarts from the new page (default on).
+    var audioFollowsSwipes: Bool { didSet { defaults.set(audioFollowsSwipes, forKey: Keys.audioFollowsSwipes) } }
     /// Last page read, per riwayah.
     var lastPage: [Riwayah: Int] { didSet { saveLastPage() } }
 
@@ -48,6 +50,7 @@ final class AppSettings {
         didShowWelcome = defaults.bool(forKey: Keys.didShowWelcome)
         digitStyle = DigitStyle(rawValue: defaults.string(forKey: Keys.digitStyle) ?? "") ?? .automatic
         progressStyle = PageProgressStyle(rawValue: defaults.string(forKey: Keys.progressStyle) ?? "") ?? .books
+        audioFollowsSwipes = defaults.object(forKey: Keys.audioFollowsSwipes) as? Bool ?? true
         let stored = defaults.dictionary(forKey: Keys.lastPage) as? [String: Int] ?? [:]
         lastPage = Dictionary(uniqueKeysWithValues: stored.compactMap { key, value in
             Riwayah(rawValue: key).map { ($0, value) }
@@ -71,5 +74,6 @@ final class AppSettings {
         static let digitStyle = "settings.digitStyle"
         static let didShowWelcome = "packs.didShowWelcome"
         static let lastPage = "reading.lastPage"
+        static let audioFollowsSwipes = "audio.followsSwipes"
     }
 }

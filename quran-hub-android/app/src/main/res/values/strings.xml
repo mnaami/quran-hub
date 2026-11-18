@@ -107,6 +107,8 @@
         <item quantity="other">%1$s results</item>
     </plurals>
     <!-- Audio recitation -->
+    <string name="follow_page_swipe">Follow page when I swipe</string>
+    <string name="follow_page_swipe_footer">While reciting, turning to another page starts from that page\'s first ayah.</string>
     <string name="delete_audio">Delete downloads</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>

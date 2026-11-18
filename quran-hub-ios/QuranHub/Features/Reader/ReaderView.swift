@@ -25,6 +25,9 @@ struct ReaderView: View {
     /// False until the pager shows the restored page (see the riwayah task).
     @State private var isPositioned = false
     @State private var player = RecitationPlayer.shared
+    /// Page the player is turning to while following the recitation (not a user swipe).
+    @State private var autoTurnTarget: Int?
+    @State private var swipeRestart: Task<Void, Never>?
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -115,6 +118,15 @@ struct ReaderView: View {
             if let request { apply(request) }
         }
         .onChange(of: player.currentAyah) { _, ayah in followRecitation(ayah) }
+        .onChange(of: page) { _, newPage in
+            // Restart from the new page once the pager has settled (one jump for a fast multi-page swipe).
+            swipeRestart?.cancel()
+            swipeRestart = Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled else { return }
+                restartFromSwipe(on: newPage)
+            }
+        }
         .onAppear { followRecitation(player.currentAyah) }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
@@ -126,7 +138,21 @@ struct ReaderView: View {
         guard let ayah, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
               !Recitation.page(page, of: store, contains: ayah),
               let target = store.page(of: ayah) else { return }
+        autoTurnTarget = target
         withAnimation(.easeInOut(duration: 0.35)) { page = target }
+    }
+
+    /// The reader settled on `page`: restart the recitation there if the user turned to it.
+    private func restartFromSwipe(on page: Int) {
+        let autoTurn = autoTurnTarget == page
+        autoTurnTarget = nil
+        let riwayah = settings.riwayah
+        guard player.isActive, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah),
+              let ayah = SwipeFollow.restartAyah(onPage: Recitation.ayahs(onPage: page, store: store),
+                                                 playing: player.currentAyah,
+                                                 enabled: settings.audioFollowsSwipes, autoTurn: autoTurn)
+        else { return }
+        player.jump(to: ayah)
     }
 
     /// Keep the chrome open while scrubbing; close it 2.5 s after release.

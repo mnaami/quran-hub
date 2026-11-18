@@ -154,10 +154,14 @@ object RecitationController {
         if (wasPlaying) resume()
     }
 
+    /** Jump to [to] keeping reciter, speed and repeats; a range without it is cleared. Paused stays paused. */
     fun jump(to: AyahRef) {
+        if (plan == null) return
+        options.range?.let { (from, until) -> if (to < from || to > until) changeOptions(options.copy(range = null)) }
         val plan = plan ?: return
+        val wasPlaying = isPlaying
         load(plan.start(to))
-        resume()
+        if (wasPlaying) resume()
     }
 
     fun changeSpeed(value: Float) {

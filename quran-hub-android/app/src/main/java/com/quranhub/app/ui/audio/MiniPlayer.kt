@@ -73,6 +73,18 @@ fun firstAyah(page: Int, store: MushafStore): AyahRef? =
         (line as? com.quranhub.app.data.LayoutLine.Words)?.words?.firstOrNull()?.let { AyahRef(it.surah, it.ayah) }
     }
 
+/** Ayat with words on [page], in order; `starts` when the ayah's first word is there. */
+fun pageAyahs(page: Int, store: MushafStore): List<com.quranhub.app.audio.SwipeFollow.PageAyah> {
+    val out = LinkedHashMap<AyahRef, Boolean>()
+    store.page(page)?.lines.orEmpty().filterIsInstance<com.quranhub.app.data.LayoutLine.Words>().forEach { line ->
+        line.words.filter { it.charType == "word" }.forEach { w ->
+            val ayah = AyahRef(w.surah, w.ayah)
+            out[ayah] = (out[ayah] ?: false) || w.wordIndex == 1
+        }
+    }
+    return out.map { (ayah, starts) -> com.quranhub.app.audio.SwipeFollow.PageAyah(ayah, starts) }
+}
+
 /** [ayah] has words on [page]. */
 fun pageContains(page: Int, store: MushafStore, ayah: AyahRef): Boolean =
     store.page(page)?.lines.orEmpty().any { line ->
@@ -102,7 +114,8 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
                     Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("${store?.surahName(ayah.surah).orEmpty()} · ${stringResource(R.string.ayah_n, ayah.ayah)}",
+                        // Mark the paragraph direction, or the Arabic surah name flips the English line.
+                        Text("${if (locale.language == "ar") "\u200F" else "\u200E"}${store?.surahName(ayah.surah).orEmpty()} · ${stringResource(R.string.ayah_n, ayah.ayah)}",
                             style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(reciter.name(locale), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

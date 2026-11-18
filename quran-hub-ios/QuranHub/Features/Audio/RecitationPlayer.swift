@@ -137,11 +137,15 @@ final class RecitationPlayer {
         if isPlaying { player.playImmediately(atRate: rate) }
     }
 
-    /// Jump to `ayah` keeping the reciter and options (e.g. from the long-press sheet while playing).
+    /// Jump to `ayah` keeping the reciter, speed and repeats; a range that doesn't
+    /// contain it is cleared. Paused playback stays paused.
     func jump(to ayah: AyahRef) {
+        guard plan != nil else { return }
+        if let range = options.range, !range.contains(ayah) { options.range = nil }
         guard let plan else { return }
+        let wasPlaying = isPlaying
         load(plan.start(at: ayah))
-        resume()
+        if wasPlaying { resume() }
     }
 
     // MARK: Sleep timer
