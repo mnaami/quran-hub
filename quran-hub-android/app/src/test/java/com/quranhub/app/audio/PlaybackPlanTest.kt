@@ -176,14 +176,17 @@ class SwipeSequenceTest {
 /** Same cases as iOS SpeedControlTests. */
 class SpeedControlTest {
     @Test fun snapsToStepsAndRange() {
-        assertEquals(1.15f, com.quranhub.app.ui.audio.snapSpeed(1.13f), 0.0001f)
+        assertEquals(1.07f, com.quranhub.app.ui.audio.snapSpeed(1.072f), 0.0001f)
         assertEquals(0.5f, com.quranhub.app.ui.audio.snapSpeed(0.3f), 0.0001f)
         assertEquals(2f, com.quranhub.app.ui.audio.snapSpeed(2.4f), 0.0001f)
-        assertEquals(1f, com.quranhub.app.ui.audio.snapSpeed(1.02f), 0.0001f)
+        assertEquals(1.02f, com.quranhub.app.ui.audio.snapSpeed(1.02f), 0.0001f)
+        assertEquals(0.01f, com.quranhub.app.ui.audio.nudgeStep(0), 0.0001f)
+        assertEquals(0.05f, com.quranhub.app.ui.audio.nudgeStep(20), 0.0001f)
+        assertEquals(com.quranhub.app.ui.audio.speedTick(1.03f), com.quranhub.app.ui.audio.speedTick(1.07f))
     }
 
     @Test fun labelFollowsTheDigits() {
-        assertEquals("1.15×", com.quranhub.app.ui.audio.speedLabel(1.15f, java.util.Locale.ENGLISH))
-        assertEquals("1×", com.quranhub.app.ui.audio.speedLabel(1f, java.util.Locale.ENGLISH))
+        assertEquals("1.07×", com.quranhub.app.ui.audio.speedLabel(1.07f, java.util.Locale.ENGLISH))
+        assertEquals("1.00×", com.quranhub.app.ui.audio.speedLabel(1f, java.util.Locale.ENGLISH))
     }
 }

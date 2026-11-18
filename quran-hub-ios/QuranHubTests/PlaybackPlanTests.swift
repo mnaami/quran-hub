@@ -198,15 +198,18 @@ final class SwipeSequenceTests: XCTestCase {
 
 final class SpeedControlTests: XCTestCase {
     func testSnapsToStepsAndRange() {
-        XCTAssertEqual(SpeedControl.snap(1.13), 1.15)
+        XCTAssertEqual(SpeedControl.snap(1.072), 1.07)
         XCTAssertEqual(SpeedControl.snap(0.3), 0.5)
         XCTAssertEqual(SpeedControl.snap(2.4), 2.0)
-        XCTAssertEqual(SpeedControl.snap(1.02), 1, "detent at 1×")
+        XCTAssertEqual(SpeedControl.snap(1.02), 1.02, "every 0.01 is reachable")
+        XCTAssertEqual(SpeedControl.nudgeStep(repeats: 0), 0.01)
+        XCTAssertEqual(SpeedControl.nudgeStep(repeats: 20), 0.05, "speeds up when held")
+        XCTAssertEqual(SpeedControl.tick(1.03), SpeedControl.tick(1.07), "no tick within a tenth")
     }
 
     func testLabelFollowsTheDigits() {
-        XCTAssertEqual(SpeedControl.label(1.15, locale: Locale(identifier: "en")), "1.15×")
-        XCTAssertEqual(SpeedControl.label(1, locale: Locale(identifier: "en")), "1×")
-        XCTAssertEqual(SpeedControl.label(1.5, locale: Locale(identifier: "ar@numbers=arab")), "١٫٥×")
+        XCTAssertEqual(SpeedControl.label(1.07, locale: Locale(identifier: "en")), "1.07×")
+        XCTAssertEqual(SpeedControl.label(1, locale: Locale(identifier: "en")), "1.00×")
+        XCTAssertEqual(SpeedControl.label(1.5, locale: Locale(identifier: "ar@numbers=arab")), "١٫٥٠×")
     }
 }

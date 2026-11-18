@@ -265,29 +265,40 @@ struct RecitationOptionsView: View {
     }
 }
 
-/// Recitation speed: a 0.5×–2× slider in 0.05 steps with −/+ nudges, a detent and
-/// haptic at 1×, and a reset. Applied live.
+/// Recitation speed: a 0.5×–2× slider in 0.01 steps with −/+ nudges (holding repeats, and
+/// speeds up after about a second), a haptic at 1.00× and every 0.10, and a reset. Applied live.
 struct SpeedControl: View {
     @Binding var rate: Float
     @Environment(\.locale) private var locale
+    /// Consecutive repeats of a held −/+ button, to speed up after about a second.
+    @State private var repeats = 0
+    @State private var lastNudge = Date.distantPast
 
     static let range: ClosedRange<Float> = 0.5...2.0
-    static let step: Float = 0.05
+    static let step: Float = 0.01
 
-    /// "1.15×" in the locale's digits.
+    /// "1.07×" in the locale's digits, always two decimals.
     static func label(_ rate: Float, locale: Locale) -> String {
-        rate.formatted(.number.precision(.fractionLength(0...2)).locale(locale)) + "×"
+        rate.formatted(.number.precision(.fractionLength(2)).locale(locale)) + "×"
     }
 
-    /// Rounded to the step, clamped, and pulled to 1× when within a hair of it.
+    /// Rounded to the step and clamped.
     static func snap(_ value: Float) -> Float {
-        let stepped = (value / step).rounded() * step
-        let clamped = min(max(stepped, range.lowerBound), range.upperBound)
-        return abs(clamped - 1) < 0.026 ? 1 : (clamped * 100).rounded() / 100
+        min(max((value * 100).rounded() / 100, range.lowerBound), range.upperBound)
     }
 
-    private func nudge(_ systemImage: String, label: LocalizedStringKey, by delta: Float, disabled: Bool) -> some View {
-        Button { rate = Self.snap(rate + delta) } label: {
+    /// Step for the `repeats`-th repeat of a held button: 0.01, then 0.05 after about 1 s.
+    static func nudgeStep(repeats: Int) -> Float { repeats > 10 ? 0.05 : step }
+
+    /// Haptic ticks only at whole tenths, so a drag doesn't buzz on every 0.01.
+    static func tick(_ rate: Float) -> Int { Int((rate * 10).rounded(.down)) }
+
+    private func nudge(_ systemImage: String, label: LocalizedStringKey, sign: Float, disabled: Bool) -> some View {
+        Button {
+            repeats = Date.now.timeIntervalSince(lastNudge) < 0.25 ? repeats + 1 : 0
+            lastNudge = .now
+            rate = Self.snap(rate + sign * Self.nudgeStep(repeats: repeats))
+        } label: {
             Image(systemName: systemImage)
                 .font(.body.weight(.semibold))
                 .frame(width: 36, height: 36)
@@ -316,13 +327,13 @@ struct SpeedControl: View {
             // Slower on the leading side, faster on the trailing side (mirrored in Arabic,
             // like the slider itself). Holding a button repeats.
             HStack(spacing: 12) {
-                nudge("minus", label: "Slower", by: -Self.step, disabled: rate <= Self.range.lowerBound)
+                nudge("minus", label: "Slower", sign: -1, disabled: rate <= Self.range.lowerBound)
                 Slider(value: Binding(get: { Double(rate) }, set: { rate = Self.snap(Float($0)) }),
                        in: Double(Self.range.lowerBound)...Double(Self.range.upperBound))
-                nudge("plus", label: "Faster", by: Self.step, disabled: rate >= Self.range.upperBound)
+                nudge("plus", label: "Faster", sign: 1, disabled: rate >= Self.range.upperBound)
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: rate == 1) { _, isOne in isOne }
-        .sensoryFeedback(.selection, trigger: rate)
+        .sensoryFeedback(.selection, trigger: Self.tick(rate))
     }
 }
