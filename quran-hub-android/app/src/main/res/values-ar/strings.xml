@@ -159,4 +159,7 @@
         <item quantity="many">%1$d مرة</item>
         <item quantity="other">%1$d مرة</item>
     </plurals>
+    <string name="reset_speed">إعادة إلى ١×</string>
+    <string name="slower">أبطأ</string>
+    <string name="faster">أسرع</string>
 </resources>

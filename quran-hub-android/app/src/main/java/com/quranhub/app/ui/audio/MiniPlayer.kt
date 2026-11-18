@@ -1,5 +1,17 @@
 package com.quranhub.app.ui.audio
 
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import kotlinx.coroutines.launch
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -115,7 +127,8 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
                         // Mark the paragraph direction, or the Arabic surah name flips the English line.
                         Text("${if (locale.language == "ar") "\u200F" else "\u200E"}${store?.surahName(ayah.surah).orEmpty()} · ${stringResource(R.string.ayah_n, ayah.ayah)}",
                             style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(reciter.name(locale), style = MaterialTheme.typography.bodySmall,
+                        val speed = RecitationController.speed
+                        Text(reciter.name(locale) + if (speed == 1f) "" else " · " + speedLabel(speed, locale), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -142,7 +155,6 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
     if (showsOptions) RecitationOptionsSheet(store, onDismiss = { showsOptions = false })
 }
 
-private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f)
 private val REPEATS = listOf(1, 2, 3, 5, 10, RepeatOptions.FOREVER)
 private val SLEEP_MINUTES = listOf(5, 10, 15, 30, 45, 60)
 
@@ -183,7 +195,7 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
             HorizontalDivider()
 
             Header(R.string.speed)
-            Chips(SPEEDS, RecitationController.speed, { "${if (it % 1f == 0f) it.toInt() else it}×" }) { RecitationController.changeSpeed(it) }
+            SpeedControl(RecitationController.speed) { RecitationController.changeSpeed(it) }
 
             Header(R.string.repeat_each_ayah)
             Chips(REPEATS, options.ayahTimes, { timesLabel(context, it) }) { RecitationController.changeOptions(options.copy(ayahTimes = it)) }
@@ -265,3 +277,84 @@ private fun <T> Chips(values: List<T>, selected: T, label: (T) -> String, onSele
 @Composable
 private fun Modifier.horizontalScrollCompat(): Modifier =
     this.then(Modifier.horizontalScroll(rememberScrollState()))
+
+private const val SPEED_MIN = 0.5f
+private const val SPEED_MAX = 2f
+private const val SPEED_STEP = 0.05f
+
+/** Rounded to 0.05, clamped to 0.5–2, and pulled to 1× when within a hair of it (same as iOS). */
+fun snapSpeed(value: Float): Float {
+    val stepped = Math.round(value / SPEED_STEP) * SPEED_STEP
+    val clamped = stepped.coerceIn(SPEED_MIN, SPEED_MAX)
+    return if (kotlin.math.abs(clamped - 1f) < 0.026f) 1f else Math.round(clamped * 100) / 100f
+}
+
+/** "1.15×" in the locale's digits. */
+fun speedLabel(speed: Float, locale: java.util.Locale): String =
+    java.text.NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2; minimumFractionDigits = 0 }.format(speed) + "×"
+
+/**
+ * Recitation speed: a 0.5×–2× slider in 0.05 steps, −/+ buttons on either side (mirrored in
+ * Arabic, repeating while held, disabled at the limits), a detent with a haptic at 1× and a reset.
+ */
+@Composable
+private fun SpeedControl(speed: Float, onChange: (Float) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val current by androidx.compose.runtime.rememberUpdatedState(speed)
+    fun set(value: Float) {
+        val snapped = snapSpeed(value)
+        if (snapped == current) return
+        haptics.performHapticFeedback(
+            if (snapped == 1f) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm
+            else androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+        )
+        onChange(snapped)
+    }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(speedLabel(speed, locale), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (speed != 1f) TextButton(onClick = { set(1f) }) { Text(stringResource(R.string.reset_speed)) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NudgeButton(Icons.Filled.Remove, stringResource(R.string.slower), enabled = speed > SPEED_MIN) { set(current - SPEED_STEP) }
+            androidx.compose.material3.Slider(
+                value = speed,
+                onValueChange = { set(it) },
+                valueRange = SPEED_MIN..SPEED_MAX,
+                steps = 29,
+                modifier = Modifier.weight(1f),
+            )
+            NudgeButton(Icons.Filled.Add, stringResource(R.string.faster), enabled = speed < SPEED_MAX) { set(current + SPEED_STEP) }
+        }
+    }
+}
+
+/** A round −/+ button that steps once on tap and keeps stepping while held. */
+@Composable
+private fun NudgeButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onStep: () -> Unit) {
+    val step by androidx.compose.runtime.rememberUpdatedState(onStep)
+    val isEnabled by androidx.compose.runtime.rememberUpdatedState(enabled)
+    Surface(
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.size(40.dp)
+            .alpha(if (enabled) 1f else 0.38f)
+            .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    if (!isEnabled) return@awaitEachGesture
+                    step()
+                    val repeat = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                        delay(400)
+                        while (isEnabled) { step(); delay(90) }
+                    }
+                    waitForUpOrCancellation()
+                    repeat.cancel()
+                }
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, null) }
+    }
+}

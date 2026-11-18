@@ -76,7 +76,8 @@ struct MiniPlayerView: View {
                             (Text(verbatim: "\(locale.isArabicUI ? "\u{200F}" : "\u{200E}")\(store?.surahName(ayah.surah) ?? "") · ") + Text("Ayah \(ayah.ayah)"))
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
-                            Text(verbatim: reciter.name(locale))
+                            Text(verbatim: reciter.name(locale)
+                                 + (player.rate == 1 ? "" : " · " + SpeedControl.label(player.rate, locale: locale)))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -139,7 +140,6 @@ struct RecitationOptionsView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
 
-    private static let speeds: [Float] = [0.75, 1, 1.25, 1.5]
     private static let repeats = [1, 2, 3, 5, 10, RepeatOptions.forever]
     private static let sleepMinutes = [5, 10, 15, 30, 45, 60]
 
@@ -163,14 +163,10 @@ struct RecitationOptionsView: View {
                         }
                     }
                 }
-                Section("Speed") {
-                    Picker("Speed", selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
-                        ForEach(Self.speeds, id: \.self) { speed in
-                            Text(verbatim: "\(speed.formatted(.number.precision(.fractionLength(0...2))))×").tag(speed)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                Section {
+                    SpeedControl(rate: Binding(get: { player.rate }, set: { player.rate = $0 }))
+                } header: {
+                    Text("Speed")
                 }
                 Section {
                     Picker("Repeat each ayah", selection: Binding(get: { player.options.ayahTimes },
@@ -266,5 +262,67 @@ struct RecitationOptionsView: View {
         let wasPlaying = player.isPlaying
         player.play(from: ayah, reciter: reciter, store: store)
         if !wasPlaying { player.pause() }
+    }
+}
+
+/// Recitation speed: a 0.5×–2× slider in 0.05 steps with −/+ nudges, a detent and
+/// haptic at 1×, and a reset. Applied live.
+struct SpeedControl: View {
+    @Binding var rate: Float
+    @Environment(\.locale) private var locale
+
+    static let range: ClosedRange<Float> = 0.5...2.0
+    static let step: Float = 0.05
+
+    /// "1.15×" in the locale's digits.
+    static func label(_ rate: Float, locale: Locale) -> String {
+        rate.formatted(.number.precision(.fractionLength(0...2)).locale(locale)) + "×"
+    }
+
+    /// Rounded to the step, clamped, and pulled to 1× when within a hair of it.
+    static func snap(_ value: Float) -> Float {
+        let stepped = (value / step).rounded() * step
+        let clamped = min(max(stepped, range.lowerBound), range.upperBound)
+        return abs(clamped - 1) < 0.026 ? 1 : (clamped * 100).rounded() / 100
+    }
+
+    private func nudge(_ systemImage: String, label: LocalizedStringKey, by delta: Float, disabled: Bool) -> some View {
+        Button { rate = Self.snap(rate + delta) } label: {
+            Image(systemName: systemImage)
+                .font(.body.weight(.semibold))
+                .frame(width: 36, height: 36)
+                .background(.quaternary, in: Circle())
+        }
+        .buttonStyle(.borderless)
+        .buttonRepeatBehavior(.enabled)
+        .disabled(disabled)
+        .accessibilityLabel(Text(label))
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text(verbatim: Self.label(rate, locale: locale))
+                    .font(.title3.weight(.semibold).monospacedDigit())
+                    .contentTransition(.numericText(value: Double(rate)))
+                    .animation(.snappy, value: rate)
+                Spacer()
+                if rate != 1 {
+                    Button("Reset to 1×") { rate = 1 }
+                        .font(.footnote)
+                        .buttonStyle(.borderless)
+                }
+            }
+            // Slower on the leading side, faster on the trailing side (mirrored in Arabic,
+            // like the slider itself). Holding a button repeats.
+            HStack(spacing: 12) {
+                nudge("minus", label: "Slower", by: -Self.step, disabled: rate <= Self.range.lowerBound)
+                Slider(value: Binding(get: { Double(rate) }, set: { rate = Self.snap(Float($0)) }),
+                       in: Double(Self.range.lowerBound)...Double(Self.range.upperBound))
+                nudge("plus", label: "Faster", by: Self.step, disabled: rate >= Self.range.upperBound)
+            }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: rate == 1) { _, isOne in isOne }
+        .sensoryFeedback(.selection, trigger: rate)
     }
 }

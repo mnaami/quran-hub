@@ -143,4 +143,7 @@
         <item quantity="one">%1$d time</item>
         <item quantity="other">%1$d times</item>
     </plurals>
+    <string name="reset_speed">Reset to 1×</string>
+    <string name="slower">Slower</string>
+    <string name="faster">Faster</string>
 </resources>

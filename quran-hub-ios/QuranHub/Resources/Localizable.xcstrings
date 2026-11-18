@@ -1429,6 +1429,36 @@
           }
         }
       }
+    },
+    "Reset to 1×": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة إلى ١×"
+          }
+        }
+      }
+    },
+    "Slower": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أبطأ"
+          }
+        }
+      }
+    },
+    "Faster": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أسرع"
+          }
+        }
+      }
     }
   }
 }

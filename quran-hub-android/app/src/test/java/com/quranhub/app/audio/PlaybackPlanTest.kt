@@ -159,3 +159,18 @@ class SwipeSequenceTest {
         assertEquals(a(4), sim.playing)
     }
 }
+
+/** Same cases as iOS SpeedControlTests. */
+class SpeedControlTest {
+    @Test fun snapsToStepsAndRange() {
+        assertEquals(1.15f, com.quranhub.app.ui.audio.snapSpeed(1.13f), 0.0001f)
+        assertEquals(0.5f, com.quranhub.app.ui.audio.snapSpeed(0.3f), 0.0001f)
+        assertEquals(2f, com.quranhub.app.ui.audio.snapSpeed(2.4f), 0.0001f)
+        assertEquals(1f, com.quranhub.app.ui.audio.snapSpeed(1.02f), 0.0001f)
+    }
+
+    @Test fun labelFollowsTheDigits() {
+        assertEquals("1.15×", com.quranhub.app.ui.audio.speedLabel(1.15f, java.util.Locale.ENGLISH))
+        assertEquals("1×", com.quranhub.app.ui.audio.speedLabel(1f, java.util.Locale.ENGLISH))
+    }
+}
