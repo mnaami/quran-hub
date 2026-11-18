@@ -224,6 +224,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         ) {
             SwipeDownToDismiss(onDismiss = { autoHide?.cancel(); state.readerChrome = false }) {
             PageProgressBar(
+                previewPage = state.debugScrubPreview,
                 style = state.progressStyle,
                 page = pagerState.currentPage + 1,
                 progress = progress,

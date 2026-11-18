@@ -1,5 +1,7 @@
 package com.quranhub.app.ui.reader
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.widthIn
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.util.LruCache
@@ -103,6 +105,8 @@ fun PageProgressBar(
     riwayah: Riwayah,
     onPageChange: (Int) -> Unit,
     onScrubbing: (Boolean) -> Unit,
+    /** Debug/screenshot only: show the preview as if scrubbing to this page. */
+    previewPage: Int? = null,
 ) {
     val pageLabel = stringResource(R.string.page_of, page, progress.pageCount)
     val nextLabel = stringResource(R.string.next_page)
@@ -129,8 +133,8 @@ fun PageProgressBar(
     ) {
         Box(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
             when (style) {
-                ProgressStyle.Books -> BooksProgress(page, progress, pack, onPageChange, onScrubbing)
-                ProgressStyle.MushafMap -> MushafMapProgress(page, progress, pack, onPageChange, onScrubbing)
+                ProgressStyle.Books -> BooksProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage)
+                ProgressStyle.MushafMap -> MushafMapProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage)
                 ProgressStyle.Filmstrip -> FilmstripProgress(page, progress, pack, riwayah, onPageChange, onScrubbing)
             }
         }
@@ -140,11 +144,17 @@ fun PageProgressBar(
 // region shared
 
 @Composable
-private fun ScrubBubble(page: Int, progress: PageProgress, pack: DevPack, showsHizb: Boolean) {
+private fun CurrentSurahBubble(
+    page: Int, progress: PageProgress, pack: DevPack, showsHizb: Boolean,
+    surahs: List<PageProgress.SurahStart>, store: com.quranhub.app.data.MushafStore?,
+) {
     val namesFont = remember { pack.surahNamesTypeface?.let { FontFamily(it) } }
     Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 6.dp, shadowElevation = 8.dp) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            progress.surah(page)?.let { surah ->
+            // Pages with several surahs (juz 30) list them all.
+            if (surahs.size > 1) Text(surahs.mapNotNull { store?.surahName(it.surah) }.joinToString(" · "),
+                style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.height(34.dp).wrapContentHeight())
+            else progress.surah(page)?.let { surah ->
                 if (namesFont != null) {
                     Text(String.format(java.util.Locale.ROOT, "%03d", surah), fontFamily = namesFont, fontSize = 30.sp,
                         modifier = Modifier.height(34.dp))
@@ -217,16 +227,27 @@ private fun Modifier.scrub(
 private fun BooksProgress(
     page: Int, progress: PageProgress, pack: DevPack,
     onPageChange: (Int) -> Unit, onScrubbing: (Boolean) -> Unit,
+    store: com.quranhub.app.data.MushafStore? = null, previewPage: Int? = null,
 ) {
     var scrubPage by remember { mutableStateOf<Int?>(null) }
+    // The bubble stays a moment after scrubbing so its neighbours can be tapped.
+    var lingerPage by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(lingerPage) { if (lingerPage != null) { delay(2000); lingerPage = null } }
     val haptics = LocalHapticFeedback.current
-    val shown = scrubPage ?: page
+    val shown = scrubPage ?: previewPage ?: lingerPage ?: page
+    val isScrubbing = scrubPage != null || previewPage != null || lingerPage != null
+    LaunchedEffect(Unit) {
+        // Haptic tick when crossing into another surah.
+        snapshotFlow { scrubPage?.let { progress.neighborhood(it)?.current?.firstOrNull()?.surah } }
+            .collect { if (it != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+    }
     val accent = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)
     val thumbSize by animateFloatAsState(if (scrubPage != null) 24f else 16f, label = "thumb")
     LaunchedEffect(Unit) {
         snapshotFlow { scrubPage?.let(progress::juz) }.collect { if (it != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     }
+    val uiDirection = LocalLayoutDirection.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             BoxWithConstraints(Modifier.fillMaxWidth().height(36.dp)) {
@@ -237,7 +258,7 @@ private fun BooksProgress(
                     if (scrubPage == null) onScrubbing(true)
                     scrubPage = it
                 }, ended = {
-                    scrubPage?.let(onPageChange)
+                    scrubPage?.let { onPageChange(it); lingerPage = it }
                     scrubPage = null
                     onScrubbing(false)
                 })) {
@@ -248,13 +269,9 @@ private fun BooksProgress(
                     drawCircle(Color.Black.copy(alpha = 0.18f), r + 1.5f, Offset(x, cy + 1.5f))
                     drawCircle(Color.White, r, Offset(x, cy))
                 }
-                if (scrubPage != null) {
-                    Box(Modifier.offset { IntOffset((x - with(density) { 90.dp.toPx() }).roundToInt()
-                        .coerceIn(0, (widthPx - with(density) { 180.dp.toPx() }).roundToInt().coerceAtLeast(0)), -with(density) { 70.dp.toPx() }.roundToInt()) }) {
-                        Box(Modifier.width(180.dp).wrapContentHeight(Alignment.Top, unbounded = true), contentAlignment = Alignment.Center) {
-                            ScrubBubble(shown, progress, pack, showsHizb = false)
-                        }
-                    }
+                if (isScrubbing) ScrubBubbleRow(shown, x, widthPx, 70.dp, progress, pack, showsHizb = false, store = store, uiDirection = uiDirection) {
+                    lingerPage = null
+                    onPageChange(it)
                 }
             }
         }
@@ -270,10 +287,20 @@ private fun BooksProgress(
 private fun MushafMapProgress(
     page: Int, progress: PageProgress, pack: DevPack,
     onPageChange: (Int) -> Unit, onScrubbing: (Boolean) -> Unit,
+    store: com.quranhub.app.data.MushafStore? = null, previewPage: Int? = null,
 ) {
     var scrubPage by remember { mutableStateOf<Int?>(null) }
+    // The bubble stays a moment after scrubbing so its neighbours can be tapped.
+    var lingerPage by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(lingerPage) { if (lingerPage != null) { delay(2000); lingerPage = null } }
     val haptics = LocalHapticFeedback.current
-    val shown = scrubPage ?: page
+    val shown = scrubPage ?: previewPage ?: lingerPage ?: page
+    val isScrubbing = scrubPage != null || previewPage != null || lingerPage != null
+    LaunchedEffect(Unit) {
+        // Haptic tick when crossing into another surah.
+        snapshotFlow { scrubPage?.let { progress.neighborhood(it)?.current?.firstOrNull()?.surah } }
+            .collect { if (it != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+    }
     val currentJuz = progress.juz(shown)
     val accent = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -281,6 +308,7 @@ private fun MushafMapProgress(
     LaunchedEffect(Unit) {
         snapshotFlow { scrubPage?.let(progress::juz) }.collect { if (it != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     }
+    val uiDirection = LocalLayoutDirection.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             BoxWithConstraints(Modifier.fillMaxWidth().height(32.dp)) {
@@ -295,7 +323,7 @@ private fun MushafMapProgress(
                         scrubPage = it
                     },
                     ended = {
-                        scrubPage?.let(onPageChange)
+                        scrubPage?.let { onPageChange(it); lingerPage = it }
                         scrubPage = null
                         onScrubbing(false)
                     })) {
@@ -316,13 +344,9 @@ private fun MushafMapProgress(
                     }
                     drawRoundRect(ink, Offset(x - 2.5f, barTop - 8f), Size(5f, barHeight + 16f), CornerRadius(2.5f))
                 }
-                if (scrubPage != null) {
-                    Box(Modifier.offset { IntOffset((x - with(density) { 110.dp.toPx() }).roundToInt()
-                        .coerceIn(0, (widthPx - with(density) { 220.dp.toPx() }).roundToInt().coerceAtLeast(0)), -with(density) { 72.dp.toPx() }.roundToInt()) }) {
-                        Box(Modifier.width(220.dp).wrapContentHeight(Alignment.Top, unbounded = true), contentAlignment = Alignment.Center) {
-                            ScrubBubble(shown, progress, pack, showsHizb = true)
-                        }
-                    }
+                if (isScrubbing) ScrubBubbleRow(shown, x, widthPx, 72.dp, progress, pack, showsHizb = true, store = store, uiDirection = uiDirection) {
+                    lingerPage = null
+                    onPageChange(it)
                 }
             }
         }
@@ -468,3 +492,62 @@ private object ThumbnailCache {
 }
 
 // endregion
+
+/**
+ * The scrub bubble: the current surah (unchanged look) with the previous and next surahs
+ * beside it, smaller and dimmed, previous on the reading-order leading side. Centred on the
+ * thumb and kept inside the track; neighbours jump to their first page.
+ */
+@Composable
+private fun ScrubBubbleRow(
+    page: Int, x: Float, widthPx: Float, lift: androidx.compose.ui.unit.Dp, progress: PageProgress, pack: DevPack,
+    showsHizb: Boolean, store: com.quranhub.app.data.MushafStore?, uiDirection: LayoutDirection, onJump: (Int) -> Unit,
+) {
+    val around = progress.neighborhood(page)
+    val liftPx = with(LocalDensity.current) { lift.roundToPx() }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            CompositionLocalProvider(LocalLayoutDirection provides uiDirection) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NeighbourSlot(around?.previous, store, forward = false, onJump)
+                    CurrentSurahBubble(page, progress, pack, showsHizb, around?.current.orEmpty(), store)
+                    NeighbourSlot(around?.next, store, forward = true, onJump)
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val placeable = measurables.first().measure(androidx.compose.ui.unit.Constraints())
+        // Inside the track; centred over it when the row is wider than the track.
+        val spare = widthPx.roundToInt() - placeable.width
+        val left = if (spare < 0) spare / 2 else (x - placeable.width / 2f).roundToInt().coerceIn(0, spare)
+        layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(left, -liftPx) }
+    }
+}
+
+@Composable
+private fun NeighbourSlot(start: PageProgress.SurahStart?, store: com.quranhub.app.data.MushafStore?, forward: Boolean, onJump: (Int) -> Unit) {
+    androidx.compose.animation.AnimatedContent(
+        targetState = start,
+        transitionSpec = {
+            val dir = if (forward) 1 else -1
+            (androidx.compose.animation.slideInHorizontally { it * dir / 2 } + androidx.compose.animation.fadeIn()) togetherWith
+                (androidx.compose.animation.slideOutHorizontally { -it * dir / 2 } + androidx.compose.animation.fadeOut())
+        },
+        contentKey = { it?.surah },
+        label = "neighbour",
+    ) { s ->
+        if (s != null) {
+            Surface(
+                shape = RoundedCornerShape(12.dp), tonalElevation = 3.dp, shadowElevation = 4.dp,
+                modifier = Modifier.widthIn(max = 92.dp).clickable { onJump(s.page) },
+            ) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(store?.surahName(s.surah).orEmpty(), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.page_n, s.page), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1)
+                }
+            }
+        }
+    }
+}

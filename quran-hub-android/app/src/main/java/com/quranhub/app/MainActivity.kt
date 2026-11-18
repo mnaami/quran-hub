@@ -52,6 +52,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { QuranHubApp() }
+        // Debug: `--ei debug.page 301` opens that page.
+        if (BuildConfig.DEBUG) intent?.getIntExtra("debug.page", 0)?.takeIf { it > 0 }?.let { page ->
+            AppState(this).let { it.pageShown(it.riwayah, page) }
+        }
         // Debug: `--es debug.play 2:255` starts recitation there.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.play")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) ->
@@ -69,6 +73,12 @@ fun QuranHubApp() {
         AppState(context).also {
             // Screenshot / UI-check hook: `am start ... --es debug.search "<text>"` opens search.
             if (BuildConfig.DEBUG && (context as? android.app.Activity)?.intent?.hasExtra("debug.search") == true) it.showsSearch = true
+            // `--ei debug.scrubPreview 301` shows the chrome with the scrub preview at that page.
+            val intent = (context as? android.app.Activity)?.intent
+            if (BuildConfig.DEBUG && intent?.hasExtra("debug.scrubPreview") == true) {
+                it.debugScrubPreview = intent.getIntExtra("debug.scrubPreview", 0).takeIf { p -> p > 0 }
+                it.readerChrome = true
+            }
         }
     }
     val pack = remember { DevPack.get(context) }

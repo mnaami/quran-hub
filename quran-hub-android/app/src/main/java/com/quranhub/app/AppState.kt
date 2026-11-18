@@ -40,6 +40,8 @@ class AppState(context: Context) {
         private set
     var digitStyle by mutableStateOf(enumPref(KEY_DIGITS, DigitStyle.Automatic))
         private set
+    /** Debug/screenshot only: show the scrub preview as if dragging to this page. */
+    var debugScrubPreview by mutableStateOf<Int?>(null)
     /** Turning the page while reciting restarts from the new page (default on). */
     var audioFollowsSwipes by mutableStateOf(prefs.getBoolean(KEY_FOLLOW_SWIPES, true))
         private set
