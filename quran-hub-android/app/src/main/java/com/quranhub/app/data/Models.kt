@@ -18,6 +18,7 @@ data class LayoutWord(
     val shaped: ShapedGlyphs? = null,
 ) {
     val ayahRef: AyahRef get() = AyahRef(surah, ayah)
+    val isMarker: Boolean get() = charType == "end"
 }
 
 /**

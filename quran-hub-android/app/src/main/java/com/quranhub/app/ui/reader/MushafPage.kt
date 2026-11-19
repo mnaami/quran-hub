@@ -24,7 +24,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -153,11 +155,15 @@ private fun TextPage(
                             Size(r.width + 12f, r.height - 2 * padY), CornerRadius(18f))
                     }
                 }
+                val glyphStroke = Stroke(geometry.fontSize * pageStyle.glyphStroke, join = StrokeJoin.Round)
                 wordLayouts.forEach { (placed, text) ->
-                    drawText(text, color = ink, topLeft = Offset(placed.frame.midX - text.size.width / 2f,
-                        placed.frame.midY - text.size.height / 2f))
+                    val topLeft = Offset(placed.frame.midX - text.size.width / 2f, placed.frame.midY - text.size.height / 2f)
+                    // drawStyle sticks to the cached layout, so set Fill explicitly.
+                    drawText(text, color = ink, topLeft = topLeft, drawStyle = Fill)
+                    // Ayah markers keep their fine line work.
+                    if (!placed.word.isMarker) drawText(text, color = ink, topLeft = topLeft, drawStyle = glyphStroke)
                 }
-                drawShapedWords(geometry, pack, ink)
+                drawShapedWords(geometry, pack, ink, glyphStroke.width)
                 geometry.rowRects.zip(geometry.rows).forEach { (rect, row) ->
                     when (row) {
                         is PageGeometry.Row.SurahHeader -> drawSurahHeader(
@@ -166,7 +172,7 @@ private fun TextPage(
                         )
                         PageGeometry.Row.Basmalah -> drawBasmalah(
                             measurer, density, basmalah, hafsPage1?.let { FontFamily(it) },
-                            geometry.fontSize * 0.9f, rect.left, rect.width, rect.midY, ink,
+                            geometry.fontSize * 0.9f, rect.left, rect.width, rect.midY, ink, glyphStroke,
                         )
                         is PageGeometry.Row.Words -> Unit
                     }
@@ -187,11 +193,14 @@ private fun TextPage(
 }
 
 /** Warsh words: draw HarfBuzz glyph ids directly (API 31+), else lay out the text. */
-private fun DrawScope.drawShapedWords(geometry: PageGeometry, pack: DevPack, ink: Color) {
+private fun DrawScope.drawShapedWords(geometry: PageGeometry, pack: DevPack, ink: Color, strokeWidth: Float) {
     val shaped = geometry.placedWords.filter { it.word.shaped != null }
     if (shaped.isEmpty()) return
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ink.toArgb()
+        style = Paint.Style.FILL_AND_STROKE
+        this.strokeWidth = strokeWidth
+        strokeJoin = Paint.Join.ROUND
         textSize = geometry.fontSize
         typeface = pack.warshTypeface
     }
@@ -200,6 +209,7 @@ private fun DrawScope.drawShapedWords(geometry: PageGeometry, pack: DevPack, ink
     drawIntoCanvas { canvas ->
         for (placed in shaped) {
             val glyphs = placed.word.shaped ?: continue
+            paint.style = if (placed.word.isMarker) Paint.Style.FILL else Paint.Style.FILL_AND_STROKE
             val baseline = placed.frame.midY - (metrics.ascent + metrics.descent) / 2
             if (font != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val scale = geometry.fontSize / glyphs.unitsPerEm
@@ -249,7 +259,7 @@ private fun DrawScope.drawSurahHeader(
 
 private fun DrawScope.drawBasmalah(
     measurer: TextMeasurer, density: Density, glyphs: List<String>, font: FontFamily?,
-    sizePx: Float, left: Float, width: Float, midY: Float, color: Color,
+    sizePx: Float, left: Float, width: Float, midY: Float, color: Color, stroke: Stroke,
 ) {
     if (font == null || glyphs.isEmpty()) {
         val text = measurer.measure("بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
@@ -263,7 +273,8 @@ private fun DrawScope.drawBasmalah(
     var x = left + (width + parts.sumOf { it.size.width } + gap * (parts.size - 1)) / 2
     for (part in parts) { // right to left
         x -= part.size.width
-        drawText(part, color = color, topLeft = Offset(x, midY - part.size.height / 2f))
+        drawText(part, color = color, topLeft = Offset(x, midY - part.size.height / 2f), drawStyle = Fill)
+        drawText(part, color = color, topLeft = Offset(x, midY - part.size.height / 2f), drawStyle = stroke)
         x -= gap
     }
 }

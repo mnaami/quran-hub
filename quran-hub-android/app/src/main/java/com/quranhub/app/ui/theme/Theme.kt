@@ -30,15 +30,24 @@ data class PageStyle(
     val ornament: Color,
     val isDark: Boolean,
 ) {
+    /**
+     * Extra outline drawn around the mushaf glyphs, as a fraction of the font size.
+     * The QPC fonts are drawn thin; a light outline gives them the weight of a printed
+     * mushaf. Dark pages use less, since light-on-dark text already looks heavier.
+     */
+    val glyphStroke: Float get() = if (isDark) DARK_GLYPH_STROKE else LIGHT_GLYPH_STROKE
+
     companion object {
+        const val LIGHT_GLYPH_STROKE = 0.03f
+        const val DARK_GLYPH_STROKE = 0.018f
         private val green = Color(0xFF217A5C)
         private val mint = Color(0xFF5CB894)
         private val gold = Color(0xFFBF943F)
 
         fun of(theme: PageTheme) = when (theme) {
-            PageTheme.White, PageTheme.Automatic -> PageStyle(Color.White, Color(0xFF121212), Color(0xFF6B6B6B),
+            PageTheme.White, PageTheme.Automatic -> PageStyle(Color.White, Color(0xFF0A0A0A), Color(0xFF6B6B6B),
                 green.copy(alpha = 0.18f), green.copy(alpha = 0.06f), false)
-            PageTheme.Sepia -> PageStyle(Color(0xFFFAF2E0), Color(0xFF33261A), Color(0xFF7A6650),
+            PageTheme.Sepia -> PageStyle(Color(0xFFFAF2E0), Color(0xFF1C140C), Color(0xFF7A6650),
                 gold.copy(alpha = 0.25f), gold.copy(alpha = 0.10f), false)
             PageTheme.Night -> PageStyle(Color(0xFF1F1F21), Color(0xFFE6E0D6), Color(0xFF999999),
                 mint.copy(alpha = 0.28f), Color.White.copy(alpha = 0.05f), true)
