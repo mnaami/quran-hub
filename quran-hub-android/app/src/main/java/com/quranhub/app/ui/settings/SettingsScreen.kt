@@ -63,27 +63,50 @@ import androidx.compose.material3.Switch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 
 /** Settings › topics. Null is the root list. */
 private enum class Topic { Mushaf, Appearance, Reading, Recitation, Numbers, Downloads, Sources }
 
-/** Settings: a short index of topics, each showing its current value; details are one level down. */
+/** Settings: a short index of topics, each showing its current value; details are one level down.
+ *  Drawn like iOS grouped lists (same look as the iPhone app), not Material lists. */
 @Composable
 fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val packs = remember { PackManager.get(context) }
     var topic by rememberSaveable { mutableStateOf<Topic?>(null) }
+    val colors = groupedColors()
     when (topic) {
-        null -> SettingsRoot(state, onOpen = { topic = it }, modifier = modifier)
+        null -> SettingsRoot(state, onOpen = { topic = it }, modifier = modifier.background(colors.background))
         Topic.Downloads -> DownloadsScreen(packs, onBack = { topic = null }, modifier = modifier)
         Topic.Sources -> SourcesScreen(onBack = { topic = null }, modifier = modifier)
         else -> {
             val current = topic!!
             BackHandler { topic = null }
-            Column(modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { topic = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                    Text(stringResource(current.title), style = MaterialTheme.typography.headlineMedium)
+            Column(modifier.fillMaxSize().background(colors.background)) {
+                Box(Modifier.fillMaxWidth().height(52.dp)) {
+                    Row(
+                        Modifier.align(Alignment.CenterStart).clickable { topic = null }.padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBackIos, stringResource(R.string.back),
+                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Text(stringResource(R.string.tab_settings), color = MaterialTheme.colorScheme.primary, fontSize = 17.sp)
+                    }
+                    Text(stringResource(current.title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.align(Alignment.Center))
                 }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                     when (current) {
@@ -114,8 +137,8 @@ private val Topic.title: Int get() = when (this) {
 private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = 20.dp, bottom = 16.dp))
+        Text(stringResource(R.string.tab_settings), fontSize = 34.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 12.dp))
         Group {
             TopicRow(Icons.Outlined.MenuBook, Tint.Mushaf, R.string.mushaf, stringResource(riwayahName(state.riwayah))) { onOpen(Topic.Mushaf) }
             val paper = stringResource(pageThemeName(state.pageTheme))
@@ -131,7 +154,7 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
                 DigitStyle.Western -> "123"
             }) { onOpen(Topic.Numbers) }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(32.dp))
         Group {
             TopicRow(Icons.Outlined.Download, Tint.Downloads, R.string.downloads, null) { onOpen(Topic.Downloads) }
             TopicRow(Icons.Outlined.Language, Tint.Language, R.string.language, languageName(context)) { openLanguageSettings(context) }
@@ -154,67 +177,108 @@ private object Tint {
     val Sources = Color(0xFF6B726F)
 }
 
-/** A rounded group of rows, like the grouped lists in Android 16 Settings. */
+/** iOS grouped-list colours (systemGroupedBackground and friends). */
+private class GroupedColors(val background: Color, val card: Color, val separator: Color, val secondary: Color, val switchOff: Color)
+
 @Composable
-private fun Group(content: @Composable () -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 4.dp)) { content() }
+private fun groupedColors(): GroupedColors =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+        GroupedColors(Color.Black, Color(0xFF1C1C1E), Color(0x73545458), Color(0xFF8D8D93), Color(0x52787880))
+    } else {
+        GroupedColors(Color(0xFFF2F2F7), Color.White, Color(0x2E3C3C43), Color(0xFF8A8A8E), Color(0x29787880))
+    }
+
+/** Rows of one group: each row after the first draws a hairline above itself. */
+private class GroupScope(val colors: GroupedColors) {
+    private var rows = 0
+    fun nextIsFirst(): Boolean = rows++ == 0
+}
+
+@Composable
+private fun Group(content: @Composable GroupScope.() -> Unit) {
+    val colors = groupedColors()
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(colors.card)) {
+        GroupScope(colors).content()
+    }
+}
+
+/** Hairline above a row, inset to where the row's text starts. */
+@Composable
+private fun GroupScope.Separator(inset: Dp) {
+    if (!nextIsFirst()) {
+        Box(Modifier.fillMaxWidth().padding(start = inset).height(0.5.dp).background(colors.separator))
     }
 }
 
 @Composable
-private fun TopicRow(icon: ImageVector, tint: Color, title: Int, value: String?, onClick: () -> Unit) {
+private fun GroupScope.TopicRow(icon: ImageVector, tint: Color, title: Int, value: String?, onClick: () -> Unit) {
+    Separator(57.dp)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp).background(tint, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(29.dp).background(tint, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
         }
-        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
-            if (value != null) {
-                Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
+        Text(stringResource(title), fontSize = 17.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
+        if (value != null) {
+            Text(value, fontSize = 17.sp, color = colors.secondary, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.secondary.copy(alpha = 0.7f),
+            modifier = Modifier.padding(start = 4.dp).size(22.dp))
     }
 }
 
 @Composable
 private fun Header(text: Int) {
-    Text(stringResource(text), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
+    Text(stringResource(text).uppercase(), fontSize = 13.sp, color = groupedColors().secondary, letterSpacing = 0.2.sp,
+        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 7.dp))
 }
 
 @Composable
 private fun Footer(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+    Text(text, fontSize = 13.sp, lineHeight = 17.sp, color = groupedColors().secondary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp))
 }
 
 @Composable
-private fun SwitchRow(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun GroupScope.SwitchRow(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Separator(16.dp)
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked, onCheckedChange = null)
+        Text(stringResource(label), Modifier.weight(1f).padding(end = 12.dp), fontSize = 17.sp)
+        IosSwitch(checked, colors)
+    }
+}
+
+/** The iOS switch: 51×31 track, white knob that slides across. */
+@Composable
+private fun IosSwitch(checked: Boolean, colors: GroupedColors) {
+    val offset by animateDpAsState(if (checked) 20.dp else 0.dp, label = "knob")
+    val track by animateColorAsState(if (checked) MaterialTheme.colorScheme.primary else colors.switchOff, label = "track")
+    Box(Modifier.size(51.dp, 31.dp).background(track, CircleShape).padding(2.dp)) {
+        Box(Modifier.offset(x = offset).size(27.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape))
     }
 }
 
 @Composable
-private fun <T> ChoiceRows(options: List<Triple<T, String, String?>>, selected: T, onSelect: (T) -> Unit) {
+private fun <T> GroupScope.ChoiceRows(options: List<Triple<T, String, String?>>, selected: T, onSelect: (T) -> Unit) {
     options.forEach { (value, label, sub) ->
+        Separator(16.dp)
         Row(
-            Modifier.fillMaxWidth().selectable(selected == value, role = Role.RadioButton) { onSelect(value) }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected == value, role = Role.RadioButton) { onSelect(value) }
+                .padding(horizontal = 16.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RadioButton(selected = selected == value, onClick = null)
-            Column(Modifier.padding(start = 16.dp)) {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
-                if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f)) {
+                Text(label, fontSize = 17.sp)
+                if (sub != null) Text(sub, fontSize = 13.sp, color = colors.secondary)
+            }
+            if (selected == value) {
+                Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -240,7 +304,7 @@ private fun AppearancePage(state: AppState) {
             state.theme, state::updateTheme)
     }
     Header(R.string.settings_paper)
-    Group { Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) { PageThemeSwatches(state.pageTheme, state::updatePageTheme) } }
+    Group { Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) { PageThemeSwatches(state.pageTheme, state::updatePageTheme) } }
 }
 
 @Composable
