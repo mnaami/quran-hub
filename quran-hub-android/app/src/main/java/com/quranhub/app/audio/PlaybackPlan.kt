@@ -38,6 +38,8 @@ data class RepeatOptions(
     val ayahTimes: Int = 1,
     val range: Pair<AyahRef, AyahRef>? = null,
     val rangeTimes: Int = 1,
+    /** The range was chosen as "this page" (a one-page surah's range is also "this surah"). */
+    val rangeIsPage: Boolean = false,
 ) {
     companion object { const val FOREVER = Int.MAX_VALUE }
 }

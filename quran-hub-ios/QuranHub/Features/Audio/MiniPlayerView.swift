@@ -244,11 +244,13 @@ struct RecitationOptionsView: View {
     private var rangeChoice: Binding<RangeChoice> {
         Binding {
             guard let range = player.options.range else { return .none }
+            if player.options.rangeIsPage, range == currentPageRange { return .page }
             let surah = range.lowerBound.surah
             if surah == range.upperBound.surah, range.lowerBound.ayah == 1, range.upperBound.ayah == versesCount(surah) { return .surah }
-            return range == currentPageRange ? .page : .custom
+            return .custom
         } set: { choice in
             guard let ayah = player.currentAyah else { return }
+            player.options.rangeIsPage = choice == .page
             switch choice {
             case .none: player.options.range = nil
             case .page: player.options.range = currentPageRange

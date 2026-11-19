@@ -42,6 +42,8 @@ struct RepeatOptions: Hashable, Codable {
     var range: ClosedRange<AyahRef>?
     /// Times the range is played (`.max` = forever). Ignored without a range.
     var rangeTimes = 1
+    /// The range was chosen as "this page" (a one-page surah's range is also "this surah").
+    var rangeIsPage = false
 
     static let forever = Int.max
 }

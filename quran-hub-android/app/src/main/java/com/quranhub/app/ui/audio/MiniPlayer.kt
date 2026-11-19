@@ -178,9 +178,9 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
     // The ayat of the page the playing ayah is on.
     val pageRange = if (store != null && current != null) store.pageOf(current)?.let { pageRange(it, store) } else null
     val range = options.range
-    val isSurah = range != null && range.first.surah == range.second.surah && range.first.ayah == 1 &&
+    val isPage = range != null && range == pageRange && options.rangeIsPage
+    val isSurah = range != null && !isPage && range.first.surah == range.second.surah && range.first.ayah == 1 &&
         range.second.ayah == count(range.first.surah)
-    val isPage = range != null && !isSurah && range == pageRange
     val isCustom = range != null && !isSurah && !isPage
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -225,17 +225,17 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
 
             Header(R.string.repeat_range)
             Row(Modifier.fillMaxWidth().horizontalScrollCompat(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(options.range == null, { RecitationController.changeOptions(options.copy(range = null)) },
+                FilterChip(options.range == null, { RecitationController.changeOptions(options.copy(range = null, rangeIsPage = false)) },
                     { Text(stringResource(R.string.off)) })
                 if (pageRange != null) {
-                    FilterChip(isPage, { RecitationController.changeOptions(options.copy(range = pageRange)) },
+                    FilterChip(isPage, { RecitationController.changeOptions(options.copy(range = pageRange, rangeIsPage = true)) },
                         { Text(stringResource(R.string.this_page)) })
                 }
                 FilterChip(
                     isSurah,
                     {
                         current?.let {
-                            RecitationController.changeOptions(options.copy(range = AyahRef(it.surah, 1) to AyahRef(it.surah, count(it.surah))))
+                            RecitationController.changeOptions(options.copy(range = AyahRef(it.surah, 1) to AyahRef(it.surah, count(it.surah)), rangeIsPage = false))
                         }
                     },
                     { Text(stringResource(R.string.this_surah)) },
@@ -244,7 +244,7 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
                     isCustom,
                     {
                         current?.let {
-                            RecitationController.changeOptions(options.copy(range = it to AyahRef(it.surah, minOf(it.ayah + 4, count(it.surah)))))
+                            RecitationController.changeOptions(options.copy(range = it to AyahRef(it.surah, minOf(it.ayah + 4, count(it.surah))), rangeIsPage = false))
                         }
                     },
                     { Text(stringResource(R.string.custom)) },
