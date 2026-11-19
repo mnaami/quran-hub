@@ -96,6 +96,7 @@ fun QuranHubApp() {
                 if (intent?.getBooleanExtra("debug.showChrome", false) == true) it.readerChrome = true
                 // `--ez debug.settings true` opens the Settings tab.
                 if (intent?.hasExtra("debug.settings") == true) it.tab = Tab.Settings
+                if (intent?.hasExtra("debug.index") == true) it.tab = Tab.Index
             }
             if (BuildConfig.DEBUG && intent?.hasExtra("debug.scrubPreview") == true) {
                 it.debugScrubPreview = intent.getIntExtra("debug.scrubPreview", 0).takeIf { p -> p > 0 }
