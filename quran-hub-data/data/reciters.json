@@ -429,6 +429,301 @@
         }
       },
       "excluded": "2026-11-19: removed from the apps at Mohammed's request. mp3quran's ayah timings (read 134, the only per-ayah timings found online) are cut on the Hafs count in 58 surahs, so the reader cannot highlight or follow the Warsh text there."
+    },
+    {
+      "id": "shuraim",
+      "name_en": "Saud Al-Shuraim",
+      "name_ar": "سعود الشريم",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "Imam of Masjid al-Haram. Folder also has extra files 012112-012116 and 091016 beyond the Hafs count (ignored).",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "budair",
+      "name_en": "Salah Al-Budair",
+      "name_ar": "صلاح البدير",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Salah_Al_Budair_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "Imam of Masjid an-Nabawi (formerly Masjid al-Haram).",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "juhany",
+      "name_en": "Abdullah Awad Al-Juhany",
+      "name_ar": "عبدالله عواد الجهني",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Abdullaah_3awwaad_Al-Juhaynee_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "Imam of Masjid al-Haram.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "hudhaify",
+      "name_en": "Ali Al-Hudhaify",
+      "name_ar": "علي بن عبدالرحمن الحذيفي",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Hudhaify_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "Imam of Masjid an-Nabawi.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "qasim",
+      "name_en": "Abdulmohsen Al-Qasim",
+      "name_ar": "عبدالمحسن القاسم",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Muhsin_Al_Qasim_192kbps/",
+      "bitrate_kbps": 192,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "Imam of Masjid an-Nabawi.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "ayyub",
+      "name_en": "Muhammad Ayyub",
+      "name_ar": "محمد أيوب",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "Former imam of Masjid an-Nabawi.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "ali_jaber",
+      "name_en": "Ali Jaber",
+      "name_ar": "علي جابر",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Ali_Jaber_64kbps/",
+      "bitrate_kbps": 64,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "Former imam of Masjid al-Haram. Only a 64 kbps folder on everyayah (mp3quran's is 320 kbps, ~250 MB for al-Baqarah).",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "thubaiti",
+      "name_en": "Abdulbari Al-Thubaiti",
+      "name_ar": "عبدالباري الثبيتي",
+      "riwayah": "hafs",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/abdulbari-thubaiti/r1/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSS.mp3",
+      "numbering": "hafs",
+      "note": "Imam of Masjid an-Nabawi.",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 49,
+        "file": "data/timings/thubaiti.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "HTTP HEAD; first frame of 002.mp3 is CBR (no Xing/VBRI header)",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "buaijan",
+      "name_en": "Abdullah Al-Buaijan",
+      "name_ar": "عبدالله البعيجان",
+      "riwayah": "hafs",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/abdullah-buaijan/r1/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSS.mp3",
+      "numbering": "hafs",
+      "note": "Imam of Masjid an-Nabawi.",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 58,
+        "file": "data/timings/buaijan.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "HTTP HEAD; first frame of 002.mp3 is CBR (no Xing/VBRI header)",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "khayyat",
+      "name_en": "Abdullah Khayyat",
+      "name_ar": "عبدالله خياط",
+      "riwayah": "hafs",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/abdullah-khayyat/r1/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSS.mp3",
+      "numbering": "hafs",
+      "note": "Former imam of Masjid al-Haram.",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 61,
+        "file": "data/timings/khayyat.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "HTTP HEAD; first frame of 002.mp3 is CBR (no Xing/VBRI header)",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "akhdar",
+      "name_en": "Ibrahim Al-Akhdar",
+      "name_ar": "إبراهيم الأخضر",
+      "riwayah": "hafs",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/ibrahim-akhdar/r1/",
+      "bitrate_kbps": 80,
+      "file_pattern": "SSS.mp3",
+      "numbering": "hafs",
+      "note": "Former imam of Masjid an-Nabawi.",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 1,
+        "file": "data/timings/akhdar.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "HTTP HEAD; first frame of 002.mp3 is CBR (no Xing/VBRI header)",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
     }
   ]
 }

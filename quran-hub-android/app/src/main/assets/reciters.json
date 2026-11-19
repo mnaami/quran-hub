@@ -155,6 +155,116 @@
    "bitrate_kbps": 64,
    "mode": "surah",
    "basmala_file": null
+  },
+  {
+   "id": "shuraim",
+   "name_en": "Saud Al-Shuraim",
+   "name_ar": "سعود الشريم",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/",
+   "bitrate_kbps": 128,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "budair",
+   "name_en": "Salah Al-Budair",
+   "name_ar": "صلاح البدير",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Salah_Al_Budair_128kbps/",
+   "bitrate_kbps": 128,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "juhany",
+   "name_en": "Abdullah Awad Al-Juhany",
+   "name_ar": "عبدالله عواد الجهني",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Abdullaah_3awwaad_Al-Juhaynee_128kbps/",
+   "bitrate_kbps": 128,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "hudhaify",
+   "name_en": "Ali Al-Hudhaify",
+   "name_ar": "علي بن عبدالرحمن الحذيفي",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Hudhaify_128kbps/",
+   "bitrate_kbps": 128,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "qasim",
+   "name_en": "Abdulmohsen Al-Qasim",
+   "name_ar": "عبدالمحسن القاسم",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Muhsin_Al_Qasim_192kbps/",
+   "bitrate_kbps": 192,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "ayyub",
+   "name_en": "Muhammad Ayyub",
+   "name_ar": "محمد أيوب",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/",
+   "bitrate_kbps": 128,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "ali_jaber",
+   "name_en": "Ali Jaber",
+   "name_ar": "علي جابر",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Ali_Jaber_64kbps/",
+   "bitrate_kbps": 64,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "thubaiti",
+   "name_en": "Abdulbari Al-Thubaiti",
+   "name_ar": "عبدالباري الثبيتي",
+   "riwayah": "hafs",
+   "base_url": "https://cdn.mp3quran.net/audio/abdulbari-thubaiti/r1/",
+   "bitrate_kbps": 128,
+   "mode": "surah",
+   "basmala_file": null
+  },
+  {
+   "id": "buaijan",
+   "name_en": "Abdullah Al-Buaijan",
+   "name_ar": "عبدالله البعيجان",
+   "riwayah": "hafs",
+   "base_url": "https://cdn.mp3quran.net/audio/abdullah-buaijan/r1/",
+   "bitrate_kbps": 128,
+   "mode": "surah",
+   "basmala_file": null
+  },
+  {
+   "id": "khayyat",
+   "name_en": "Abdullah Khayyat",
+   "name_ar": "عبدالله خياط",
+   "riwayah": "hafs",
+   "base_url": "https://cdn.mp3quran.net/audio/abdullah-khayyat/r1/",
+   "bitrate_kbps": 128,
+   "mode": "surah",
+   "basmala_file": null
+  },
+  {
+   "id": "akhdar",
+   "name_en": "Ibrahim Al-Akhdar",
+   "name_ar": "إبراهيم الأخضر",
+   "riwayah": "hafs",
+   "base_url": "https://cdn.mp3quran.net/audio/ibrahim-akhdar/r1/",
+   "bitrate_kbps": 80,
+   "mode": "surah",
+   "basmala_file": null
   }
  ]
 }
