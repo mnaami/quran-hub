@@ -152,18 +152,20 @@ private struct TafsirPanel: View {
         let _ = packs.revision
         if let entry = TafsirStore.shared.entry(book, ayah: ayah) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 10) {
                     if entry.isGroup {
                         Text("Ayahs \(entry.firstAyah)–\(entry.lastAyah), explained together")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    Text(entry.attributed(quote: quoteStyle))
-                        .font(.system(.body))
-                        .lineSpacing(7)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
+                    ForEach(Array(entry.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                        Text(TafsirEntry.attributed(paragraph, quote: quoteStyle))
+                            .font(.system(.body))
+                            .lineSpacing(7)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
                     Text(verbatim: "\(book.name) · \(book.author)")
                         .font(.caption)
                         .foregroundStyle(.tertiary)

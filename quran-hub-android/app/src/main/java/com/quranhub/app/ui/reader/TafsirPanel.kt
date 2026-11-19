@@ -143,22 +143,29 @@ private fun BookChips(selected: TafsirBook, onSelect: (TafsirBook) -> Unit) {
 @Composable
 private fun EntryText(book: TafsirBook, entry: TafsirEntry) {
     val quote = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-    val text = remember(entry, quote) { styled(entry.text, quote) }
+    // Paragraphs in a lazy list: Ibn Kathir runs to 100,000 characters for an ayah.
+    val paragraphs = remember(entry, quote) { entry.text.split('\n').map { styled(it, quote) } }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(remember(book, entry) { androidx.compose.foundation.ScrollState(0) })
-                .padding(vertical = 14.dp),
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.fillMaxSize(),
+            state = remember(book, entry) { androidx.compose.foundation.lazy.LazyListState() },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (entry.isGroup) {
+            if (entry.isGroup) item {
                 Text(stringResource(R.string.ayahs_explained_together, entry.firstAyah, entry.lastAyah),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            SelectionContainer {
-                Text(text, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 30.sp), textAlign = TextAlign.Start)
+            items(paragraphs.size) { i ->
+                SelectionContainer {
+                    Text(paragraphs[i], style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 30.sp),
+                        textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                }
             }
-            Text("${book.name} · ${book.author}", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline)
+            item {
+                Text("${book.name} · ${book.author}", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline)
+            }
         }
     }
 }

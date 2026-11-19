@@ -35,15 +35,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DUMPS = "https://quranpedia.net/dumps/"
 
-# Ibn Kathir (book 136) is left out: Quranpedia maps it by printed page, so an
-# ayah's text starts and ends mid-discussion. It needs splitting at the ayah
-# headings before it can ship.
+# Ibn Kathir and Al-Baghawi: Quranpedia maps them by printed page, so they are
+# re-split at their own numbered ayah headings (split="headings").
 # app id -> Quranpedia book id, display names (credits on Settings > Sources)
 BOOKS = [
     dict(id="muyassar", book=2012, name="التفسير الميسر", nameEn="Al-Muyassar",
          author="نخبة من العلماء، مجمع الملك فهد لطباعة المصحف الشريف", authorEn="King Fahd Glorious Quran Printing Complex"),
     dict(id="saadi", book=3, name="تفسير السعدي", nameEn="As-Sa'di",
          author="عبد الرحمن بن ناصر السعدي", authorEn="Abd al-Rahman al-Sa'di"),
+    dict(id="ibnkathir", book=136, split="headings", name="تفسير ابن كثير", nameEn="Ibn Kathir",
+         author="إسماعيل بن عمر بن كثير", authorEn="Ibn Kathir"),
+    dict(id="baghawi", book=2, split="headings", name="تفسير البغوي", nameEn="Al-Baghawi",
+         author="الحسين بن مسعود البغوي", authorEn="Al-Husayn ibn Mas'ud al-Baghawi"),
     dict(id="jalalayn", book=272, name="تفسير الجلالين", nameEn="Al-Jalalayn",
          author="جلال الدين المحلي وجلال الدين السيوطي", authorEn="Al-Mahalli and Al-Suyuti"),
 ]
@@ -66,7 +69,8 @@ def clean(raw: str) -> str:
     s = re.sub(r"<[^>]+>", "", s)
     s = html.unescape(s)
     s = re.sub(r"-\[[\d٠-٩]+\]-", "", s)                                          # printed page markers
-    s = re.sub(r"\{([^{}]*[\u0621-\u064A][^{}]*)\}", r"﴿\1﴾", s)                 # Quran quotes in braces
+    s = re.sub(r"\{([^{}\n]{1,400})\}",                                                # Quran quotes in braces
+               lambda m: f"﴿{m.group(1)}﴾" if re.search("[\u0621-\u064A]", m.group(1)) else m.group(0), s)
     s = re.sub(r"[ \t ]+", " ", s)
     lines = [line.strip() for line in s.split("\n")]
     s = "\n".join(l for l in lines if not re.fullmatch(r"[\d٠-٩\s\-–]*", l))  # page-number debris ("٤ -")
@@ -104,8 +108,82 @@ def load_dump(path: Path) -> dict[tuple[int, int], str]:
     return texts
 
 
+def _loose(word: str) -> str:
+    """Regex for an Arabic word with any harakat."""
+    return "".join(re.escape(ch) + "[\u064B-\u0652\u0670]*" for ch in word)
+
+
+# A surah's title line: "تفسير سورة آل عمران" (Ibn Kathir), "سورة آل عمران" (Al-Baghawi).
+SURAH_TITLE = re.compile(r"(?m)^(?:" + _loose("تفسير") + r"\s+)?" + _loose("سور") + "[\u0629\u0647]")
+HEADING = re.compile(r"﴿([^﴿﴾]*)﴾")
+AYAH_NUMBER = re.compile(r"\(\s*([٠-٩\d]+)\s*\)")
+
+
+def load_by_headings(path: Path) -> dict[tuple[int, int], str]:
+    """For books Quranpedia maps by printed page (Ibn Kathir, Al-Baghawi): an ayah's
+    pages start and end mid-discussion. Join each surah's pages in order and cut
+    at the book's own ayah headings, quotes that carry ayah numbers: ﴿... (٦) ... (٧)﴾.
+    The text from one heading to the next explains the ayahs it numbers."""
+    data = json.load(gzip.open(path))
+    by_surah: dict[int, list[str]] = {}
+    seen: set[str] = set()
+    entries = sorted(data["ayahs"], key=lambda e: (e["surah"], e["ayah"]))
+
+    def place(c: dict) -> tuple[int, int] | None:
+        if c.get("page") is None:
+            return None
+        return int(re.sub(r"\D", "", str(c.get("part", ""))) or 0), int(c["page"])
+
+    # Pages before the tafsir of Al-Fatiha (the editor's introduction) are filed under the last surah.
+    start = next((p for e in entries for c in e["content"] if (p := place(c))), (0, 0))
+    for e in entries:
+        for c in e["content"]:
+            raw = c["text"].strip()
+            if raw in seen:
+                continue
+            seen.add(raw)
+            if (here := place(c)) is not None and here < start:
+                continue
+            by_surah.setdefault(e["surah"], []).append(re.sub(r"\s*[\d٠-٩]+\s*-\s*$", "", raw))
+    texts: dict[tuple[int, int], str] = {}
+    carry = ""  # the next surah's opening found at the end of a surah's last page
+    for surah in sorted(by_surah):
+        stream = carry + clean("\n".join(by_surah[surah]))
+        carry = ""
+        count = AYAH_COUNTS[surah - 1]
+        cuts: list[tuple[int, int, int]] = []  # (position, first ayah, last ayah)
+        last = 0
+        for m in HEADING.finditer(stream):
+            numbers = [int(n.translate(ARABIC_DIGITS)) for n in AYAH_NUMBER.findall(m.group(1))]
+            if not numbers or not (last < numbers[0] <= min(last + 3, count)):
+                continue
+            top = max(n for n in numbers if n <= count)
+            cuts.append((m.start(), numbers[0], top))
+            last = top
+        if not cuts:
+            continue
+        # A page can hold the end of this surah and the title of the next: move that on.
+        title = SURAH_TITLE.search(stream, cuts[-1][0])
+        if title and surah < 114:
+            carry, stream = stream[title.start():].lstrip() + "\n", stream[:title.start()]
+        for i, (start, first, top) in enumerate(cuts):
+            end = cuts[i + 1][0] if i + 1 < len(cuts) else len(stream)
+            begin = 0 if i == 0 else start  # the surah's introduction goes with its first ayahs
+            text = stream[begin:end].strip()
+            # ayahs a heading skipped belong to the group before the next heading
+            stop = (cuts[i + 1][1] - 1) if i + 1 < len(cuts) else count
+            for ayah in range(1 if i == 0 else first, stop + 1):
+                texts[(surah, ayah)] = text
+    return texts
+
+
 def build(book: dict, dump: Path, out: Path, version: str) -> None:
     texts = load_dump(dump)
+    if book.get("split") == "headings":
+        split = load_by_headings(dump)
+        # surahs where no heading was found keep Quranpedia's own (page-based) mapping
+        done = {surah for surah, _ in split}
+        texts = {k: v for k, v in texts.items() if k[0] not in done} | split
     target = out / f"tafsir-{book['id']}.db"
     target.unlink(missing_ok=True)
     con = sqlite3.connect(target)
@@ -126,7 +204,7 @@ def build(book: dict, dump: Path, out: Path, version: str) -> None:
                     continue  # nothing before it in this surah
                 last[2] = ayah
             else:
-                text = own_part(text, ayah)
+                text = own_part(text, ayah) if book.get("split") != "headings" else text
             if text is None:
                 pass
             elif last is not None and last[3] == text and last[2] == ayah - 1:
