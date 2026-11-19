@@ -226,6 +226,8 @@ many surahs that is.
 | saayed_warsh | Mohammad Saayed / محمد سايد | Warsh | 134 | `muhammad-saayed/r1` | 128 | **50 surahs differ** | **8 more on Kufi boundaries** | **56** |
 | ghamdi | Saad Al-Ghamdi / سعد الغامدي | Hafs | 30 | `saad-ghamdi/r1` | 96 | 114/114 match | ok | 114 |
 
+**Removed from the apps on 2026-11-19** (no Madani-count timings exist for him anywhere: mp3quran is the only per-ayah timing source; EveryAyah, Quran.com, QuranicAudio and alquran.cloud don't carry him).
+
 **Mohammad Saayed's timings are cut on Hafs/Kufi ayah boundaries** even though he recites Warsh:
 the timed counts equal the Hafs counts in every surah, and differ from our Warsh text in the
 50 surahs where the two counts differ (2, 4, 5, 6, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 22, 23,

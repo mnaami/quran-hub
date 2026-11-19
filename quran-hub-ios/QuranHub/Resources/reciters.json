@@ -155,16 +155,6 @@
    "bitrate_kbps": 64,
    "mode": "surah",
    "basmala_file": null
-  },
-  {
-   "id": "saayed_warsh",
-   "name_en": "Mohammad Saayed (Warsh)",
-   "name_ar": "محمد سايد - ورش",
-   "riwayah": "warsh",
-   "base_url": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/",
-   "bitrate_kbps": 128,
-   "mode": "surah",
-   "basmala_file": null
   }
  ]
 }
