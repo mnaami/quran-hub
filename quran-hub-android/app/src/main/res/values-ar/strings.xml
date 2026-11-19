@@ -181,4 +181,5 @@
     <string name="settings_follows_language">حسب لغة التطبيق</string>
     <string name="settings_numbers_footer">أرقام التطبيق مثل رقم الصفحة والجزء. أرقام الآيات من خط المصحف.</string>
     <string name="riwayah">الرواية</string>
+    <string name="settings_appearance">المظهر</string>
 </resources>

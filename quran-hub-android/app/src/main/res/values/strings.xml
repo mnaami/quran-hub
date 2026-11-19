@@ -165,4 +165,5 @@
     <string name="settings_follows_language">Follows the app language</string>
     <string name="settings_numbers_footer">Numbers drawn by the app, such as page and juz. Ayah markers come from the Mushaf font.</string>
     <string name="riwayah">Riwayah</string>
+    <string name="settings_appearance">Appearance</string>
 </resources>

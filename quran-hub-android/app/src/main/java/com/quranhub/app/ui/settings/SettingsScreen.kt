@@ -71,13 +71,7 @@ private enum class Topic { Mushaf, Appearance, Reading, Recitation, Numbers, Dow
 fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val packs = remember { PackManager.get(context) }
-    // `--es debug.settingsPage Appearance` opens a topic (screenshots / UI checks).
-    var topic by rememberSaveable {
-        mutableStateOf(
-            (context as? android.app.Activity)?.intent?.getStringExtra("debug.settingsPage")
-                ?.let { name -> Topic.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
-        )
-    }
+    var topic by rememberSaveable { mutableStateOf<Topic?>(null) }
     when (topic) {
         null -> SettingsRoot(state, onOpen = { topic = it }, modifier = modifier)
         Topic.Downloads -> DownloadsScreen(packs, onBack = { topic = null }, modifier = modifier)
@@ -106,7 +100,7 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
 
 private val Topic.title: Int get() = when (this) {
     Topic.Mushaf -> R.string.mushaf
-    Topic.Appearance -> R.string.theme
+    Topic.Appearance -> R.string.settings_appearance
     Topic.Reading -> R.string.reading
     Topic.Recitation -> R.string.recitation
     Topic.Numbers -> R.string.numbers
@@ -122,7 +116,7 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
         Group {
             TopicRow(Icons.Outlined.MenuBook, Tint.Mushaf, R.string.mushaf, stringResource(riwayahName(state.riwayah))) { onOpen(Topic.Mushaf) }
             val paper = stringResource(pageThemeName(state.pageTheme))
-            TopicRow(Icons.Outlined.Contrast, Tint.Appearance, R.string.theme,
+            TopicRow(Icons.Outlined.Contrast, Tint.Appearance, R.string.settings_appearance,
                 if (state.theme == ThemeChoice.System) paper else paper + " · " + stringResource(themeName(state.theme))) { onOpen(Topic.Appearance) }
             TopicRow(Icons.Outlined.Article, Tint.Reading, R.string.reading,
                 stringResource(if (state.keepScreenOn) R.string.settings_on else R.string.off)) { onOpen(Topic.Reading) }

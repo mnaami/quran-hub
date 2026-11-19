@@ -84,8 +84,8 @@ fun QuranHubApp() {
                 intent?.getStringExtra("debug.theme")?.let { n -> ThemeChoice.entries.firstOrNull { e -> e.name == n }?.let(it::updateTheme) }
                 intent?.getStringExtra("debug.pageTheme")?.let { n -> PageTheme.entries.firstOrNull { e -> e.name == n }?.let(it::updatePageTheme) }
                 if (intent?.getBooleanExtra("debug.showChrome", false) == true) it.readerChrome = true
-                // `--es debug.settingsPage Root` (or a topic, e.g. Appearance) opens Settings.
-                if (intent?.hasExtra("debug.settingsPage") == true) it.tab = Tab.Settings
+                // `--ez debug.settings true` opens the Settings tab.
+                if (intent?.hasExtra("debug.settings") == true) it.tab = Tab.Settings
             }
             if (BuildConfig.DEBUG && intent?.hasExtra("debug.scrubPreview") == true) {
                 it.debugScrubPreview = intent.getIntExtra("debug.scrubPreview", 0).takeIf { p -> p > 0 }
