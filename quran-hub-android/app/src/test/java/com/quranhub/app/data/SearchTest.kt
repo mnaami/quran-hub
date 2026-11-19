@@ -10,7 +10,7 @@ import java.io.File
 
 class SearchTest {
     private val hafs by lazy { LayoutStore(JdbcSqlDb(File("src/main/assets/devpack/hafs_layout_sample.db"))) }
-    private val warsh by lazy { WarshStore(JdbcSqlDb(File("src/main/assets/devpack/warsh_text_sample.db"))) }
+    private val warsh by lazy { LayoutStore(JdbcSqlDb(File("src/main/assets/devpack/warsh_layout_sample.db")), Riwayah.Warsh) }
 
     @Test
     fun normalizationMatchesThePipeline() {

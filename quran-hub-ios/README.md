@@ -45,7 +45,7 @@ see `QuranHub/Resources/DevPack/README.md`.
 ```
 QuranHub/
   App/         App entry point, tab navigation, Router (shared navigation state)
-  Core/        Models, AppSettings, LayoutStore / WarshStore (SQLite), PageFontLoader
+  Core/        Models, AppSettings, LayoutStore (SQLite, Hafs and Warsh), PageFontLoader
     Packs/     PackManager (downloads), PackStorage (install, sha256), ZipArchive
   Features/
     Reader/    Full-screen mushaf reader (right-to-left paging) and page view

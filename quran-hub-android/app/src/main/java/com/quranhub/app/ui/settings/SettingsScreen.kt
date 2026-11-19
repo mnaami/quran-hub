@@ -33,6 +33,7 @@ import com.quranhub.app.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,14 +56,18 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
         DownloadsScreen(packs, onBack = { showsDownloads = false }, modifier = modifier)
         return
     }
+    var showsSources by rememberSaveable { mutableStateOf(false) }
+    if (showsSources) {
+        SourcesScreen(onBack = { showsSources = false }, modifier = modifier)
+        return
+    }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
         Section(R.string.mushaf)
         Choices(listOf(Riwayah.Hafs to R.string.hafs, Riwayah.Warsh to R.string.warsh), state.riwayah, state::updateRiwayah)
         if (state.riwayah == Riwayah.Warsh) {
-            Text(stringResource(R.string.warsh_dev_note), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            KfgqpcCredit(Modifier.padding(top = 4.dp))
         }
         Row(
             Modifier.fillMaxWidth().clickable { showsDownloads = true }.padding(vertical = 14.dp),
@@ -132,6 +137,14 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
         )
         Text(stringResource(R.string.language_footer), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 16.dp).clickable { showsSources = true }.padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.sources), modifier = Modifier.weight(1f).padding(start = 16.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

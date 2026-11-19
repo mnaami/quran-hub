@@ -8,7 +8,6 @@
     <string name="hafs">Hafs</string>
     <string name="warsh">Warsh</string>
     <string name="mushaf">Mushaf</string>
-    <string name="warsh_dev_note">Warsh is a development preview: line breaks inside an ayah are approximate, and the text and font are not yet licensed for release.</string>
     <string name="page">Page</string>
     <string name="page_n">Page %1$d</string>
     <string name="page_of">Page %1$d of %2$d</string>
@@ -156,4 +155,6 @@
     <string name="page_night">Night</string>
     <string name="page_black">Black</string>
     <string name="lock_portrait">Lock portrait</string>
+    <string name="sources">Sources</string>
+    <string name="warsh_mushaf">Warsh mushaf</string>
 </resources>

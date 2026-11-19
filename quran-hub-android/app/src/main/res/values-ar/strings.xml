@@ -8,7 +8,6 @@
     <string name="hafs">حفص</string>
     <string name="warsh">ورش</string>
     <string name="mushaf">المصحف</string>
-    <string name="warsh_dev_note">رواية ورش نسخة تجريبية: تقسيم الأسطر داخل الآية تقريبي، والنص والخط غير مرخّصين للنشر بعد.</string>
     <string name="page">الصفحة</string>
     <string name="page_n">صفحة %1$d</string>
     <string name="page_of">صفحة %1$d من %2$d</string>
@@ -172,4 +171,6 @@
     <string name="page_night">ليلي</string>
     <string name="page_black">أسود</string>
     <string name="lock_portrait">تثبيت الوضع العمودي</string>
+    <string name="sources">المصادر</string>
+    <string name="warsh_mushaf">مصحف ورش</string>
 </resources>

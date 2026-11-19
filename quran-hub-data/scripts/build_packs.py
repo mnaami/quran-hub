@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build versioned, downloadable resource packs + manifest.json from out/.
 
-DEV/PROTOTYPE ONLY: the Hafs (Quran.com / QPC) and Warsh (KFGQPC) data is not
-licensed for distribution. Packs are for local testing against
-quran-hub-server's dev server. Do not upload them anywhere public.
+DEV/PROTOTYPE ONLY: the Hafs (Quran.com / QPC) data is not licensed for
+distribution. Warsh (KFGQPC, official files) is used with KFGQPC's permission
+(docs/warsh-sources.md). Packs are for local testing against quran-hub-server's
+dev server. Do not upload them anywhere public.
 
 Usage:
     /usr/bin/python3 scripts/build_packs.py                     # -> ../quran-hub-server/public
@@ -18,7 +19,9 @@ Packs (each a deterministic zip; files at the zip root):
     core              shared fonts (surah-name calligraphy)
     hafs-layout       hafs_layout.db (pages, words, surahs, juz, rub) - also feeds the index
     hafs-fonts-NN     QPC V2 page fonts for juz NN (pages by juz start), NN = 01..30
-    warsh-text        warsh_text.db (HarfBuzz-shaped) + KFGQPC Warsh font
+    warsh-layout      warsh_layout.db (build_warsh_layout.py) + QCF4_Warsh_01_W (pages 1-14 and
+                      every basmalah) + QCF4_QBSML (surah names)
+    warsh-fonts-NN    QCF4_Warsh_NN_W.ttf, NN = 02..50 (pages from page_fonts)
 
 manifest.json (schemaVersion 1):
     {"schemaVersion": 1, "generatedAt": ..., "minAppVersion": "0.1.0",
@@ -68,6 +71,12 @@ def juz_ranges(db: Path) -> list[tuple[int, int, int]]:
     return [(i + 1, s, (starts[i + 1] - 1) if i + 1 < 30 else 604) for i, s in enumerate(starts)]
 
 
+def warsh_font_ranges(db: Path) -> list[tuple[str, int, int]]:
+    """(font file, first page, last page) of the QCF4 Warsh page fonts."""
+    return sqlite3.connect(db).execute(
+        "SELECT font_file, MIN(page), MAX(page) FROM page_fonts GROUP BY font_file ORDER BY MIN(page)").fetchall()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default=str(ROOT / "out"))
@@ -82,7 +91,7 @@ def main() -> int:
     packs_dir.mkdir(parents=True, exist_ok=True)
     if not args.no_search:
         import build_search
-        for name, rows_of in (("hafs_layout.db", build_search.hafs_rows), ("warsh_text.db", build_search.warsh_rows)):
+        for name, rows_of in build_search.DATABASES:
             if (src / name).exists():
                 build_search.add_search(src / name, rows_of)
     previous = {}
@@ -101,9 +110,17 @@ def main() -> int:
             id=f"hafs-fonts-{juz:02d}", riwayah="hafs", kind="fonts",
             title=f"Hafs juz {juz}", titleAr=f"حفص - الجزء {juz}", pages=[first, last],
             files=[fonts / f"p{p}.ttf" for p in range(first, last + 1)]))
-    specs.append(dict(id="warsh-text", riwayah="warsh", kind="text", title="Warsh mushaf",
-                      titleAr="مصحف ورش", pages=[1, 604],
-                      files=[src / "warsh_text.db", fonts / "warsh.10.ttf"]))
+    specs.append(dict(id="warsh-layout", riwayah="warsh", kind="layout", title="Warsh page layout",
+                      titleAr="تخطيط صفحات ورش", pages=[1, 604],
+                      files=[src / "warsh_layout.db", fonts / "QCF4_Warsh_01_W.ttf", fonts / "QCF4_QBSML.ttf"]))
+    for font, first, last in warsh_font_ranges(src / "warsh_layout.db"):
+        if font == "QCF4_Warsh_01_W.ttf":
+            continue
+        number = int(font.split("_")[2])
+        specs.append(dict(
+            id=f"warsh-fonts-{number:02d}", riwayah="warsh", kind="fonts",
+            title=f"Warsh pages {first}-{last}", titleAr=f"ورش - الصفحات {first}-{last}", pages=[first, last],
+            files=[fonts / font]))
 
     entries = []
     for spec in specs:

@@ -466,10 +466,10 @@ private object ThumbnailCache {
         val layout = pack.store(riwayah)?.page(page) ?: return null
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 100f
-            typeface = if (riwayah == Riwayah.Hafs) pack.pageTypeface(page) else pack.warshTypeface
+            typeface = pack.pageTypeface(page, riwayah)
         }
         val unit = layout.lines.map { line ->
-            (line as? LayoutLine.Words)?.words?.map { it.shaped?.unitWidth ?: (paint.measureText(it.glyph) / 100f) }.orEmpty()
+            (line as? LayoutLine.Words)?.words?.map { paint.measureText(it.glyph) / 100f }.orEmpty()
         }
         val w = 393f; val h = 700f
         val geometry = PageGeometry(layout, unit, w, h, PageGeometry.Metrics(horizontalInset = 16f, topInset = 16f, bottomInset = 16f))

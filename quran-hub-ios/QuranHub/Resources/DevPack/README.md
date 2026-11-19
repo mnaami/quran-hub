@@ -16,23 +16,24 @@ and replace it with a licensed resource pack obtained with written permission.
 - `fonts/sura_names.ttf` (surah-name calligraphy, 578 KB, from
   `https://static.qurancdn.com/fonts/quran/surah-names/v2/sura_names.ttf`)
 
-- `warsh_text_sample.db` (74 KB): KFGQPC Warsh text (v10) for pages 1-3 plus
-  all surahs and juz, with HarfBuzz-shaped glyphs; and `fonts/warsh.10.ttf`
-  (250 KB). KFGQPC publishes **no licence** for these; see
-  `quran-hub-data/docs/warsh-sources.md`. Warsh line breaks inside an ayah are
-  approximated.
+- `warsh_layout_sample.db` (72 KB): KFGQPC's official Warsh word layout for
+  pages 1-3 plus all surahs, juz and quarter marks; `fonts/QCF4_Warsh_01_W.ttf`
+  (pages 1-14 and every basmalah) and `fonts/QCF4_QBSML.ttf` (surah names),
+  unmodified. From KFGQPC's Mushaf Publisher 3.16 on qurancomplex.gov.sa, used
+  with KFGQPC's permission (credit shown in the app); see
+  `quran-hub-data/docs/warsh-sources.md`.
 
 ## Full pack (all 604 pages, not committed)
 
 ```bash
 cd ../quran-hub-data
 /usr/bin/python3 scripts/build_hafs_layout.py --pages 1-604
-/usr/bin/python3 scripts/build_warsh_text.py --sample 1-3   # needs hb-shape (brew install harfbuzz)
+python3 scripts/build_warsh_layout.py --publisher Mushaf-Publisher-3.16.zip --sample 1-3  # needs mdbtools, olefile
 scripts/install_devpack.sh
 cd ../quran-hub-ios && xcodegen generate
 ```
 
 This adds `hafs_layout.db`, `fonts/p4.ttf`-`p604.ttf` and, after
-`build_warsh_text.py --sample 1-3`, the full `warsh_text.db` (11.6 MB) here (git-ignored).
+`build_warsh_layout.py`, the full `warsh_layout.db` and QCF4 Warsh fonts here (git-ignored).
 The app uses `hafs_layout.db` when present, else the sample. Pages with no
 data or no font show the placeholder.

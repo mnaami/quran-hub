@@ -1,7 +1,6 @@
 package com.quranhub.app.ui.reader
 
 import android.graphics.Paint
-import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -59,9 +58,9 @@ import com.quranhub.app.ui.localized
 
 /**
  * One mushaf page in text mode. Layout comes from [PageGeometry] (shared with
- * hit testing and highlights): Hafs words are QPC glyph codes drawn with the
- * page's font; Warsh words are HarfBuzz-shaped glyph ids drawn with the
- * unmodified KFGQPC Warsh font. Long-press selects an ayah; tap toggles chrome.
+ * hit testing and highlights): words are glyph codes drawn with the page's font
+ * (Hafs QPC V2 per-page fonts; Warsh KFGQPC QCF4 fonts, unmodified, with the
+ * pack's own surah-name and basmalah glyphs). Long-press selects an ayah; tap toggles chrome.
  */
 @Composable
 fun MushafPage(
@@ -80,9 +79,7 @@ fun MushafPage(
     val revision = packs.revision
     val store = pack.store(riwayah)
     val layout = remember(page, riwayah, revision) { store?.page(page) }
-    val typeface = remember(page, riwayah, revision) {
-        if (riwayah == Riwayah.Hafs) pack.pageTypeface(page) else pack.warshTypeface
-    }
+    val typeface = remember(page, riwayah, revision, layout) { pack.pageTypeface(page, riwayah) }
     Box(modifier.fillMaxSize().semantics { contentDescription = label }) {
         if (layout == null || typeface == null) {
             MissingPage(page, riwayah, packs, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
@@ -126,19 +123,19 @@ private fun TextPage(
                 val ref = TextStyle(fontFamily = font, fontSize = with(density) { 100f.toSp() })
                 val unit = layout.lines.map { line ->
                     (line as? LayoutLine.Words)?.words?.map { w ->
-                        w.shaped?.unitWidth ?: (measurer.measure(w.glyph, ref).size.width / 100f)
+                        measurer.measure(w.glyph, ref).size.width / 100f
                     }.orEmpty()
                 }
                 PageGeometry(layout, unit, widthPx, heightPx, PageGeometry.Metrics(horizontalInset = insetPx))
             }
             // Text words measured at the final size, once per page/size.
-            // Measures marker glyph ink bounds (Hafs page font or the Warsh font).
+            // Measures marker glyph ink bounds with the page font.
             val markerInk = remember(geometry, typeface) {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = geometry.fontSize }
             }
             val wordLayouts = remember(geometry) {
                 val style = TextStyle(fontFamily = font, fontSize = with(density) { geometry.fontSize.toSp() })
-                geometry.placedWords.filter { it.word.shaped == null }.associate { it to measurer.measure(it.word.glyph, style) }
+                geometry.placedWords.associate { it to measurer.measure(it.word.glyph, style) }
             }
             Canvas(
                 Modifier.fillMaxSize().pointerInput(geometry) {
@@ -171,14 +168,19 @@ private fun TextPage(
                     // Ayah markers keep their fine line work.
                     if (!placed.word.isMarker) drawText(text, color = ink, topLeft = topLeft, drawStyle = glyphStroke)
                 }
-                drawShapedWords(geometry, pack, ink, glyphStroke.width, pageStyle.markerFill)
-                geometry.rowRects.zip(geometry.rows).forEach { (rect, row) ->
+                geometry.rowRects.zip(geometry.rows).forEachIndexed { index, (rect, row) ->
+                    val packGlyph = store?.lineGlyph(layout.page, index + 1)
+                    val packFont = packGlyph?.let { pack.fontTypeface(it.fontFile) }
                     when (row) {
                         is PageGeometry.Row.SurahHeader -> drawSurahHeader(
                             measurer, density, row.surah, store?.surahName(row.surah).orEmpty(), namesFont,
                             rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, pageStyle.ornament, secondary,
+                            packFont?.let { it to packGlyph.glyph }, glyphStroke.width,
                         )
-                        PageGeometry.Row.Basmalah -> drawBasmalah(
+                        PageGeometry.Row.Basmalah -> if (packGlyph != null && packFont != null) {
+                            drawLineGlyph(packFont, packGlyph.glyph, rect.left + rect.width / 2, rect.midY,
+                                geometry.fontSize * 1.25f, rect.width * 0.94f, ink, glyphStroke.width)
+                        } else drawBasmalah(
                             measurer, density, basmalah, hafsPage1?.let { FontFamily(it) },
                             geometry.fontSize * 0.9f, rect.left, rect.width, rect.midY, ink, glyphStroke,
                         )
@@ -200,7 +202,6 @@ private fun TextPage(
     }
 }
 
-/** Warsh words: draw HarfBuzz glyph ids directly (API 31+), else lay out the text. */
 /**
  * Soft oval inside an ayah-number marker: the glyph's ink box, trimmed to the inner ring.
  * [originX]/[baseline] are where the glyph is drawn.
@@ -214,53 +215,11 @@ private fun DrawScope.drawMarkerFill(paint: Paint, glyph: String, originX: Float
     drawOval(color, Offset(originX + bounds.exactCenterX() - w / 2, baseline + bounds.exactCenterY() - h / 2), Size(w, h))
 }
 
-private fun DrawScope.drawShapedWords(geometry: PageGeometry, pack: DevPack, ink: Color, strokeWidth: Float, markerFill: Color) {
-    val shaped = geometry.placedWords.filter { it.word.shaped != null }
-    if (shaped.isEmpty()) return
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ink.toArgb()
-        style = Paint.Style.FILL_AND_STROKE
-        this.strokeWidth = strokeWidth
-        strokeJoin = Paint.Join.ROUND
-        textSize = geometry.fontSize
-        typeface = pack.warshTypeface
-    }
-    val metrics = paint.fontMetrics
-    val font = pack.warshFont
-    drawIntoCanvas { canvas ->
-        for (placed in shaped) {
-            val glyphs = placed.word.shaped ?: continue
-            paint.style = if (placed.word.isMarker) Paint.Style.FILL else Paint.Style.FILL_AND_STROKE
-            if (placed.word.isMarker) {
-                val baseline = placed.frame.midY - (metrics.ascent + metrics.descent) / 2
-                val origin = if (font != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) placed.frame.left
-                    else placed.frame.midX - paint.measureText(placed.word.glyph) / 2
-                drawMarkerFill(paint, placed.word.glyph, origin, baseline, markerFill)
-            }
-            val baseline = placed.frame.midY - (metrics.ascent + metrics.descent) / 2
-            if (font != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val scale = geometry.fontSize / glyphs.unitsPerEm
-                val positions = FloatArray(glyphs.ids.size * 2)
-                var pen = placed.frame.left
-                for (i in glyphs.ids.indices) {
-                    positions[2 * i] = pen + glyphs.dx[i] * scale
-                    positions[2 * i + 1] = baseline - glyphs.dy[i] * scale
-                    pen += glyphs.advance[i] * scale
-                }
-                canvas.nativeCanvas.drawGlyphs(glyphs.ids, 0, positions, 0, glyphs.ids.size, font, paint)
-            } else {
-                // Android's text stack (HarfBuzz) shapes this font correctly too.
-                paint.textAlign = Paint.Align.CENTER
-                canvas.nativeCanvas.drawText(placed.word.glyph, placed.frame.midX, baseline, paint)
-            }
-        }
-    }
-}
-
 private fun DrawScope.drawSurahHeader(
     measurer: TextMeasurer, density: Density, surah: Int, name: String, namesFont: FontFamily?,
     left: Float, width: Float, midY: Float, rowHeight: Float, fontSize: Float,
     ink: Color, accent: Color, secondary: Color,
+    packGlyph: Pair<android.graphics.Typeface, String>? = null, strokeWidth: Float = 0f,
 ) {
     val h = minOf(rowHeight * 0.92f, fontSize * 1.6f)
     val top = midY - h / 2
@@ -273,6 +232,10 @@ private fun DrawScope.drawSurahHeader(
         drawPath(Path().apply {
             moveTo(x, midY - d); lineTo(x + d, midY); lineTo(x, midY + d); lineTo(x - d, midY); close()
         }, secondary.copy(alpha = 0.6f))
+    }
+    if (packGlyph != null) {
+        drawLineGlyph(packGlyph.first, packGlyph.second, left + width / 2, midY, h * 0.78f, width * 0.55f, ink, strokeWidth)
+        return
     }
     val text = if (namesFont != null) {
         measurer.measure(String.format(java.util.Locale.ROOT, "%03d", surah),
@@ -303,6 +266,32 @@ private fun DrawScope.drawBasmalah(
         drawText(part, color = color, topLeft = Offset(x, midY - part.size.height / 2f), drawStyle = Fill)
         drawText(part, color = color, topLeft = Offset(x, midY - part.size.height / 2f), drawStyle = stroke)
         x -= gap
+    }
+}
+
+/**
+ * One glyph from the pack (KFGQPC surah name or basmalah), its ink centred on
+ * ([centerX], [centerY]) and scaled to at most [maxHeight] tall and [maxWidth] wide.
+ */
+private fun DrawScope.drawLineGlyph(
+    typeface: android.graphics.Typeface, glyph: String, centerX: Float, centerY: Float,
+    maxHeight: Float, maxWidth: Float, color: Color, strokeWidth: Float,
+) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 100f }
+    val ink = android.graphics.Rect()
+    paint.getTextBounds(glyph, 0, glyph.length, ink)
+    if (ink.isEmpty) return
+    val size = 100f * minOf(maxHeight / ink.height(), maxWidth / ink.width())
+    val scale = size / 100f
+    paint.apply {
+        textSize = size
+        this.color = color.toArgb()
+        style = Paint.Style.FILL_AND_STROKE
+        this.strokeWidth = strokeWidth * scale.coerceAtMost(1f)
+        strokeJoin = Paint.Join.ROUND
+    }
+    drawIntoCanvas { canvas ->
+        canvas.nativeCanvas.drawText(glyph, centerX - ink.exactCenterX() * scale, centerY - ink.exactCenterY() * scale, paint)
     }
 }
 

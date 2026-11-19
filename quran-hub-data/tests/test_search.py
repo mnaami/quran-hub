@@ -59,14 +59,14 @@ class SearchIndexTests(unittest.TestCase):
         self.check_spellings("hafs_layout.db")
         self.check_alt_aligned("hafs_layout.db")
 
-    @unittest.skipUnless((ROOT / "out" / "warsh_text.db").exists(), "build first")
+    @unittest.skipUnless((ROOT / "out" / "warsh_layout.db").exists(), "build first")
     def test_warsh(self):
-        con = sqlite3.connect(ROOT / "out" / "warsh_text.db")
+        con = sqlite3.connect(ROOT / "out" / "warsh_layout.db")
         self.assertEqual(con.execute("SELECT COUNT(*) FROM search_ayahs").fetchone()[0], 6214)
-        self.assertIn((1, 1), self.search("warsh_text.db", "الحمد لله رب العالمين"))
-        self.assertIn((112, 1), self.search("warsh_text.db", "قل هو الله احد"))
-        self.check_spellings("warsh_text.db")
-        self.check_alt_aligned("warsh_text.db")
+        self.assertIn((1, 1), self.search("warsh_layout.db", "الحمد لله رب العالمين"))
+        self.assertIn((112, 1), self.search("warsh_layout.db", "قل هو الله احد"))
+        self.check_spellings("warsh_layout.db")
+        self.check_alt_aligned("warsh_layout.db")
 
     # Everyday (imla'i) spelling -> an ayah where the mushaf spells it the Uthmani way.
     SPELLINGS = [

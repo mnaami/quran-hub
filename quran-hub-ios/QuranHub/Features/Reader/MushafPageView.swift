@@ -69,6 +69,7 @@ private struct MushafPageContent: View {
            let fontName = store.fontName(forPage: pageNumber) {
             MushafTextPage(layout: layout, fontName: fontName,
                            basmalah: LayoutStore.hafsDevPack?.basmalahGlyphs ?? [],
+                           lineGlyph: { store.lineGlyph(page: pageNumber, line: $0) },
                            surahName: { store.surahName($0) ?? "" },
                            highlight: highlight,
                            bookmarked: Set(bookmarks.map(\.ayahRef)),
@@ -173,6 +174,8 @@ private struct MushafTextPage: View {
     let layout: PageLayout
     let fontName: String
     let basmalah: [String]
+    /// The pack's own glyph for a surah-name / basmalah line (1-based), when it has one (Warsh).
+    let lineGlyph: (Int) -> (fontName: String, glyph: String)?
     let surahName: (Int) -> String
     let highlight: AyahRef?
     let bookmarked: Set<AyahRef>
@@ -181,12 +184,14 @@ private struct MushafTextPage: View {
     private let unitWidths: [[CGFloat]]
     @Environment(\.pageStyle) private var pageStyle
 
-    init(layout: PageLayout, fontName: String, basmalah: [String], surahName: @escaping (Int) -> String,
+    init(layout: PageLayout, fontName: String, basmalah: [String],
+         lineGlyph: @escaping (Int) -> (fontName: String, glyph: String)?, surahName: @escaping (Int) -> String,
          highlight: AyahRef?,
          bookmarked: Set<AyahRef>, onLongPressAyah: @escaping (AyahRef) -> Void) {
         self.layout = layout
         self.fontName = fontName
         self.basmalah = basmalah
+        self.lineGlyph = lineGlyph
         self.surahName = surahName
         self.highlight = highlight
         self.bookmarked = bookmarked
@@ -220,8 +225,7 @@ private struct MushafTextPage: View {
             }
         }
 
-        let shapedWords = geometry.placedWords.filter { $0.word.shaped != nil }
-        let textWords = geometry.placedWords.filter { $0.word.shaped == nil }
+        let textWords = geometry.placedWords
         if !textWords.isEmpty {
             let ctFont = CTFontCreateWithName(fontName as CFString, fontSize, nil)
             context.withCGContext { cg in
@@ -233,16 +237,17 @@ private struct MushafTextPage: View {
                 }
             }
         }
-        if !shapedWords.isEmpty {
-            drawShaped(shapedWords, fontSize: fontSize, context: &context)
-        }
 
-        for (rect, row) in zip(geometry.rowRects, geometry.rows) {
+        for (index, (rect, row)) in zip(geometry.rowRects, geometry.rows).enumerated() {
             switch row {
             case .surahHeader(let surah):
-                drawSurahHeader(surah, in: rect, fontSize: fontSize, context: &context)
+                drawSurahHeader(surah, glyph: lineGlyph(index + 1), in: rect, fontSize: fontSize, context: &context)
             case .basmalah:
-                drawBasmalah(in: rect, fontSize: fontSize, context: &context)
+                if let glyph = lineGlyph(index + 1) {
+                    drawLineGlyph(glyph, in: rect, height: fontSize * 1.25, context: &context)
+                } else {
+                    drawBasmalah(in: rect, fontSize: fontSize, context: &context)
+                }
             case .words:
                 break
             }
@@ -252,42 +257,6 @@ private struct MushafTextPage: View {
             guard let row = geometry.markerRow(for: ayah) else { continue }
             let marker = CGRect(x: row.maxX + 4, y: row.midY - 7, width: 8, height: 14)
             context.fill(BookmarkRibbon().path(in: marker), with: .color(.accentColor))
-        }
-    }
-
-    /// Draws HarfBuzz-shaped words glyph by glyph, so mark positions don't depend
-    /// on CoreText's shaping (which ignores this font's mark attachment).
-    private func drawShaped(_ words: [PageGeometry.PlacedWord], fontSize: CGFloat, context: inout GraphicsContext) {
-        let ctFont = CTFontCreateWithName(fontName as CFString, fontSize, nil)
-        let ascent = CTFontGetAscent(ctFont), descent = CTFontGetDescent(ctFont)
-        context.withCGContext { cg in
-            prepareInk(cg, fontSize: fontSize)
-            for placed in words {
-                guard let shaped = placed.word.shaped else { continue }
-                cg.setTextDrawingMode(placed.word.isMarker ? .fill : .fillStroke)
-                let scale = fontSize / CGFloat(shaped.unitsPerEm)
-                // Centre the font's line box on the row, like the text path does.
-                let baseline = placed.frame.midY + (ascent - descent) / 2
-                var glyphs: [CGGlyph] = []
-                var positions: [CGPoint] = []
-                var pen: CGFloat = 0
-                for g in shaped.glyphs {
-                    glyphs.append(g.id)
-                    positions.append(CGPoint(x: pen + CGFloat(g.dx) * scale, y: CGFloat(g.dy) * scale))
-                    pen += CGFloat(g.advance) * scale
-                }
-                cg.saveGState()
-                cg.translateBy(x: placed.frame.minX, y: baseline)
-                cg.scaleBy(x: 1, y: -1)
-                if placed.word.isMarker {
-                    var rects = [CGRect](repeating: .zero, count: glyphs.count)
-                    CTFontGetBoundingRectsForGlyphs(ctFont, .default, glyphs, &rects, glyphs.count)
-                    let ink = zip(rects, positions).map { $0.offsetBy(dx: $1.x, dy: $1.y) }.reduce(CGRect.null) { $0.union($1) }
-                    fillMarker(inkBounds: ink, in: cg)
-                }
-                CTFontDrawGlyphs(ctFont, glyphs, positions, glyphs.count, cg)
-                cg.restoreGState()
-            }
         }
     }
 
@@ -329,7 +298,37 @@ private struct MushafTextPage: View {
         cg.restoreGState()
     }
 
-    private func drawSurahHeader(_ surah: Int, in rect: CGRect, fontSize: CGFloat, context: inout GraphicsContext) {
+    /// Draws a one-glyph line from the pack (KFGQPC surah name or basmalah), centred and
+    /// scaled so its ink is `height` tall at most and fits the row's width.
+    private func drawLineGlyph(_ glyph: (fontName: String, glyph: String), in rect: CGRect, height: CGFloat,
+                               maxWidth: CGFloat? = nil, context: inout GraphicsContext) {
+        let reference: CGFloat = 100
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: glyph.glyph, attributes: [
+            .font: CTFontCreateWithName(glyph.fontName as CFString, reference, nil),
+        ]))
+        let ink = CTLineGetImageBounds(line, nil)
+        guard ink.width > 0, ink.height > 0 else { return }
+        let size = reference * min(height / ink.height, (maxWidth ?? rect.width * 0.94) / ink.width)
+        let font = CTFontCreateWithName(glyph.fontName as CFString, size, nil)
+        let scale = size / reference
+        context.withCGContext { cg in
+            prepareInk(cg, fontSize: size)
+            cg.setTextDrawingMode(.fillStroke)
+            let attributed = NSAttributedString(string: glyph.glyph, attributes: [
+                .font: font, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+            ])
+            cg.saveGState()
+            // Centre the ink box (glyph space is y-up from the baseline).
+            cg.translateBy(x: rect.midX - (ink.midX * scale), y: rect.midY + (ink.midY * scale))
+            cg.scaleBy(x: 1, y: -1)
+            cg.textPosition = .zero
+            CTLineDraw(CTLineCreateWithAttributedString(attributed), cg)
+            cg.restoreGState()
+        }
+    }
+
+    private func drawSurahHeader(_ surah: Int, glyph: (fontName: String, glyph: String)?, in rect: CGRect,
+                                 fontSize: CGFloat, context: inout GraphicsContext) {
         let height = min(rect.height * 0.92, fontSize * 1.6)
         let frame = CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width, height: height)
         let ornament = SurahHeaderFrame()
@@ -347,6 +346,10 @@ private struct MushafTextPage: View {
             context.fill(diamond, with: .color(pageStyle.secondary.opacity(0.6)))
         }
 
+        if let glyph {
+            drawLineGlyph(glyph, in: frame, height: height * 0.78, maxWidth: frame.width * 0.55, context: &context)
+            return
+        }
         let label: Text
         if let nameFont = PageFontLoader.surahNamesFont() {
             // The name ligature is short and wide, so it needs a large point size.
@@ -472,9 +475,7 @@ enum GlyphMeasurer {
         let reference: CGFloat = 100
         let widths = layout.lines.map { line -> [CGFloat] in
             guard case .words(let words) = line else { return [] }
-            let measured = Self.widths(of: words.map(\.glyph), fontName: fontName, size: reference)
-            // Pre-shaped words (Warsh) carry their own advance widths.
-            return zip(words, measured).map { word, width in word.shaped?.unitWidth ?? width / reference }
+            return Self.widths(of: words.map(\.glyph), fontName: fontName, size: reference).map { $0 / reference }
         }
         cache.setObject(Box(widths), forKey: key)
         return widths
