@@ -73,6 +73,13 @@ struct RootView: View {
             let ayah = AyahRef(surah: parts[0], ayah: parts[1])
             if let page = Mushaf.store(for: settings.riwayah)?.page(of: ayah) { router.open(page: page) }
             Recitation.play(from: ayah, riwayah: settings.riwayah)
+            // -debug.repeatPage YES loops the page of that ayah.
+            if defaults.bool(forKey: "debug.repeatPage"), let store = Mushaf.store(for: settings.riwayah),
+               let page = store.page(of: ayah) {
+                RecitationPlayer.shared.options.range = Recitation.pageRange(page, store: store)
+                RecitationPlayer.shared.options.rangeTimes = RepeatOptions.forever
+                RecitationPlayer.shared.options.rangeIsPage = true
+            }
         }
         let surah = defaults.integer(forKey: "debug.openSurah")
         if surah > 0, let page = Mushaf.store(for: settings.riwayah)?.surahs.first(where: { $0.number == surah })?.startPage {

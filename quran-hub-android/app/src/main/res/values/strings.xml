@@ -121,6 +121,7 @@
     <string name="repeat_each_ayah">Repeat each ayah</string>
     <string name="repeat_range">Repeat a range</string>
     <string name="off">Off</string>
+    <string name="this_page">This page</string>
     <string name="this_surah">This surah</string>
     <string name="custom">Custom</string>
     <string name="from_ayah">From ayah %1$d</string>

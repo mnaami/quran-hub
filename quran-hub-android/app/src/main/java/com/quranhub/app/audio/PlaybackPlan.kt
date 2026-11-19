@@ -38,6 +38,8 @@ data class RepeatOptions(
     val ayahTimes: Int = 1,
     val range: Pair<AyahRef, AyahRef>? = null,
     val rangeTimes: Int = 1,
+    /** The range was chosen as "this page" (a one-page surah's range is also "this surah"). */
+    val rangeIsPage: Boolean = false,
 ) {
     companion object { const val FOREVER = Int.MAX_VALUE }
 }
@@ -69,12 +71,16 @@ data class PlaybackPlan(
         if (after.ayahPlay < options.ayahTimes) return after.copy(ayahPlay = after.ayahPlay + 1)
         val following = following(ayah)
         val range = options.range
-        if (range != null && (ayah >= range.second || following == null)) {
+        if (range != null && (reachedEnd(range, ayah) || following == null)) {
             if (after.rangePass >= options.rangeTimes) return null
             return start(range.first, after.rangePass + 1)
         }
         return following?.let { start(it, after.rangePass) }
     }
+
+    /** [ayah] is the range's last ayah, or a whole-played surah holding it (its file just ended). */
+    private fun reachedEnd(range: Pair<AyahRef, AyahRef>, ayah: AyahRef) =
+        ayah >= range.second || (ayah.surah in wholeSurahs && range.second.surah == ayah.surah)
 
     fun previous(before: PlaybackPosition): PlaybackPosition? {
         val previous = preceding(before.item.ayah) ?: return null

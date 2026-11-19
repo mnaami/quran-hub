@@ -1096,6 +1096,16 @@
         }
       }
     },
+    "This page": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الصفحة"
+          }
+        }
+      }
+    },
     "This surah": {
       "localizations": {
         "ar": {

@@ -39,6 +39,13 @@ enum Recitation {
         return out
     }
 
+    /// The ayat of `page`, from its first to its last (it may span two surahs), for "repeat this page".
+    static func pageRange(_ page: Int, store: MushafStore) -> ClosedRange<AyahRef>? {
+        let ayahs = ayahs(onPage: page, store: store)
+        guard let first = ayahs.first?.ayah, let last = ayahs.last?.ayah else { return nil }
+        return first...last
+    }
+
     /// `ayah` has words on `page`.
     static func page(_ page: Int, of store: MushafStore, contains ayah: AyahRef) -> Bool {
         (store.page(page)?.lines ?? []).contains { line in
@@ -143,7 +150,7 @@ struct RecitationOptionsView: View {
     private static let repeats = [1, 2, 3, 5, 10, RepeatOptions.forever]
     private static let sleepMinutes = [5, 10, 15, 30, 45, 60]
 
-    enum RangeChoice: Hashable { case none, surah, custom }
+    enum RangeChoice: Hashable { case none, page, surah, custom }
 
     var body: some View {
         NavigationStack {
@@ -182,6 +189,7 @@ struct RecitationOptionsView: View {
                     }
                     Picker("Range", selection: rangeChoice) {
                         Text("Off").tag(RangeChoice.none)
+                        if currentPageRange != nil { Text("This page").tag(RangeChoice.page) }
                         Text("This surah").tag(RangeChoice.surah)
                         Text("Custom").tag(RangeChoice.custom)
                     }
@@ -236,12 +244,16 @@ struct RecitationOptionsView: View {
     private var rangeChoice: Binding<RangeChoice> {
         Binding {
             guard let range = player.options.range else { return .none }
+            if player.options.rangeIsPage, range == currentPageRange { return .page }
             let surah = range.lowerBound.surah
-            return range.lowerBound.ayah == 1 && range.upperBound.ayah == versesCount(surah) ? .surah : .custom
+            if surah == range.upperBound.surah, range.lowerBound.ayah == 1, range.upperBound.ayah == versesCount(surah) { return .surah }
+            return .custom
         } set: { choice in
             guard let ayah = player.currentAyah else { return }
+            player.options.rangeIsPage = choice == .page
             switch choice {
             case .none: player.options.range = nil
+            case .page: player.options.range = currentPageRange
             case .surah:
                 player.options.range = AyahRef(surah: ayah.surah, ayah: 1)...AyahRef(surah: ayah.surah, ayah: versesCount(ayah.surah))
             case .custom:
@@ -249,6 +261,13 @@ struct RecitationOptionsView: View {
                 player.options.range = ayah...AyahRef(surah: ayah.surah, ayah: end)
             }
         }
+    }
+
+    /// The ayat of the page the playing ayah is on.
+    private var currentPageRange: ClosedRange<AyahRef>? {
+        guard let ayah = player.currentAyah, let store = player.riwayah.flatMap({ Mushaf.store(for: $0) }),
+              let page = store.page(of: ayah) else { return nil }
+        return Recitation.pageRange(page, store: store)
     }
 
     private func lowerBinding(_ range: ClosedRange<AyahRef>) -> Binding<Int> {

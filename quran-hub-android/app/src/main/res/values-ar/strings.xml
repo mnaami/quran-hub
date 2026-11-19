@@ -133,6 +133,7 @@
     <string name="repeat_each_ayah">تكرار كل آية</string>
     <string name="repeat_range">تكرار مقطع</string>
     <string name="off">إيقاف</string>
+    <string name="this_page">هذه الصفحة</string>
     <string name="this_surah">هذه السورة</string>
     <string name="custom">مخصّص</string>
     <string name="from_ayah">من الآية %1$d</string>

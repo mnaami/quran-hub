@@ -42,6 +42,8 @@ struct RepeatOptions: Hashable, Codable {
     var range: ClosedRange<AyahRef>?
     /// Times the range is played (`.max` = forever). Ignored without a range.
     var rangeTimes = 1
+    /// The range was chosen as "this page" (a one-page surah's range is also "this surah").
+    var rangeIsPage = false
 
     static let forever = Int.max
 }
@@ -83,11 +85,16 @@ struct PlaybackPlan {
             return repeated
         }
         let following = self.following(ayah)
-        if let range = options.range, ayah >= range.upperBound || following == nil {
+        if let range = options.range, reachedEnd(of: range, at: ayah) || following == nil {
             guard position.rangePass < options.rangeTimes else { return nil }
             return start(at: range.lowerBound, rangePass: position.rangePass + 1)
         }
         return following.map { start(at: $0, rangePass: position.rangePass) }
+    }
+
+    /// `ayah` is the range's last ayah, or a whole-played surah holding it (its file just ended).
+    private func reachedEnd(of range: ClosedRange<AyahRef>, at ayah: AyahRef) -> Bool {
+        ayah >= range.upperBound || (wholeSurahs.contains(ayah.surah) && range.upperBound.surah == ayah.surah)
     }
 
     /// The ayah before `position` (skipping repeats), staying inside the range.

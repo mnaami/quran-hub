@@ -65,7 +65,15 @@ class MainActivity : ComponentActivity() {
                     com.quranhub.app.audio.Reciters.all(this).firstOrNull { it.id == id }?.let { com.quranhub.app.audio.Reciters.select(this, it) }
                 }
                 val store = com.quranhub.app.data.DevPack.get(this).store(riwayah)
-                com.quranhub.app.ui.audio.playFrom(this, com.quranhub.app.data.AyahRef(s, a), riwayah, store)
+                val ayah = com.quranhub.app.data.AyahRef(s, a)
+                com.quranhub.app.ui.audio.playFrom(this, ayah, riwayah, store)
+                // `--ez debug.repeatPage true` loops the page of that ayah.
+                if (store != null && intent?.getBooleanExtra("debug.repeatPage", false) == true) {
+                    store.pageOf(ayah)?.let { com.quranhub.app.ui.audio.pageRange(it, store) }?.let {
+                        com.quranhub.app.audio.RecitationController.changeOptions(
+                            com.quranhub.app.audio.RepeatOptions(range = it, rangeTimes = com.quranhub.app.audio.RepeatOptions.FOREVER, rangeIsPage = true))
+                    }
+                }
             }
     }
 }
