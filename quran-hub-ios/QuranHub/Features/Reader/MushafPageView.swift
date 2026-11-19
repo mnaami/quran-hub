@@ -142,7 +142,11 @@ private struct MissingPageView: View {
         }
         .padding(.horizontal, 32)
         .task(id: packs.packs.count) {
-            if packs.manifest == nil { await packs.loadManifest() }
+            // The page is missing but the cached manifest has nothing left to fetch for it
+            // (e.g. it predates the Warsh layout packs): refresh it.
+            if packs.manifest == nil || packs.requiredPacks(page: page, riwayah: riwayah).allSatisfy({ packs.isInstalled($0.id) }) {
+                await packs.loadManifest()
+            }
             packs.ensure(page: page, riwayah: riwayah)
         }
     }

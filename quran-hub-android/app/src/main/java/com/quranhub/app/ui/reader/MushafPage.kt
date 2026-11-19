@@ -286,9 +286,7 @@ private fun DrawScope.drawLineGlyph(
     paint.apply {
         textSize = size
         this.color = color.toArgb()
-        style = Paint.Style.FILL_AND_STROKE
-        this.strokeWidth = strokeWidth * scale.coerceAtMost(1f)
-        strokeJoin = Paint.Join.ROUND
+        style = Paint.Style.FILL
     }
     drawIntoCanvas { canvas ->
         canvas.nativeCanvas.drawText(glyph, centerX - ink.exactCenterX() * scale, centerY - ink.exactCenterY() * scale, paint)

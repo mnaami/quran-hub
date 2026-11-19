@@ -91,9 +91,12 @@ class PackStorageTest {
         val file = File("../../quran-hub-server/public/manifest.json")
         if (!file.exists()) return // run quran-hub-data/scripts/build_packs.py to enable
         val manifest = PackManifest.parse(file.readText())
-        val fonts = manifest.packs.filter { it.kind == "fonts" }
+        val fonts = manifest.packs.filter { it.kind == "fonts" && it.riwayah == "hafs" }
         assertEquals(30, fonts.size)
         assertEquals((1..604).toList(), fonts.flatMap { it.pages!!.toList() })
-        assertNotNull(manifest.packs.firstOrNull { it.id == "warsh-text" })
+        assertNotNull(manifest.packs.firstOrNull { it.id == "warsh-layout" })
+        // Warsh pages 1-14 use QCF4_Warsh_01_W, which ships in warsh-layout.
+        val warshFonts = manifest.packs.filter { it.kind == "fonts" && it.riwayah == "warsh" }
+        assertEquals((15..604).toList(), warshFonts.flatMap { it.pages!!.toList() })
     }
 }

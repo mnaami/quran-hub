@@ -330,8 +330,15 @@ fun WelcomeSheet(packs: PackManager, current: Riwayah, onChoose: (Riwayah) -> Un
 /** A page whose data isn't downloaded yet: fetches what it needs first and shows progress. */
 @Composable
 fun MissingPage(page: Int, riwayah: Riwayah, packs: PackManager, modifier: Modifier = Modifier) {
+    var refreshed by remember(riwayah) { mutableStateOf(false) }
     LaunchedEffect(page, riwayah, packs.manifest) {
-        if (packs.manifest == null) packs.loadManifest()
+        // The page is missing but the cached manifest has nothing left to fetch for it
+        // (e.g. it predates the Warsh layout packs): refresh it once.
+        val nothingToFetch = packs.requiredPacks(page, riwayah).all { packs.isInstalled(it.id) }
+        if (packs.manifest == null || (nothingToFetch && !refreshed)) {
+            refreshed = true
+            packs.loadManifest()
+        }
         packs.ensure(page, riwayah)
     }
     val needed = packs.requiredPacks(page, riwayah).filter { !packs.isInstalled(it.id) }
