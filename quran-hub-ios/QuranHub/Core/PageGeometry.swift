@@ -11,7 +11,8 @@ import Foundation
 struct PageGeometry {
     struct Metrics {
         var horizontalInset: CGFloat = 16
-        var topInset: CGFloat = 44
+        /// Room for the juz / surah header under the status bar.
+        var topInset: CGFloat = 80
         /// Space kept at the bottom for the page number.
         var bottomInset: CGFloat = 48
         /// Minimum gap between words, as a fraction of the font size.

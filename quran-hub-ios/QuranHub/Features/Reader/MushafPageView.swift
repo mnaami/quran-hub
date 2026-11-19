@@ -73,6 +73,9 @@ private struct MushafPageContent: View {
                            highlight: highlight,
                            bookmarked: Set(bookmarks.map(\.ayahRef)),
                            onLongPressAyah: onLongPressAyah)
+            .overlay(alignment: .top) {
+                PageHeader(juz: store.juz(forPage: pageNumber), surahName: store.surah(forPage: pageNumber)?.nameArabic)
+            }
         } else if mode == .text {
             MissingPageView(page: pageNumber, riwayah: riwayah)
         } else {
@@ -162,8 +165,32 @@ private struct PageNumber: View {
     var body: some View {
         Text(page, format: .number)
             .font(.footnote.monospacedDigit())
-            .foregroundStyle(pageStyle.secondary)
+            .foregroundStyle(pageStyle.inkColor.opacity(0.78))
+            .padding(.horizontal, 18)
+            .padding(.vertical, 2)
+            .overlay(Capsule().stroke(pageStyle.secondary.opacity(0.55), lineWidth: 1))
             .padding(.bottom, 24)
+    }
+}
+
+/// Juz (right) and surah name (left) above the text, as in a printed mushaf.
+private struct PageHeader: View {
+    let juz: Int?
+    let surahName: String?
+    @Environment(\.pageStyle) private var pageStyle
+
+    var body: some View {
+        HStack {
+            if let juz { Text("Juz \(juz)") }
+            Spacer()
+            Text(verbatim: surahName ?? "")
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(pageStyle.inkColor.opacity(0.78))
+        .padding(.horizontal, 20)
+        .padding(.top, 54)
+        // The page is laid out right to left whatever the UI language.
+        .environment(\.layoutDirection, .rightToLeft)
     }
 }
 

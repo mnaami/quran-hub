@@ -3,6 +3,13 @@ package com.quranhub.app.ui.reader
 import android.graphics.Paint
 import android.os.Build
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -118,6 +125,11 @@ private fun TextPage(
     val namesFont = remember { pack.surahNamesTypeface?.let { FontFamily(it) } }
 
     Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 8.dp)) {
+        PageHeader(
+            juz = store?.juzForPage(layout.page),
+            surahName = store?.surahForPage(layout.page)?.nameArabic,
+            color = ink.copy(alpha = 0.78f),
+        )
         BoxWithConstraints(Modifier.weight(1f)) {
             val widthPx = with(density) { maxWidth.toPx() }
             val heightPx = with(density) { maxHeight.toPx() }
@@ -194,9 +206,25 @@ private fun TextPage(
         Text(
             text = layout.page.localized(),
             style = MaterialTheme.typography.labelMedium,
-            color = secondary,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+            color = ink.copy(alpha = 0.78f),
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)
+                .border(1.dp, secondary.copy(alpha = 0.55f), RoundedCornerShape(50))
+                .padding(horizontal = 18.dp, vertical = 2.dp),
         )
+    }
+}
+
+/** Juz (right) and surah name (left) above the text, as in a printed mushaf. */
+@Composable
+private fun PageHeader(juz: Int?, surahName: String?, color: Color) {
+    val style = MaterialTheme.typography.labelLarge
+    // The page is laid out right to left whatever the UI language.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 2.dp)) {
+            Text(juz?.let { stringResource(R.string.juz_n, it) }.orEmpty(), style = style, color = color)
+            Spacer(Modifier.weight(1f))
+            Text(surahName.orEmpty(), style = style, color = color)
+        }
     }
 }
 
