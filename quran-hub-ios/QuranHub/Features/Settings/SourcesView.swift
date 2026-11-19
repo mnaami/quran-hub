@@ -9,6 +9,24 @@ struct SourcesView: View {
             } header: {
                 Text("Warsh mushaf")
             }
+            Section {
+                ForEach(TafsirBook.all) { book in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "تفسير \(book.name)")
+                        Text(verbatim: book.author)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(\.layoutDirection, .rightToLeft)
+                }
+                Link(destination: URL(string: "https://quranpedia.net")!) {
+                    Text("Tafsir text from Quranpedia (quranpedia.net), open data.")
+                        .font(.footnote)
+                }
+            } header: {
+                Text("Tafsir")
+            }
         }
         .navigationTitle("Sources")
         .navigationBarTitleDisplayMode(.inline)

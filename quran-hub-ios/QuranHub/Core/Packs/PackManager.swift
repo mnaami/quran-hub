@@ -72,8 +72,10 @@ final class PackManager {
 
     var packs: [PackInfo] { manifest?.usable(appVersion: AppVersion.current) ?? [] }
 
+    /// Mushaf packs of `riwayah` (nil: shared packs). Tafsir packs are left out:
+    /// they are fetched one book at a time from the ayah sheet.
     func packs(for riwayah: Riwayah?) -> [PackInfo] {
-        packs.filter { $0.riwayahValue == riwayah }
+        packs.filter { $0.riwayahValue == riwayah && $0.kind != "tafsir" }
     }
 
     func loadManifest() async {

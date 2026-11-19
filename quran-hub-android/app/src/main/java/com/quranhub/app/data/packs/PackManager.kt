@@ -68,8 +68,9 @@ class PackManager private constructor(private val context: Context) {
 
     val packs: List<PackInfo> get() = manifest?.usable(APP_VERSION).orEmpty()
 
+    /** Mushaf packs of [riwayah] (null: shared packs). Tafsir packs are left out: the ayah sheet fetches them. */
     fun packs(riwayah: Riwayah?): List<PackInfo> =
-        packs.filter { it.riwayah == riwayah?.name?.lowercase() }
+        packs.filter { it.riwayah == riwayah?.name?.lowercase() && it.kind != "tafsir" }
 
     fun packInfo(id: String) = packs.firstOrNull { it.id == id }
 

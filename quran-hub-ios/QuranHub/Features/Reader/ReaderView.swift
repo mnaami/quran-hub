@@ -46,6 +46,8 @@ struct ReaderView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The page slider is being dragged (the progress card must not move then).
     @State private var isScrubbing = false
+    /// Tab the ayah sheet opens on (debug hook only; long press opens the actions).
+    @State private var sheetTab: AyahActionsSheet.Tab = .actions
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -135,9 +137,7 @@ struct ReaderView: View {
             .animation(.easeInOut(duration: 0.25), value: player.isActive)
         }
         .sheet(item: $selection) { selection in
-            AyahActionsSheet(selection: selection, riwayah: riwayah)
-                .presentationDetents([.height(300), .medium])
-                .presentationDragIndicator(.visible)
+            AyahActionsSheet(selection: selection, riwayah: riwayah, initialTab: sheetTab)
         }
         .task(id: riwayah) {
             var target = settings.currentPage(for: riwayah)
@@ -160,6 +160,16 @@ struct ReaderView: View {
             if UserDefaults.standard.bool(forKey: "debug.showChrome") { showsChrome = true }
             let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
             if preview > 0 { debugScrubPreview = preview }
+            // -debug.tafsir 2:255 opens that ayah's tafsir.
+            if let ref = UserDefaults.standard.string(forKey: "debug.tafsir")?.split(separator: ":"),
+               ref.count == 2, let surah = Int(ref[0]), let number = Int(ref[1]) {
+                let ayah = AyahRef(surah: surah, ayah: number)
+                if let store = Mushaf.store(for: riwayah), let target = store.page(of: ayah) {
+                    page = target
+                    sheetTab = .tafsir
+                    selection = AyahSelection(page: target, ayah: ayah)
+                }
+            }
             #endif
         }
         .onChange(of: page) { _, newValue in

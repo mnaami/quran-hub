@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +59,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,6 +99,9 @@ import kotlinx.coroutines.launch
 
 private data class AyahSelection(val page: Int, val ayah: AyahRef)
 
+/** Debug: `--es debug.tafsir 2:3` (set by MainActivity) opens that ayah's tafsir once. */
+var debugTafsir: AyahRef? = null
+
 /**
  * Full-screen mushaf reader. Pages turn right to left like a printed mushaf
  * whatever the UI language (left-to-right pager with reverseLayout, so page 1
@@ -118,6 +123,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     val scope = rememberCoroutineScope()
     var selection by remember { mutableStateOf<AyahSelection?>(null) }
     var flash by remember { mutableStateOf<AyahSelection?>(null) }
+    var sheetOpensTafsir by remember { mutableStateOf(false) }
     var autoHide by remember { mutableStateOf<Job?>(null) }
     val store = pack.store(riwayah)
     val progress = remember(store) { store?.let { PageProgress.of(it) } ?: PageProgress(LayoutStore.PAGE_COUNT, emptyList()) }
@@ -303,8 +309,17 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
     }
 
+    LaunchedEffect(store) {
+        val ayah = debugTafsir ?: return@LaunchedEffect
+        val page = store?.pageOf(ayah) ?: return@LaunchedEffect
+        debugTafsir = null
+        pagerState.scrollToPage(page - 1)
+        sheetOpensTafsir = true
+        selection = AyahSelection(page, ayah)
+    }
     selection?.let { sel ->
-        AyahSheet(sel, riwayah, pack, onDismiss = { selection = null })
+        AyahSheet(sel, riwayah, pack, startOnTafsir = sheetOpensTafsir,
+            onDismiss = { selection = null; sheetOpensTafsir = false })
     }
 }
 
@@ -343,20 +358,27 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack, onDismiss: () -> Unit) {
+private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack, startOnTafsir: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val store = pack.store(riwayah)
-    val ayah = selection.ayah
+    // The shown ayah: the tafsir's next / previous buttons move it.
+    var ayah by remember { mutableStateOf(selection.ayah) }
+    // Tafsir text uses Hafs ayah numbers; Warsh numbering differs, so Warsh has none yet.
+    val offersTafsir = riwayah == Riwayah.Hafs
+    var onTafsir by remember { mutableStateOf(startOnTafsir && offersTafsir) }
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = onTafsir)
+    val scope = rememberCoroutineScope()
     val words = remember(ayah, riwayah) { store?.ayahWords(ayah).orEmpty() }
     val text = AyahText.copyText(words, ayah, androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
-    var isBookmarked by remember { mutableStateOf(pack.bookmarks.isBookmarked(ayah, riwayah)) }
-    var copied by remember { mutableStateOf(false) }
+    var isBookmarked by remember(ayah) { mutableStateOf(pack.bookmarks.isBookmarked(ayah, riwayah)) }
+    var copied by remember(ayah) { mutableStateOf(false) }
     val shareTitle = stringResource(R.string.share)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)
+                .then(if (onTafsir) Modifier.fillMaxHeight(0.92f) else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -365,6 +387,25 @@ private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack,
             }
             Text(stringResource(R.string.ayah_n, ayah.ayah), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (offersTafsir) {
+                androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf(false to R.string.actions, true to R.string.tafsir).forEachIndexed { i, (tafsir, label) ->
+                        SegmentedButton(
+                            selected = onTafsir == tafsir,
+                            onClick = {
+                                onTafsir = tafsir
+                                if (tafsir) scope.launch { sheetState.expand() }
+                            },
+                            shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2),
+                            icon = {},
+                        ) { Text(stringResource(label)) }
+                    }
+                }
+            }
+            if (onTafsir) {
+                TafsirPanel(ayah, store, onAyahChange = { ayah = it }, modifier = Modifier.weight(1f))
+                return@Column
+            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(words.joinToString(" "), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)

@@ -56,6 +56,9 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent?.getIntExtra("debug.page", 0)?.takeIf { it > 0 }?.let { page ->
             AppState(this).let { it.pageShown(it.riwayah, page) }
         }
+        // Debug: `--es debug.tafsir 2:3` opens that ayah's tafsir.
+        if (BuildConfig.DEBUG) intent?.getStringExtra("debug.tafsir")?.split(":")?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == 2 }?.let { (s, a) -> com.quranhub.app.ui.reader.debugTafsir = com.quranhub.app.data.AyahRef(s, a) }
         // Debug: `--es debug.play 2:255` starts recitation there.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.play")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) ->

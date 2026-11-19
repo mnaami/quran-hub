@@ -38,6 +38,18 @@ fun SourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Text(stringResource(R.string.warsh_mushaf), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
             KfgqpcCredit()
+            Text(stringResource(R.string.tafsir), style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
+            com.quranhub.app.data.TafsirBook.all.forEach { book ->
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                        Text("تفسير ${book.name}", style = MaterialTheme.typography.bodyMedium)
+                        Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Text(stringResource(R.string.tafsir_source), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
