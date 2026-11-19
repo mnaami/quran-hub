@@ -16,6 +16,8 @@ data class TafsirBook(val id: String, val name: String, val nameEn: String, val 
             TafsirBook("muyassar", "الميسر", "Al-Muyassar", "مجمع الملك فهد لطباعة المصحف الشريف", "King Fahd Quran Complex"),
             TafsirBook("jalalayn", "الجلالين", "Al-Jalalayn", "جلال الدين المحلي وجلال الدين السيوطي", "Al-Mahalli and Al-Suyuti"),
             TafsirBook("saadi", "السعدي", "As-Sa'di", "عبد الرحمن بن ناصر السعدي", "Abd al-Rahman al-Sa'di"),
+            TafsirBook("baghawi", "البغوي", "Al-Baghawi", "الحسين بن مسعود البغوي", "Al-Husayn ibn Mas'ud al-Baghawi"),
+            TafsirBook("ibnkathir", "ابن كثير", "Ibn Kathir", "إسماعيل بن عمر بن كثير", "Ibn Kathir"),
         )
 
         fun book(id: String?) = all.firstOrNull { it.id == id } ?: all[0]

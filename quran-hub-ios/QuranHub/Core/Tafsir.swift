@@ -23,6 +23,10 @@ struct TafsirBook: Identifiable, Hashable {
                    author: "جلال الدين المحلي وجلال الدين السيوطي", authorEn: "Al-Mahalli and Al-Suyuti"),
         TafsirBook(id: "saadi", name: "السعدي", nameEn: "As-Sa'di",
                    author: "عبد الرحمن بن ناصر السعدي", authorEn: "Abd al-Rahman al-Sa'di"),
+        TafsirBook(id: "baghawi", name: "البغوي", nameEn: "Al-Baghawi",
+                   author: "الحسين بن مسعود البغوي", authorEn: "Al-Husayn ibn Mas'ud al-Baghawi"),
+        TafsirBook(id: "ibnkathir", name: "ابن كثير", nameEn: "Ibn Kathir",
+                   author: "إسماعيل بن عمر بن كثير", authorEn: "Ibn Kathir"),
     ]
 
     static func book(_ id: String) -> TafsirBook { all.first { $0.id == id } ?? all[0] }
@@ -90,10 +94,13 @@ final class TafsirStore: @unchecked Sendable {
 }
 
 extension TafsirEntry {
-    /// The text with Quran quotes set apart: ﴿ ﴾ quotes get `quote` attributes.
-    func attributed(quote: AttributeContainer) -> AttributedString {
+    /// Paragraphs, so long books (Ibn Kathir runs to 100,000 characters for an ayah) lay out lazily.
+    var paragraphs: [String] { text.split(separator: "\n").map(String.init) }
+
+    /// `paragraph` with Quran quotes set apart: ﴿ ﴾ quotes get `quote` attributes.
+    static func attributed(_ paragraph: String, quote: AttributeContainer) -> AttributedString {
         var result = AttributedString()
-        var rest = Substring(text)
+        var rest = Substring(paragraph)
         while let open = rest.firstIndex(of: "﴿") {
             result += AttributedString(String(rest[..<open]))
             guard let close = rest[open...].firstIndex(of: "﴾") else {
