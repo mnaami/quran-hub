@@ -46,6 +46,9 @@ struct PageStyle: Equatable {
     /// mushaf. Dark pages use less, since light-on-dark text already looks heavier.
     var glyphStroke: CGFloat { isDark ? 0.018 : 0.035 }
 
+    /// Soft fill inside the ayah-number markers, so ayah ends stand out like a printed mushaf.
+    var markerFill: CGColor { UIColor(highlight).withAlphaComponent(isDark ? 0.30 : 0.32).cgColor }
+
     static func of(_ theme: PageTheme) -> PageStyle {
         let green = Color(red: 0.13, green: 0.47, blue: 0.36)
         switch theme {

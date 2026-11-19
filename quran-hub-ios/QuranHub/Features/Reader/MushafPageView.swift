@@ -279,6 +279,12 @@ private struct MushafTextPage: View {
                 cg.saveGState()
                 cg.translateBy(x: placed.frame.minX, y: baseline)
                 cg.scaleBy(x: 1, y: -1)
+                if placed.word.isMarker {
+                    var rects = [CGRect](repeating: .zero, count: glyphs.count)
+                    CTFontGetBoundingRectsForGlyphs(ctFont, .default, glyphs, &rects, glyphs.count)
+                    let ink = zip(rects, positions).map { $0.offsetBy(dx: $1.x, dy: $1.y) }.reduce(CGRect.null) { $0.union($1) }
+                    fillMarker(inkBounds: ink, in: cg)
+                }
                 CTFontDrawGlyphs(ctFont, glyphs, positions, glyphs.count, cg)
                 cg.restoreGState()
             }
@@ -308,7 +314,18 @@ private struct MushafTextPage: View {
         cg.translateBy(x: center.x - width / 2, y: center.y + (ascent - descent) / 2)
         cg.scaleBy(x: 1, y: -1)
         cg.textPosition = .zero
+        if !outlined { fillMarker(inkBounds: CTLineGetImageBounds(line, cg), in: cg) }
         CTLineDraw(line, cg)
+        cg.restoreGState()
+    }
+
+    /// Soft oval inside an ayah-number marker: its ink box trimmed to the inner ring
+    /// (in glyph space, y up, baseline at 0).
+    private func fillMarker(inkBounds: CGRect, in cg: CGContext) {
+        guard !inkBounds.isEmpty, !inkBounds.isNull else { return }
+        cg.saveGState()
+        cg.setFillColor(pageStyle.markerFill)
+        cg.fillEllipse(in: inkBounds.insetBy(dx: inkBounds.width * 0.11, dy: inkBounds.height * 0.17))
         cg.restoreGState()
     }
 
