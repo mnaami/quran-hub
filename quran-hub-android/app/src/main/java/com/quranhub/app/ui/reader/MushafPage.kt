@@ -87,7 +87,7 @@ fun MushafPage(
         if (layout == null || typeface == null) {
             MissingPage(page, riwayah, packs, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
         } else {
-            TextPage(layout, riwayah, pack, FontFamily(typeface), highlight, bookmarked, onTap, onLongPressAyah)
+            TextPage(layout, riwayah, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah)
         }
     }
 }
@@ -97,12 +97,13 @@ private fun TextPage(
     layout: PageLayout,
     riwayah: Riwayah,
     pack: DevPack,
-    font: FontFamily,
+    typeface: android.graphics.Typeface,
     highlight: AyahRef?,
     bookmarked: Set<AyahRef>,
     onTap: () -> Unit,
     onLongPressAyah: (AyahRef) -> Unit,
 ) {
+    val font = remember(typeface) { FontFamily(typeface) }
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
@@ -131,6 +132,10 @@ private fun TextPage(
                 PageGeometry(layout, unit, widthPx, heightPx, PageGeometry.Metrics(horizontalInset = insetPx))
             }
             // Text words measured at the final size, once per page/size.
+            // Measures marker glyph ink bounds (Hafs page font or the Warsh font).
+            val markerInk = remember(geometry, typeface) {
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = geometry.fontSize }
+            }
             val wordLayouts = remember(geometry) {
                 val style = TextStyle(fontFamily = font, fontSize = with(density) { geometry.fontSize.toSp() })
                 geometry.placedWords.filter { it.word.shaped == null }.associate { it to measurer.measure(it.word.glyph, style) }
@@ -158,12 +163,15 @@ private fun TextPage(
                 val glyphStroke = Stroke(geometry.fontSize * pageStyle.glyphStroke, join = StrokeJoin.Round)
                 wordLayouts.forEach { (placed, text) ->
                     val topLeft = Offset(placed.frame.midX - text.size.width / 2f, placed.frame.midY - text.size.height / 2f)
+                    if (placed.word.isMarker) {
+                        drawMarkerFill(markerInk, placed.word.glyph, topLeft.x, topLeft.y + text.firstBaseline, pageStyle.markerFill)
+                    }
                     // drawStyle sticks to the cached layout, so set Fill explicitly.
                     drawText(text, color = ink, topLeft = topLeft, drawStyle = Fill)
                     // Ayah markers keep their fine line work.
                     if (!placed.word.isMarker) drawText(text, color = ink, topLeft = topLeft, drawStyle = glyphStroke)
                 }
-                drawShapedWords(geometry, pack, ink, glyphStroke.width)
+                drawShapedWords(geometry, pack, ink, glyphStroke.width, pageStyle.markerFill)
                 geometry.rowRects.zip(geometry.rows).forEach { (rect, row) ->
                     when (row) {
                         is PageGeometry.Row.SurahHeader -> drawSurahHeader(
@@ -193,7 +201,20 @@ private fun TextPage(
 }
 
 /** Warsh words: draw HarfBuzz glyph ids directly (API 31+), else lay out the text. */
-private fun DrawScope.drawShapedWords(geometry: PageGeometry, pack: DevPack, ink: Color, strokeWidth: Float) {
+/**
+ * Soft oval inside an ayah-number marker: the glyph's ink box, trimmed to the inner ring.
+ * [originX]/[baseline] are where the glyph is drawn.
+ */
+private fun DrawScope.drawMarkerFill(paint: Paint, glyph: String, originX: Float, baseline: Float, color: Color) {
+    val bounds = android.graphics.Rect()
+    paint.getTextBounds(glyph, 0, glyph.length, bounds)
+    if (bounds.isEmpty) return
+    val w = bounds.width() * 0.78f
+    val h = bounds.height() * 0.66f
+    drawOval(color, Offset(originX + bounds.exactCenterX() - w / 2, baseline + bounds.exactCenterY() - h / 2), Size(w, h))
+}
+
+private fun DrawScope.drawShapedWords(geometry: PageGeometry, pack: DevPack, ink: Color, strokeWidth: Float, markerFill: Color) {
     val shaped = geometry.placedWords.filter { it.word.shaped != null }
     if (shaped.isEmpty()) return
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -210,6 +231,12 @@ private fun DrawScope.drawShapedWords(geometry: PageGeometry, pack: DevPack, ink
         for (placed in shaped) {
             val glyphs = placed.word.shaped ?: continue
             paint.style = if (placed.word.isMarker) Paint.Style.FILL else Paint.Style.FILL_AND_STROKE
+            if (placed.word.isMarker) {
+                val baseline = placed.frame.midY - (metrics.ascent + metrics.descent) / 2
+                val origin = if (font != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) placed.frame.left
+                    else placed.frame.midX - paint.measureText(placed.word.glyph) / 2
+                drawMarkerFill(paint, placed.word.glyph, origin, baseline, markerFill)
+            }
             val baseline = placed.frame.midY - (metrics.ascent + metrics.descent) / 2
             if (font != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val scale = geometry.fontSize / glyphs.unitsPerEm

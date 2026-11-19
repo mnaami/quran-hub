@@ -37,6 +37,9 @@ data class PageStyle(
      */
     val glyphStroke: Float get() = if (isDark) DARK_GLYPH_STROKE else LIGHT_GLYPH_STROKE
 
+    /** Soft fill inside the ayah-number markers, so ayah ends stand out like a printed mushaf. */
+    val markerFill: Color get() = highlight.copy(alpha = if (isDark) 0.30f else 0.32f)
+
     companion object {
         const val LIGHT_GLYPH_STROKE = 0.035f
         const val DARK_GLYPH_STROKE = 0.018f
