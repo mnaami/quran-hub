@@ -724,6 +724,407 @@
           "114.mp3": "200 audio/mpeg"
         }
       }
+    },
+    {
+      "id": "basfar",
+      "name_en": "Abdullah Basfar",
+      "name_ar": "عبدالله بصفر",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Abdullah_Basfar_192kbps/",
+      "bitrate_kbps": 192,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "tablawi",
+      "name_en": "Mohammad Al-Tablawi",
+      "name_ar": "محمد محمود الطبلاوي",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "shatri",
+      "name_en": "Abu Bakr Al-Shatri",
+      "name_ar": "أبو بكر الشاطري",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "qatami",
+      "name_en": "Nasser Al-Qatami",
+      "name_ar": "ناصر القطامي",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Nasser_Alqatami_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "tunaiji",
+      "name_en": "Khalifa Al-Tunaiji",
+      "name_ar": "خليفة الطنيجي",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/khalefa_al_tunaiji_64kbps/",
+      "bitrate_kbps": 64,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "yasser_salamah",
+      "name_en": "Yasser Salamah",
+      "name_ar": "ياسر سلامة",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Yaser_Salamah_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "jibreel",
+      "name_en": "Muhammad Jibreel",
+      "name_ar": "محمد جبريل",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Muhammad_Jibreel_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "ajmi",
+      "name_en": "Ahmed Al-Ajmi",
+      "name_ar": "أحمد بن علي العجمي",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/ahmed_ibn_ali_al_ajamy_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list. The other everyayah folder (Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net) has the basmala inside SSS001; this one does not (103001 is 0.48x of 001001).",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "hani_rifai",
+      "name_en": "Hani Al-Rifai",
+      "name_ar": "هاني الرفاعي",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Hani_Rifai_192kbps/",
+      "bitrate_kbps": 192,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "banna",
+      "name_en": "Mahmoud Ali Al-Banna",
+      "name_ar": "محمود علي البنا",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/mahmoud_ali_al_banna_32kbps/",
+      "bitrate_kbps": 32,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "SSS001 of surahs 2-114 already starts with the basmala (103001 is 0.88x the length of 001001, 'wal-asr' alone is ~0.45x); the Ayat app also skips the separate basmala for this folder.",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah",
+      "basmala_in_ayah1": true
+    },
+    {
+      "id": "husary_mujawwad",
+      "name_en": "Mahmoud Khalil Al-Husary (Mujawwad)",
+      "name_ar": "محمود خليل الحصري - مجود",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Husary_128kbps_Mujawwad/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "minshawi_mujawwad",
+      "name_en": "Mohamed Siddiq Al-Minshawi (Mujawwad)",
+      "name_ar": "محمد صديق المنشاوي - مجود",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/",
+      "bitrate_kbps": 192,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "abdulbasit_mujawwad",
+      "name_en": "Abdul Basit Abdus Samad (Mujawwad)",
+      "name_ar": "عبد الباسط عبد الصمد - مجود",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "husary_muallim",
+      "name_en": "Mahmoud Khalil Al-Husary (Teacher)",
+      "name_ar": "محمود خليل الحصري - المعلم",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Husary_Muallim_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "minshawi_teacher",
+      "name_en": "Mohamed Siddiq Al-Minshawi (Teacher)",
+      "name_ar": "محمد صديق المنشاوي - المعلم",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Minshawy_Teacher_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "ayman_sowaid",
+      "name_en": "Ayman Suwayd (Teacher)",
+      "name_ar": "أيمن سويد - المعلم",
+      "riwayah": "hafs",
+      "base_url": "https://everyayah.com/data/Ayman_Sowaid_64kbps/",
+      "bitrate_kbps": 64,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "note": "From the Ayat app's (KSU) reciter list.",
+      "basmala": "001001.mp3 is al-Fatiha 1:1 (basmala); reused before surahs 2-114 except 9 (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-19",
+        "method": "directory listing: SSS001..SSSNNN present for every surah with our Hafs count; HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      },
+      "mode": "ayah"
     }
   ]
 }

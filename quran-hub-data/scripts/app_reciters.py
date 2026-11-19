@@ -30,7 +30,9 @@ def main():
         entry = {k: r[k] for k in ("id", "name_en", "name_ar", "riwayah", "base_url", "bitrate_kbps")}
         entry["mode"] = r.get("mode", "ayah")
         # Surah files carry their own basmala before ayah 1's start time.
-        entry["basmala_file"] = "001001.mp3" if r["riwayah"] == "hafs" and entry["mode"] == "ayah" else None
+        # basmala_in_ayah1: the folder's SSS001 already starts with the basmala (Al-Banna).
+        entry["basmala_file"] = ("001001.mp3" if r["riwayah"] == "hafs" and entry["mode"] == "ayah"
+                                 and not r.get("basmala_in_ayah1") else None)
         if entry["mode"] == "surah":
             timing = json.loads((ROOT / r["timing"]["file"]).read_text(encoding="utf-8"))
             compact = {"surahs": timing["surahs"], "untimed": sorted(int(s) for s in timing["untimed"])}

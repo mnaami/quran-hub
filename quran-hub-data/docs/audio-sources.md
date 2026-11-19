@@ -366,3 +366,39 @@ behaviour) and its header now names it ("Reciter · Warsh").
 - https://www.mp3quran.net/eng/about, https://www.mp3quran.net/eng/privacy,
   https://www.mp3quran.net/eng/api
 - RDAP: https://rdap.org/domain/everyayah.com, /quranicaudio.com, /mp3quran.net
+
+### From the Ayat app's list (2026-11-19)
+
+The reciter list of the Ayat app (King Saud University, `sa.edu.ksu.Ayat`, read from
+`assets/www/js/mobile.js` on Mohammed's phone) uses everyayah-style folder names. 14 of its
+reciters were already here; the others, from everyayah at the highest bitrate, with the Hafs
+count in every surah (directory listing):
+
+| id | Reciter | Folder | kbps |
+| --- | --- | --- | --- |
+| basfar | Abdullah Basfar / عبدالله بصفر | `Abdullah_Basfar_192kbps` | 192 |
+| tablawi | Mohammad Al-Tablawi / محمد محمود الطبلاوي | `Mohammad_al_Tablaway_128kbps` | 128 |
+| shatri | Abu Bakr Al-Shatri / أبو بكر الشاطري | `Abu_Bakr_Ash-Shaatree_128kbps` | 128 |
+| qatami | Nasser Al-Qatami / ناصر القطامي | `Nasser_Alqatami_128kbps` | 128 |
+| tunaiji | Khalifa Al-Tunaiji / خليفة الطنيجي | `khalefa_al_tunaiji_64kbps` | 64 |
+| yasser_salamah | Yasser Salamah / ياسر سلامة | `Yaser_Salamah_128kbps` | 128 |
+| jibreel | Muhammad Jibreel / محمد جبريل | `Muhammad_Jibreel_128kbps` | 128 |
+| ajmi | Ahmed Al-Ajmi / أحمد بن علي العجمي | `ahmed_ibn_ali_al_ajamy_128kbps` | 128 |
+| hani_rifai | Hani Al-Rifai / هاني الرفاعي | `Hani_Rifai_192kbps` | 192 |
+| banna | Mahmoud Ali Al-Banna / محمود علي البنا | `mahmoud_ali_al_banna_32kbps` | 32 |
+| husary_mujawwad | Al-Husary, Mujawwad | `Husary_128kbps_Mujawwad` | 128 |
+| minshawi_mujawwad | Al-Minshawi, Mujawwad | `Minshawy_Mujawwad_192kbps` | 192 |
+| abdulbasit_mujawwad | Abdul Basit, Mujawwad | `Abdul_Basit_Mujawwad_128kbps` | 128 |
+| husary_muallim | Al-Husary, teacher | `Husary_Muallim_128kbps` | 128 |
+| minshawi_teacher | Al-Minshawi, teacher | `Minshawy_Teacher_128kbps` | 128 |
+| ayman_sowaid | Ayman Suwayd, teacher | `Ayman_Sowaid_64kbps` | 64 |
+
+Basmala: Al-Banna's SSS001 already starts with the basmala (the Ayat app skips the separate
+basmala for him too; `wal-asr` 103001 is 0.88x the size of 001001), so `basmala_in_ayah1`
+gives him no basmala_file. The other everyayah Ajmi folder (`..._ketaballah.net`) has the same
+trait, so the plain folder is used. Size ratios of 103001/001001 for the others look normal
+(0.15-0.79, Mujawwad highest); not ear-checked.
+
+Not added: Fares Abbad (`Fares_Abbad_64kbps` has 43 files in surah 80 and 31 in surah 89, one
+more than the Hafs count, so later ayat there are off by one); Khalifa Al-Tunaiji teacher
+(`khaleefa_96kbps`) and Husary qasr (`husary_qasr_64kbps`) are only on the Ayat app's own server.
