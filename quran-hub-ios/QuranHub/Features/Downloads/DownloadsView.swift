@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// Settings › Downloads: per-pack size, progress, download / cancel / delete,
-/// "download all" per riwayah, updates and storage used.
+/// Settings › Downloads: two short groups, the Mushaf (Hafs, Warsh) and Recitations
+/// (downloaded reciters, then "All reciters"); each opens its own page. Storage at the end.
 struct DownloadsView: View {
     @Environment(PackManager.self) private var packs
     @Environment(\.locale) private var locale
-    @State private var showsFonts = false
-    @State private var confirmDelete: Riwayah?
+    @State private var downloads = AudioDownloads.shared
 
     var body: some View {
         @Bindable var packs = packs
+        let _ = downloads.revision
         List {
             if let error = packs.manifestError, packs.manifest == nil {
                 Section {
@@ -34,22 +34,42 @@ struct DownloadsView: View {
                 }
             }
 
-            ForEach([Riwayah.hafs, .warsh]) { riwayah in
-                riwayahSection(riwayah)
+            Section("Mushaf") {
+                ForEach([Riwayah.hafs, .warsh]) { riwayah in
+                    if !packs.packs(for: riwayah).isEmpty {
+                        NavigationLink {
+                            MushafPacksView(riwayah: riwayah)
+                        } label: {
+                            mushafRow(riwayah)
+                        }
+                    }
+                }
             }
 
-            ForEach([Riwayah.hafs, .warsh]) { riwayah in
-                AudioDownloadsSection(riwayah: riwayah)
-            }
-
-            if let core = packs.packs.first(where: { $0.kind == "core" }) {
-                Section {
-                    PackRow(pack: core)
-                } header: { Text("Shared") }
+            Section {
+                ForEach(Reciters.all.filter(Self.isOnPhone)) { reciter in
+                    NavigationLink { ReciterDownloadsView(reciter: reciter) } label: { ReciterRow(reciter: reciter) }
+                }
+                NavigationLink {
+                    AllRecitersView()
+                } label: {
+                    LabeledContent {
+                        Text(verbatim: Digits.format(Reciters.all.count, locale: locale))
+                    } label: {
+                        Text("All reciters").foregroundStyle(Color.accentColor)
+                    }
+                }
+            } header: {
+                Text("Recitations")
+            } footer: {
+                Text("Ayat that aren't downloaded are streamed.")
             }
 
             Section {
                 LabeledContent("Used", value: byteString(packs.storage.usedBytes))
+                if let core = packs.packs.first(where: { $0.kind == "core" }) {
+                    PackRow(pack: core)
+                }
                 #if DEBUG
                 TextField("Manifest URL", text: $packs.manifestURL)
                     .textInputAutocapitalization(.never)
@@ -67,26 +87,57 @@ struct DownloadsView: View {
         .navigationTitle("Downloads")
         .refreshable { await packs.loadManifest() }
         .task { await packs.loadManifest() }
-        .confirmationDialog("Delete downloaded pages?", isPresented: Binding(
-            get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                if let r = confirmDelete { packs.deleteAll(riwayah: r) }
-                confirmDelete = nil
+    }
+
+    /// Reciters with files on the phone or a download running.
+    @MainActor static func isOnPhone(_ reciter: Reciter) -> Bool {
+        AudioDownloads.shared.job(reciter, surah: nil) != nil || AudioFiles.bytesUsed(reciter) > 0
+    }
+
+    /// "Hafs" with "Pages and fonts · 131 MB" / "Downloading…" / "Not downloaded · 131 MB" and a state mark.
+    private func mushafRow(_ riwayah: Riwayah) -> some View {
+        let all = packs.packs(for: riwayah)
+        let missing = all.filter { packs.needsDownload($0.id) }
+        let busy = all.contains { packs.state(of: $0.id).isBusy }
+        let size = byteString(packs.bytes(for: all))
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(riwayah.localizedName)
+                Group {
+                    if busy { Text("Downloading…") }
+                    else if missing.isEmpty { Text("Downloaded · \(size)") }
+                    else if missing.count == all.count { Text("Not downloaded · \(size)") }
+                    else { Text("Partly downloaded · \(size)") }
+                }
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
-        } message: {
-            Text("You can download them again at any time.")
+            Spacer()
+            if missing.isEmpty && !busy {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(Text("Downloaded"))
+            }
         }
     }
 
-    @ViewBuilder
-    private func riwayahSection(_ riwayah: Riwayah) -> some View {
+    private func byteString(_ bytes: Int) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+}
+
+/// Downloads › Hafs / Warsh: download all, cancel, the packs, page fonts and delete.
+struct MushafPacksView: View {
+    let riwayah: Riwayah
+    @Environment(PackManager.self) private var packs
+    @Environment(\.locale) private var locale
+    @State private var showsFonts = false
+    @State private var confirmDelete = false
+
+    var body: some View {
         let all = packs.packs(for: riwayah)
-        if !all.isEmpty {
-            let missing = all.filter { packs.needsDownload($0.id) }
-            let installed = all.filter { packs.isInstalled($0.id) }
-            let busy = all.filter { packs.state(of: $0.id).isBusy }
-            let fonts = all.filter { $0.kind == "fonts" }
+        let missing = all.filter { packs.needsDownload($0.id) }
+        let installed = all.filter { packs.isInstalled($0.id) }
+        let busy = all.filter { packs.state(of: $0.id).isBusy }
+        let fonts = all.filter { $0.kind == "fonts" }
+        List {
             Section {
                 if !missing.isEmpty {
                     Button {
@@ -114,21 +165,82 @@ struct DownloadsView: View {
                         }
                     }
                 }
-                if !installed.isEmpty {
-                    Button("Delete \(riwayah == .hafs ? String(localized: "Hafs") : String(localized: "Warsh")) downloads", role: .destructive) {
-                        confirmDelete = riwayah
-                    }
-                }
-            } header: {
-                Text(riwayah.localizedName)
             } footer: {
                 Text("\(byteString(packs.bytes(for: all))) in total")
             }
+            if !installed.isEmpty {
+                Section {
+                    Button("Delete \(riwayah == .hafs ? String(localized: "Hafs") : String(localized: "Warsh")) downloads", role: .destructive) {
+                        confirmDelete = true
+                    }
+                }
+            }
+        }
+        .navigationTitle(Text(riwayah.localizedName))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Delete downloaded pages?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { packs.deleteAll(riwayah: riwayah) }
+        } message: {
+            Text("You can download them again at any time.")
         }
     }
 
     private func byteString(_ bytes: Int) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+}
+
+/// Downloads › All reciters: searchable; the ones on the phone first, then Hafs and Warsh.
+struct AllRecitersView: View {
+    @Environment(\.locale) private var locale
+    @State private var downloads = AudioDownloads.shared
+    @State private var query = ""
+
+    var body: some View {
+        let _ = downloads.revision
+        let matches = Reciters.all.filter { query.isEmpty || $0.nameEn.localizedCaseInsensitiveContains(query) || $0.nameAr.contains(query) }
+        let onPhone = matches.filter(DownloadsView.isOnPhone)
+        List {
+            if !onPhone.isEmpty {
+                Section("On this phone") { rows(onPhone) }
+            }
+            ForEach([Riwayah.hafs, .warsh]) { riwayah in
+                let rest = matches.filter { $0.riwayah == riwayah && !onPhone.contains($0) }
+                if !rest.isEmpty {
+                    Section { rows(rest) } header: { Text(riwayah.localizedName) }
+                }
+            }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search reciters"))
+        .navigationTitle("Reciters")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func rows(_ reciters: [Reciter]) -> some View {
+        ForEach(reciters) { reciter in
+            NavigationLink { ReciterDownloadsView(reciter: reciter) } label: { ReciterRow(reciter: reciter) }
+        }
+    }
+}
+
+/// Reciter name, with "Downloading · 45%" or the space used underneath when there is any.
+struct ReciterRow: View {
+    let reciter: Reciter
+    @Environment(\.locale) private var locale
+    @State private var downloads = AudioDownloads.shared
+
+    var body: some View {
+        let _ = downloads.revision
+        let bytes = AudioFiles.bytesUsed(reciter)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: reciter.name(locale))
+            if let job = downloads.job(reciter, surah: nil) {
+                Text("Downloading · \(Int(job.fraction * 100))%").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            } else if bytes > 0 {
+                Text(verbatim: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
     }
 }
 

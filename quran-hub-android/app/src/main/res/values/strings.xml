@@ -176,4 +176,14 @@
     <string name="download_size">Download (%1$s)</string>
     <string name="tafsir_needs_internet">Connect to the internet to download this tafsir.</string>
     <string name="tafsir_source">Tafsir text from Quranpedia (quranpedia.net), open data.</string>
+    <string name="recitations">Recitations</string>
+    <string name="reciters">Reciters</string>
+    <string name="all_reciters">All reciters</string>
+    <string name="search_reciters">Search reciters</string>
+    <string name="on_this_phone">On this phone</string>
+    <string name="downloaded_size">Downloaded · %1$s</string>
+    <string name="not_downloaded_size">Not downloaded · %1$s</string>
+    <string name="partly_downloaded_size">Partly downloaded · %1$s</string>
+    <string name="downloading_ellipsis">Downloading…</string>
+    <string name="downloading_percent">Downloading · %1$s%%</string>
 </resources>

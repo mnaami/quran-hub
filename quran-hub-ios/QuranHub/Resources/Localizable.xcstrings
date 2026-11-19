@@ -1769,6 +1769,106 @@
           }
         }
       }
+    },
+    "Recitations": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التلاوات"
+          }
+        }
+      }
+    },
+    "All reciters": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل القرّاء"
+          }
+        }
+      }
+    },
+    "Reciters": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القرّاء"
+          }
+        }
+      }
+    },
+    "Search reciters": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث عن قارئ"
+          }
+        }
+      }
+    },
+    "On this phone": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "على هذا الهاتف"
+          }
+        }
+      }
+    },
+    "Downloaded · %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التنزيل · %@"
+          }
+        }
+      }
+    },
+    "Not downloaded · %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير منزّل · %@"
+          }
+        }
+      }
+    },
+    "Partly downloaded · %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "منزّل جزئيًا · %@"
+          }
+        }
+      }
+    },
+    "Downloading…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التنزيل…"
+          }
+        }
+      }
+    },
+    "Downloading · %lld%%": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التنزيل · %lld٪"
+          }
+        }
+      }
     }
   }
 }

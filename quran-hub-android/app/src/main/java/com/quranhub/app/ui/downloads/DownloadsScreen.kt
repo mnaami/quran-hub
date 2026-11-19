@@ -78,103 +78,133 @@ import com.quranhub.app.data.packs.PackInfo
 import com.quranhub.app.data.packs.PackManager
 import com.quranhub.app.ui.localized
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.unit.sp
+import com.quranhub.app.ui.settings.Chevron
+import com.quranhub.app.ui.settings.Footer
+import com.quranhub.app.ui.settings.Group
+import com.quranhub.app.ui.settings.GroupScope
+import com.quranhub.app.ui.settings.GroupedNavBar
+import com.quranhub.app.ui.settings.Header
+import com.quranhub.app.ui.settings.NavRow
+import com.quranhub.app.ui.settings.groupedColors
 
 @Composable
 private fun bytes(size: Long): String = Formatter.formatShortFileSize(LocalContext.current, size)
 
-/** Settings › Downloads: per-pack size and progress, download / cancel / delete, download all, updates. */
+/** Where Downloads is: the root, one riwayah's mushaf, the reciter list, or one reciter. */
+private sealed interface DlRoute {
+    data object Root : DlRoute
+    data class Mushaf(val riwayah: Riwayah) : DlRoute
+    data object Reciters : DlRoute
+    data class Reciter(val id: String, val fromList: Boolean) : DlRoute
+}
+
+/** Settings › Downloads: two short groups, the Mushaf (Hafs, Warsh) and Recitations (downloaded reciters,
+ *  then "All reciters"); each opens its own page. Drawn like the iOS app (grouped lists). */
 @Composable
 fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    BackHandler(onBack = onBack)
-    val scope = rememberCoroutineScope()
-    var showsFonts by rememberSaveable { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf<Riwayah?>(null) }
-    val context = LocalContext.current
-    var expandedReciter by rememberSaveable { mutableStateOf<String?>(null) }
-    AudioDownloads.revision
-    LaunchedEffect(Unit) { packs.loadManifest() }
-    // Read the revision so the list refreshes when packs are installed.
-    packs.revision
-
-    Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-            Text(stringResource(R.string.downloads), style = MaterialTheme.typography.headlineMedium)
+    var route by remember { mutableStateOf<DlRoute>(DlRoute.Root) }
+    val back: () -> Unit = {
+        route = when (val r = route) {
+            DlRoute.Root -> { onBack(); DlRoute.Root }
+            is DlRoute.Reciter -> if (r.fromList) DlRoute.Reciters else DlRoute.Root
+            else -> DlRoute.Root
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
-            if (packs.manifest == null && packs.manifestError != null) {
-                item {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ErrorOutline, null, tint = Color(0xFFE08A00))
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(stringResource(R.string.server_unreachable))
-                            Text(packs.manifestError.orEmpty(), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        TextButton(onClick = { scope.launch { packs.loadManifest() } }) { Text(stringResource(R.string.try_again)) }
-                    }
-                }
+    }
+    BackHandler(onBack = back)
+    LaunchedEffect(Unit) { packs.loadManifest() }
+    // Read the revision so the lists refresh when packs are installed.
+    packs.revision
+    val colors = groupedColors()
+    Column(modifier.fillMaxSize().background(colors.background)) {
+        val title = when (val r = route) {
+            DlRoute.Root -> stringResource(R.string.downloads)
+            is DlRoute.Mushaf -> stringResource(riwayahLabel(r.riwayah))
+            DlRoute.Reciters -> stringResource(R.string.reciters)
+            is DlRoute.Reciter -> Reciters.all(LocalContext.current).firstOrNull { it.id == r.id }
+                ?.name(LocalConfiguration.current.locales[0]).orEmpty()
+        }
+        val backLabel = when (val r = route) {
+            DlRoute.Root -> stringResource(R.string.tab_settings)
+            is DlRoute.Reciter -> stringResource(if (r.fromList) R.string.reciters else R.string.downloads)
+            else -> stringResource(R.string.downloads)
+        }
+        GroupedNavBar(title, backLabel, back)
+        when (val r = route) {
+            DlRoute.Root -> DownloadsRoot(packs, onOpen = { route = it })
+            is DlRoute.Mushaf -> MushafPacks(packs, r.riwayah)
+            DlRoute.Reciters -> AllReciters(onOpen = { route = DlRoute.Reciter(it, fromList = true) })
+            is DlRoute.Reciter -> ReciterPage(r.id)
+        }
+    }
+}
+
+private fun riwayahLabel(r: Riwayah) = if (r == Riwayah.Hafs) R.string.hafs else R.string.warsh
+
+/** Reciters with files on the phone or a download running. */
+private fun isOnPhone(context: android.content.Context, reciter: com.quranhub.app.audio.Reciter) =
+    AudioDownloads.jobs.containsKey(AudioDownloads.key(reciter, null)) || AudioFiles.bytesUsed(context, reciter) > 0
+
+@Composable
+private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        if (packs.manifest == null && packs.manifestError != null) {
+            Spacer(Modifier.height(8.dp))
+            Group {
+                NavRow(stringResource(R.string.server_unreachable), packs.manifestError.orEmpty(), trailing = {
+                    TextButton(onClick = { scope.launch { packs.loadManifest() } }) { Text(stringResource(R.string.try_again)) }
+                })
             }
-            val updates = packs.updatesAvailable
-            if (updates.isNotEmpty()) item {
-                ActionRow(Icons.Outlined.Sync, stringResource(R.string.update_all, bytes(packs.bytes(updates)))) { packs.downloadAll(updates) }
+        }
+        val updates = packs.updatesAvailable
+        if (updates.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Group {
+                NavRow(stringResource(R.string.update_all, bytes(packs.bytes(updates))), titleColor = MaterialTheme.colorScheme.primary,
+                    onClick = { packs.downloadAll(updates) }, trailing = {})
             }
+        }
+        if (packs.packs(Riwayah.Hafs).isNotEmpty() || packs.packs(Riwayah.Warsh).isNotEmpty()) Header(R.string.mushaf)
+        if (packs.packs(Riwayah.Hafs).isNotEmpty() || packs.packs(Riwayah.Warsh).isNotEmpty()) Group {
             for (riwayah in listOf(Riwayah.Hafs, Riwayah.Warsh)) {
                 val all = packs.packs(riwayah)
                 if (all.isEmpty()) continue
-                item { SectionHeader(stringResource(if (riwayah == Riwayah.Hafs) R.string.hafs else R.string.warsh)) }
                 val missing = all.filter { packs.needsDownload(it.id) }
-                val busy = all.filter { packs.isBusy(it.id) }
-                if (missing.isNotEmpty()) item {
-                    ActionRow(Icons.Outlined.CloudDownload, stringResource(R.string.download_all_size, bytes(packs.bytes(missing)))) {
-                        packs.downloadAll(missing)
-                    }
+                val busy = all.any { packs.isBusy(it.id) }
+                val size = bytes(packs.bytes(all))
+                val sub = when {
+                    busy -> stringResource(R.string.downloading_ellipsis)
+                    missing.isEmpty() -> stringResource(R.string.downloaded_size, size)
+                    missing.size == all.size -> stringResource(R.string.not_downloaded_size, size)
+                    else -> stringResource(R.string.partly_downloaded_size, size)
                 }
-                if (busy.isNotEmpty()) item {
-                    ActionRow(Icons.Filled.Close, stringResource(R.string.cancel_downloads), MaterialTheme.colorScheme.error) {
-                        busy.forEach { packs.cancel(it.id) }
-                    }
-                }
-                items(all.filter { it.kind != "fonts" }, key = { it.id }) { PackRow(it, packs) }
-                val fonts = all.filter { it.kind == "fonts" }
-                if (fonts.isNotEmpty()) {
-                    item(key = "fonts-$riwayah") {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { showsFonts = !showsFonts }.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(stringResource(R.string.page_fonts), Modifier.weight(1f))
-                            Text("${fonts.count { packs.isInstalled(it.id) }.localized()}/${fonts.size.localized()}",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Icon(if (showsFonts) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null,
-                                modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
-                    if (showsFonts) items(fonts, key = { it.id }) { PackRow(it, packs, Modifier.padding(start = 16.dp)) }
-                }
-                if (all.any { packs.isInstalled(it.id) }) item {
-                    ActionRow(Icons.Outlined.Delete, stringResource(R.string.delete_riwayah_downloads,
-                        stringResource(if (riwayah == Riwayah.Hafs) R.string.hafs else R.string.warsh)),
-                        MaterialTheme.colorScheme.error) { confirmDelete = riwayah }
-                }
-                item {
-                    Text(stringResource(R.string.total_size, bytes(packs.bytes(all))), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                }
+                NavRow(stringResource(riwayahLabel(riwayah)), sub, onClick = { onOpen(DlRoute.Mushaf(riwayah)) }, trailing = {
+                    if (missing.isEmpty() && !busy) Icon(Icons.Filled.CheckCircle, stringResource(R.string.downloaded), tint = Color(0xFF2E9E5B),
+                        modifier = Modifier.padding(start = 8.dp).size(22.dp))
+                    Chevron()
+                })
             }
-            for (riwayah in Riwayah.entries) audioSection(context, riwayah, expandedReciter) { expandedReciter = it }
-            packs.packs(null).takeIf { it.isNotEmpty() }?.let { core ->
-                item { SectionHeader(stringResource(R.string.shared)) }
-                items(core, key = { it.id }) { PackRow(it, packs) }
-            }
-            item { SectionHeader(stringResource(R.string.storage)) }
-            item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(stringResource(R.string.used), Modifier.weight(1f))
-                    Text(bytes(packs.storage.usedBytes), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (BuildConfig.DEBUG) item {
+        }
+        Header(R.string.recitations)
+        Group {
+            val all = Reciters.all(context)
+            all.filter { isOnPhone(context, it) }.forEach { reciter -> ReciterItem(reciter) { onOpen(DlRoute.Reciter(reciter.id, fromList = false)) } }
+            NavRow(stringResource(R.string.all_reciters), value = all.size.localized(), titleColor = MaterialTheme.colorScheme.primary,
+                onClick = { onOpen(DlRoute.Reciters) })
+        }
+        Footer(stringResource(R.string.audio_footer))
+        Header(R.string.storage)
+        Group {
+            NavRow(stringResource(R.string.used), value = bytes(packs.storage.usedBytes), trailing = {})
+            packs.packs(null).forEach { PackItem(it, packs) }
+            if (BuildConfig.DEBUG) {
                 var url by remember { mutableStateOf(packs.manifestUrl) }
                 OutlinedTextField(
                     value = url, onValueChange = { url = it }, singleLine = true,
@@ -187,93 +217,227 @@ fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier =
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
-            item {
-                Text(stringResource(R.string.downloads_footer), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+        }
+        Footer(stringResource(R.string.downloads_footer))
+    }
+}
+
+/** Downloads › Hafs / Warsh: download all, cancel, the packs, page fonts and delete. */
+@Composable
+private fun MushafPacks(packs: PackManager, riwayah: Riwayah) {
+    var showsFonts by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val all = packs.packs(riwayah)
+    val missing = all.filter { packs.needsDownload(it.id) }
+    val busy = all.filter { packs.isBusy(it.id) }
+    val fonts = all.filter { it.kind == "fonts" }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Group {
+            if (missing.isNotEmpty()) NavRow(stringResource(R.string.download_all_size, bytes(packs.bytes(missing))),
+                titleColor = MaterialTheme.colorScheme.primary, onClick = { packs.downloadAll(missing) }, trailing = {})
+            if (busy.isNotEmpty()) NavRow(stringResource(R.string.cancel_downloads), titleColor = MaterialTheme.colorScheme.error,
+                onClick = { busy.forEach { packs.cancel(it.id) } }, trailing = {})
+            all.filter { it.kind != "fonts" }.forEach { PackItem(it, packs) }
+            if (fonts.isNotEmpty()) {
+                NavRow(stringResource(R.string.page_fonts), value = "${fonts.count { packs.isInstalled(it.id) }.localized()}/${fonts.size.localized()}",
+                    onClick = { showsFonts = !showsFonts }, trailing = {
+                        Icon(if (showsFonts) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = groupedColors().secondary,
+                            modifier = Modifier.padding(start = 4.dp))
+                    })
+                if (showsFonts) fonts.forEach { PackItem(it, packs) }
+            }
+        }
+        Footer(stringResource(R.string.total_size, bytes(packs.bytes(all))))
+        if (all.any { packs.isInstalled(it.id) }) {
+            Spacer(Modifier.height(24.dp))
+            Group {
+                NavRow(stringResource(R.string.delete_riwayah_downloads, stringResource(riwayahLabel(riwayah))),
+                    titleColor = MaterialTheme.colorScheme.error, onClick = { confirmDelete = true }, trailing = {})
             }
         }
     }
-
-    confirmDelete?.let { riwayah ->
+    if (confirmDelete) {
         AlertDialog(
-            onDismissRequest = { confirmDelete = null },
+            onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.delete_downloads_title)) },
             text = { Text(stringResource(R.string.delete_downloads_body)) },
             confirmButton = {
-                TextButton(onClick = { packs.deleteAll(riwayah); confirmDelete = null }) {
+                TextButton(onClick = { packs.deleteAll(riwayah); confirmDelete = false }) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
 
+/** Downloads › All reciters: search; the ones on the phone first, then Hafs and Warsh. */
 @Composable
-private fun SectionHeader(text: String) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp))
-}
-
-@Composable
-private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String,
-                      color: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = color)
-        Text(text, color = color, modifier = Modifier.padding(start = 16.dp))
+private fun AllReciters(onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
+    val colors = groupedColors()
+    val matches = Reciters.all(context).filter {
+        query.isBlank() || it.nameEn.contains(query.trim(), ignoreCase = true) || it.nameAr.contains(query.trim())
+    }
+    val onPhone = matches.filter { isOnPhone(context, it) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp).height(38.dp)
+                .background(colors.switchOff, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Search, null, tint = colors.secondary, modifier = Modifier.size(18.dp))
+            Box(Modifier.weight(1f).padding(start = 6.dp)) {
+                if (query.isEmpty()) Text(stringResource(R.string.search_reciters), color = colors.secondary, fontSize = 17.sp)
+                BasicTextField(query, { query = it }, singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth())
+            }
+        }
+        if (onPhone.isNotEmpty()) {
+            Header(R.string.on_this_phone)
+            Group { onPhone.forEach { ReciterItem(it) { onOpen(it.id) } } }
+        }
+        for (riwayah in listOf(Riwayah.Hafs, Riwayah.Warsh)) {
+            val rest = matches.filter { it.riwayah == riwayah && it !in onPhone }
+            if (rest.isEmpty()) continue
+            Header(riwayahLabel(riwayah))
+            Group { rest.forEach { ReciterItem(it) { onOpen(it.id) } } }
+        }
     }
 }
 
-/** One pack: title, size / state, and one action showing its state. */
+/** Reciter name, with "Downloading · 45%" or the space used underneath when there is any. */
 @Composable
-fun PackRow(pack: PackInfo, packs: PackManager, modifier: Modifier = Modifier) {
+private fun GroupScope.ReciterItem(reciter: com.quranhub.app.audio.Reciter, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val job = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
+    val used = AudioFiles.bytesUsed(context, reciter)
+    val sub = when {
+        job != null -> stringResource(R.string.downloading_percent, (job.fraction * 100).toInt().localized())
+        used > 0 -> bytes(used)
+        else -> null
+    }
+    NavRow(reciter.name(LocalConfiguration.current.locales[0]), sub, onClick = onClick)
+}
+
+/** Downloads › one reciter: download all or single surahs, delete, space used. */
+@Composable
+private fun ReciterPage(id: String) {
+    val context = LocalContext.current
+    val reciter = Reciters.all(context).firstOrNull { it.id == id } ?: return
+    var confirmDelete by remember { mutableStateOf(false) }
+    val surahs = DevPack.get(context).store(reciter.riwayah)?.surahs?.sortedBy { it.number }.orEmpty()
+    val counts = surahs.map { it.number to it.versesCount }
+    val all = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
+    val used = AudioFiles.bytesUsed(context, reciter)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Group {
+            if (all != null) {
+                NavRow(stringResource(R.string.downloading_all_surahs), stringResource(R.string.n_of_m_ayat, all.done, all.total), trailing = {
+                    TextButton(onClick = { AudioDownloads.cancel(reciter, null) }) { Text(stringResource(R.string.cancel)) }
+                })
+                LinearProgressIndicator(progress = { all.fraction }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp))
+            } else {
+                NavRow(stringResource(R.string.download_all_surahs), titleColor = MaterialTheme.colorScheme.primary,
+                    onClick = { AudioDownloads.download(context, reciter, counts, null) }, trailing = {
+                        Icon(Icons.Outlined.Download, null, tint = MaterialTheme.colorScheme.primary)
+                    })
+            }
+            NavRow(stringResource(R.string.used), value = bytes(used), trailing = {})
+            if (used > 0) NavRow(stringResource(R.string.delete_audio), titleColor = MaterialTheme.colorScheme.error,
+                onClick = { confirmDelete = true }, trailing = {})
+        }
+        reciter.bitrateKbps?.let { kbps ->
+            // About 20 hours of murattal recitation in all.
+            Footer(stringResource(R.string.whole_quran_size, bytes(kbps * 1000L / 8 * 3600 * 20), kbps))
+        }
+        Header(R.string.surahs_header)
+        Group {
+            surahs.forEach { surah ->
+                val job = AudioDownloads.jobs[AudioDownloads.key(reciter, surah.number)]
+                val done = AudioDownloads.isDownloaded(context, reciter, surah.number, surah.versesCount)
+                NavRow("${surah.number.localized()}. ${surah.displayName()}", trailing = {
+                    when {
+                        job != null -> {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)
+                                .clickable { AudioDownloads.cancel(reciter, surah.number) }) {
+                                CircularProgressIndicator(progress = { job.fraction.coerceAtLeast(0.02f) }, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                                Icon(Icons.Filled.Close, stringResource(R.string.cancel), Modifier.size(12.dp))
+                            }
+                        }
+                        done -> IconButton(onClick = { AudioDownloads.delete(context, reciter, surah.number, surah.versesCount) }) {
+                            Icon(Icons.Filled.CheckCircle, stringResource(R.string.delete), tint = Color(0xFF2E9E5B))
+                        }
+                        else -> IconButton(onClick = { AudioDownloads.download(context, reciter, listOf(surah.number to surah.versesCount), surah.number) }) {
+                            Icon(Icons.Outlined.Download, stringResource(R.string.download), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                })
+            }
+        }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.delete_audio_title)) },
+            confirmButton = {
+                TextButton(onClick = { AudioDownloads.delete(context, reciter); confirmDelete = false }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** One pack inside a group: title, size / state, and one action showing its state. */
+@Composable
+private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager) {
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val state = packs.state(pack.id)
     val size = bytes(pack.size)
-    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(if (arabic) pack.titleAr else pack.title)
-            Text(
-                when (state) {
-                    PackManager.State.NotInstalled -> size
-                    PackManager.State.Queued -> stringResource(R.string.waiting)
-                    is PackManager.State.Downloading -> stringResource(R.string.percent_of, (state.fraction * 100).toInt().localized(), size)
-                    is PackManager.State.Installed -> stringResource(R.string.downloaded)
-                    is PackManager.State.UpdateAvailable -> stringResource(R.string.update_available, size)
-                    is PackManager.State.Failed -> stringResource(R.string.failed_reason, state.message)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (state is PackManager.State.Failed) Color(0xFFE08A00) else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val sub = when (state) {
+        PackManager.State.NotInstalled -> size
+        PackManager.State.Queued -> stringResource(R.string.waiting)
+        is PackManager.State.Downloading -> stringResource(R.string.percent_of, (state.fraction * 100).toInt().localized(), size)
+        is PackManager.State.Installed -> stringResource(R.string.downloaded)
+        is PackManager.State.UpdateAvailable -> stringResource(R.string.update_available, size)
+        is PackManager.State.Failed -> stringResource(R.string.failed_reason, state.message)
+    }
+    NavRow(if (arabic) pack.titleAr else pack.title, sub, trailing = { PackAction(pack, packs, state) })
+}
+
+@Composable
+private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.State) {
+    when (state) {
+        PackManager.State.NotInstalled, is PackManager.State.Failed -> IconButton(onClick = { packs.download(pack.id) }) {
+            Icon(if (state is PackManager.State.Failed) Icons.Outlined.Refresh else Icons.Outlined.Download,
+                stringResource(R.string.download), tint = MaterialTheme.colorScheme.primary)
         }
-        when (state) {
-            PackManager.State.NotInstalled, is PackManager.State.Failed -> IconButton(onClick = { packs.download(pack.id) }) {
-                Icon(if (state is PackManager.State.Failed) Icons.Outlined.Refresh else Icons.Outlined.CloudDownload,
-                    stringResource(R.string.download), tint = MaterialTheme.colorScheme.primary)
-            }
-            is PackManager.State.UpdateAvailable -> IconButton(onClick = { packs.download(pack.id) }) {
-                Icon(Icons.Outlined.Sync, stringResource(R.string.update), tint = MaterialTheme.colorScheme.primary)
-            }
-            PackManager.State.Queued, is PackManager.State.Downloading -> {
-                val target = (state as? PackManager.State.Downloading)?.fraction ?: 0f
-                val progress by animateFloatAsState(target.coerceAtLeast(0.02f), label = "pack")
-                IconButton(onClick = { packs.cancel(pack.id) }) {
-                    Box(contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                        Icon(Icons.Filled.Close, stringResource(R.string.cancel), Modifier.size(12.dp))
-                    }
+        is PackManager.State.UpdateAvailable -> IconButton(onClick = { packs.download(pack.id) }) {
+            Icon(Icons.Outlined.Sync, stringResource(R.string.update), tint = MaterialTheme.colorScheme.primary)
+        }
+        PackManager.State.Queued, is PackManager.State.Downloading -> {
+            val target = (state as? PackManager.State.Downloading)?.fraction ?: 0f
+            val progress by animateFloatAsState(target.coerceAtLeast(0.02f), label = "pack")
+            IconButton(onClick = { packs.cancel(pack.id) }) {
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    Icon(Icons.Filled.Close, stringResource(R.string.cancel), Modifier.size(12.dp))
                 }
             }
-            is PackManager.State.Installed -> Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { packs.delete(pack.id) }) {
-                    Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.Filled.CheckCircle, stringResource(R.string.downloaded), tint = Color(0xFF2E9E5B))
+        }
+        is PackManager.State.Installed -> Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { packs.delete(pack.id) }) {
+                Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = groupedColors().secondary)
             }
+            Icon(Icons.Filled.CheckCircle, stringResource(R.string.downloaded), tint = Color(0xFF2E9E5B))
         }
     }
-    HorizontalDivider(Modifier.padding(start = 16.dp))
 }
 
 /** First launch: pick a riwayah and download its mushaf, or keep the sample pages for now. */
@@ -367,88 +531,3 @@ fun MissingPage(page: Int, riwayah: Riwayah, packs: PackManager, modifier: Modif
     }
 }
 
-/** Downloads › Audio · <riwayah>: one expandable row per reciter, with every surah inside. */
-private fun androidx.compose.foundation.lazy.LazyListScope.audioSection(
-    context: android.content.Context, riwayah: Riwayah, expanded: String?, onExpand: (String?) -> Unit,
-) {
-    val reciters = Reciters.forRiwayah(context, riwayah)
-    if (reciters.isEmpty()) return
-    val surahs = DevPack.get(context).store(riwayah)?.surahs?.sortedBy { it.number }.orEmpty()
-    val counts = surahs.map { it.number to it.versesCount }
-    item(key = "audio-$riwayah") {
-        SectionHeader("${context.getString(R.string.audio)} · ${context.getString(if (riwayah == Riwayah.Hafs) R.string.hafs else R.string.warsh)}")
-    }
-    reciters.forEach { reciter ->
-        val open = expanded == reciter.id
-        item(key = "reciter-${reciter.id}") {
-            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-            val all = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
-            Row(
-                Modifier.fillMaxWidth().clickable { onExpand(if (open) null else reciter.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(reciter.name(locale), Modifier.weight(1f))
-                val used = AudioFiles.bytesUsed(context, reciter)
-                when {
-                    all != null -> LinearProgressIndicator(progress = { all.fraction }, modifier = Modifier.width(64.dp))
-                    used > 0 -> Text(bytes(used), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, Modifier.padding(start = 8.dp))
-            }
-        }
-        if (open) {
-            item(key = "reciter-${reciter.id}-actions") {
-                val all = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    if (all != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.downloading_all_surahs), Modifier.weight(1f))
-                            TextButton(onClick = { AudioDownloads.cancel(reciter, null) }) { Text(stringResource(R.string.cancel)) }
-                        }
-                        LinearProgressIndicator(progress = { all.fraction }, modifier = Modifier.fillMaxWidth())
-                        Text(stringResource(R.string.n_of_m_ayat, all.done, all.total), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        TextButton(onClick = { AudioDownloads.download(context, reciter, counts, null) }) {
-                            Icon(Icons.Outlined.Download, null)
-                            Text(stringResource(R.string.download_all_surahs), Modifier.padding(start = 8.dp))
-                        }
-                    }
-                    reciter.bitrateKbps?.let { kbps ->
-                        // About 20 hours of murattal recitation in all.
-                        Text(stringResource(R.string.whole_quran_size, bytes(kbps * 1000L / 8 * 3600 * 20), kbps),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (AudioFiles.bytesUsed(context, reciter) > 0) {
-                        TextButton(onClick = { AudioDownloads.delete(context, reciter) }) {
-                            Text(stringResource(R.string.delete_audio), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-            }
-            items(surahs, key = { "reciter-${reciter.id}-${it.number}" }) { surah ->
-                val job = AudioDownloads.jobs[AudioDownloads.key(reciter, surah.number)]
-                val done = AudioDownloads.isDownloaded(context, reciter, surah.number, surah.versesCount)
-                Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${surah.number.localized()}. ${surah.displayName()}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    when {
-                        job != null -> {
-                            LinearProgressIndicator(progress = { job.fraction }, modifier = Modifier.width(56.dp))
-                            IconButton(onClick = { AudioDownloads.cancel(reciter, surah.number) }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-                        }
-                        done -> IconButton(onClick = { AudioDownloads.delete(context, reciter, surah.number, surah.versesCount) }) {
-                            Icon(Icons.Filled.CheckCircle, stringResource(R.string.delete), tint = Color(0xFF2E7D32))
-                        }
-                        else -> IconButton(onClick = { AudioDownloads.download(context, reciter, listOf(surah.number to surah.versesCount), surah.number) }) {
-                            Icon(Icons.Outlined.Download, stringResource(R.string.download))
-                        }
-                    }
-                }
-            }
-        }
-    }
-    item(key = "audio-$riwayah-footer") {
-        Text(context.getString(R.string.audio_footer), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-    }
-}

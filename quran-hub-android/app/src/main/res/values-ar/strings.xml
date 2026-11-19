@@ -192,4 +192,14 @@
     <string name="download_size">تنزيل (%1$s)</string>
     <string name="tafsir_needs_internet">اتصل بالإنترنت لتنزيل هذا التفسير.</string>
     <string name="tafsir_source">نصوص التفسير من الموسوعة القرآنية (quranpedia.net)، بيانات مفتوحة.</string>
+    <string name="recitations">التلاوات</string>
+    <string name="reciters">القرّاء</string>
+    <string name="all_reciters">كل القرّاء</string>
+    <string name="search_reciters">ابحث عن قارئ</string>
+    <string name="on_this_phone">على هذا الهاتف</string>
+    <string name="downloaded_size">تم التنزيل · %1$s</string>
+    <string name="not_downloaded_size">غير منزّل · %1$s</string>
+    <string name="partly_downloaded_size">منزّل جزئيًا · %1$s</string>
+    <string name="downloading_ellipsis">جارٍ التنزيل…</string>
+    <string name="downloading_percent">جارٍ التنزيل · %1$s٪</string>
 </resources>
