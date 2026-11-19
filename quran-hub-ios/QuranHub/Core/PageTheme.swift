@@ -44,18 +44,18 @@ struct PageStyle: Equatable {
     /// Extra outline drawn around the mushaf glyphs, as a fraction of the font size.
     /// The QPC fonts are drawn thin; a light outline gives them the weight of a printed
     /// mushaf. Dark pages use less, since light-on-dark text already looks heavier.
-    var glyphStroke: CGFloat { isDark ? 0.018 : 0.03 }
+    var glyphStroke: CGFloat { isDark ? 0.018 : 0.035 }
 
     static func of(_ theme: PageTheme) -> PageStyle {
         let green = Color(red: 0.13, green: 0.47, blue: 0.36)
         switch theme {
         case .white, .automatic:
-            return PageStyle(background: .white, ink: UIColor(white: 0.04, alpha: 1),
+            return PageStyle(background: .white, ink: UIColor(white: 0.02, alpha: 1),
                              secondary: Color(white: 0.42), highlight: green.opacity(0.18),
                              ornament: green.opacity(0.06), isDark: false)
         case .sepia:
-            return PageStyle(background: Color(red: 0.98, green: 0.95, blue: 0.88),
-                             ink: UIColor(red: 0.11, green: 0.08, blue: 0.05, alpha: 1),
+            return PageStyle(background: Color(red: 1.0, green: 0.973, blue: 0.922),
+                             ink: UIColor(red: 0.04, green: 0.03, blue: 0.02, alpha: 1),
                              secondary: Color(red: 0.48, green: 0.40, blue: 0.31),
                              highlight: Color(red: 0.75, green: 0.58, blue: 0.25).opacity(0.25),
                              ornament: Color(red: 0.75, green: 0.58, blue: 0.25).opacity(0.10), isDark: false)
