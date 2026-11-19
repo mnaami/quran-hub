@@ -409,7 +409,7 @@
       "base_url": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/",
       "bitrate_kbps": 128,
       "file_pattern": "SSS.mp3",
-      "numbering": "warsh",
+      "numbering": "hafs",
       "timing": {
         "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
         "read": 134,
@@ -427,7 +427,8 @@
           "067.mp3": "200 audio/mpeg (downloaded; CBR, no Xing/VBRI header)",
           "114.mp3": "200 audio/mpeg"
         }
-      }
+      },
+      "excluded": "2026-11-19: removed from the apps at Mohammed's request. mp3quran's ayah timings (read 134, the only per-ayah timings found online) are cut on the Hafs count in 58 surahs, so the reader cannot highlight or follow the Warsh text there."
     }
   ]
 }
