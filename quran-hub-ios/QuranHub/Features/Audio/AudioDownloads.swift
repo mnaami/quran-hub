@@ -111,41 +111,6 @@ final class AudioDownloads {
     }
 }
 
-/// Settings › Downloads › Audio: one row per reciter of the current riwayah.
-struct AudioDownloadsSection: View {
-    let riwayah: Riwayah
-    @Environment(\.locale) private var locale
-    @State private var downloads = AudioDownloads.shared
-
-    var body: some View {
-        let reciters = Reciters.for(riwayah)
-        if !reciters.isEmpty {
-            Section {
-                ForEach(reciters) { reciter in
-                    NavigationLink {
-                        ReciterDownloadsView(reciter: reciter)
-                    } label: {
-                        LabeledContent {
-                            let _ = downloads.revision
-                            let bytes = AudioFiles.bytesUsed(reciter)
-                            if let job = downloads.job(reciter, surah: nil) {
-                                ProgressView(value: job.fraction).frame(width: 60)
-                            } else if bytes > 0 {
-                                Text(audioBytes(bytes))
-                            }
-                        } label: {
-                            Text(verbatim: reciter.name(locale))
-                        }
-                    }
-                }
-            } header: {
-                Text("Audio") + Text(verbatim: " · ") + Text(riwayah.localizedName)
-            } footer: {
-                Text("Ayat that aren't downloaded are streamed.")
-            }
-        }
-    }
-}
 
 /// One reciter: download everything or single surahs; delete; storage used.
 struct ReciterDownloadsView: View {
