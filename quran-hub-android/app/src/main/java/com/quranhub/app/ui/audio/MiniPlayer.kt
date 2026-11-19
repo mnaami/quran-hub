@@ -29,6 +29,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -114,7 +120,12 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
     val ayah = RecitationController.currentAyah ?: return
     val reciter = RecitationController.reciter ?: return
     val locale = LocalConfiguration.current.locales[0]
-    var showsOptions by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    // `--ez debug.recitationOptions true` opens the options sheet (screenshots).
+    var showsOptions by remember {
+        mutableStateOf(com.quranhub.app.BuildConfig.DEBUG &&
+            (context as? android.app.Activity)?.intent?.getBooleanExtra("debug.recitationOptions", false) == true)
+    }
 
     Surface(
         shape = RoundedCornerShape(32.dp),
@@ -162,6 +173,9 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
     if (showsOptions) RecitationOptionsSheet(store, onDismiss = { showsOptions = false })
 }
 
+/** Same yellow as the iOS system star. */
+private val FavoriteStar = Color(0xFFF5B400)
+
 private val REPEATS = listOf(1, 2, 3, 5, 10, RepeatOptions.FOREVER)
 private val SLEEP_MINUTES = listOf(5, 10, 15, 30, 45, 60)
 
@@ -194,7 +208,10 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            Reciters.forRiwayah(context, riwayah).forEach { reciter ->
+            var favorites by remember { mutableStateOf(Reciters.favorites(context)) }
+            val haptics = LocalHapticFeedback.current
+            Reciters.favoritesFirst(Reciters.forRiwayah(context, riwayah), favorites) { it.id }.forEach { reciter -> key(reciter.id) {
+                val isFavorite = reciter.id in favorites
                 Row(
                     Modifier.fillMaxWidth().clickable {
                         Reciters.select(context, reciter)
@@ -204,13 +221,24 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
                             RecitationController.play(context, ayah, reciter, store)
                             if (!wasPlaying) RecitationController.pause()
                         }
-                    }.padding(vertical = 10.dp),
+                    }.padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(reciter.name(locale), Modifier.weight(1f))
                     if (reciter.id == RecitationController.reciter?.id) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
+                    // The star pins the reciter to the top of the list.
+                    IconButton({
+                        favorites = Reciters.toggleFavorite(context, reciter)
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }) {
+                        Icon(
+                            if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            stringResource(if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites),
+                            tint = if (isFavorite) FavoriteStar else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        )
+                    }
                 }
-            }
+            } }
             RecitationController.reciter?.let { Reciters.timings(context, it) }?.untimed?.takeIf { it.isNotEmpty() }?.let {
                 Text(stringResource(R.string.reciter_untimed_surahs, it.size), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

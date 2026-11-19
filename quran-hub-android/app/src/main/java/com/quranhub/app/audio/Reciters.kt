@@ -87,6 +87,23 @@ object Reciters {
         return all(context).firstOrNull { it.id == id } ?: forRiwayah(context, riwayah).firstOrNull()
     }
 
+    /** Favourite reciter ids (ids are per riwayah already). */
+    fun favorites(context: Context): Set<String> =
+        context.getSharedPreferences("audio", Context.MODE_PRIVATE).getStringSet("favorites", null).orEmpty().toSet()
+
+    /** Adds or removes [reciter] from the favourites; returns the new set. */
+    fun toggleFavorite(context: Context, reciter: Reciter): Set<String> {
+        val ids = favorites(context).let { if (reciter.id in it) it - reciter.id else it + reciter.id }
+        context.getSharedPreferences("audio", Context.MODE_PRIVATE).edit().putStringSet("favorites", ids).apply()
+        return ids
+    }
+
+    /** Favourites first, each group keeping the bundled order. */
+    fun <T> favoritesFirst(items: List<T>, favorites: Set<String>, id: (T) -> String): List<T> {
+        val (pinned, rest) = items.partition { id(it) in favorites }
+        return pinned + rest
+    }
+
     fun select(context: Context, reciter: Reciter) {
         context.getSharedPreferences("audio", Context.MODE_PRIVATE).edit()
             .putString("reciter.${reciter.riwayah.name}", reciter.id).apply()
