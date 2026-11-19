@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
                 val store = com.quranhub.app.data.DevPack.get(this).store(riwayah)
                 val ayah = com.quranhub.app.data.AyahRef(s, a)
                 com.quranhub.app.ui.audio.playFrom(this, ayah, riwayah, store)
+                // `--ez debug.recitationOptions true` opens the recitation options.
+                com.quranhub.app.ui.audio.debugOpenOptions = intent?.getBooleanExtra("debug.recitationOptions", false) == true
                 // `--ez debug.repeatPage true` loops the page of that ayah.
                 if (store != null && intent?.getBooleanExtra("debug.repeatPage", false) == true) {
                     store.pageOf(ayah)?.let { com.quranhub.app.ui.audio.pageRange(it, store) }?.let {
