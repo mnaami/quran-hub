@@ -129,6 +129,8 @@
     <string name="recitation">التلاوة</string>
     <string name="reciter_untimed_surahs">توقيتات هذا القارئ لا توافق ترقيم الآيات عندنا في %1$d سورة: تُشغَّل كاملة دون تظليل الآيات.</string>
     <string name="reciter">القارئ</string>
+    <string name="add_to_favorites">إضافة إلى المفضلة</string>
+    <string name="remove_from_favorites">إزالة من المفضلة</string>
     <string name="speed">السرعة</string>
     <string name="repeat_each_ayah">تكرار كل آية</string>
     <string name="repeat_range">تكرار مقطع</string>

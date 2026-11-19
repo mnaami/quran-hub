@@ -12,6 +12,23 @@ enum Recitation {
         UserDefaults.standard.set(reciter.id, forKey: "audio.reciter.\(reciter.riwayah.rawValue)")
     }
 
+    /// UserDefaults key of the favourite reciter ids, joined by commas (ids are per riwayah already).
+    static let favoritesKey = "audio.favoriteReciters"
+
+    static func favoriteIDs(_ stored: String) -> [String] { stored.split(separator: ",").map(String.init) }
+
+    /// `stored` with `id` added or removed.
+    static func toggleFavorite(_ id: String, in stored: String) -> String {
+        var ids = favoriteIDs(stored)
+        if let index = ids.firstIndex(of: id) { ids.remove(at: index) } else { ids.append(id) }
+        return ids.joined(separator: ",")
+    }
+
+    /// Favourites first, each group keeping the bundled order.
+    static func favoritesFirst<T>(_ items: [T], id: (T) -> String, favorites: Set<String>) -> [T] {
+        items.filter { favorites.contains(id($0)) } + items.filter { !favorites.contains(id($0)) }
+    }
+
     /// First ayah that starts on `page` (or continues onto it).
     static func firstAyah(onPage page: Int, store: MushafStore) -> AyahRef? {
         for line in store.page(page)?.lines ?? [] {
@@ -64,7 +81,8 @@ enum Recitation {
 /// Floating player bar: what is playing, previous / play-pause / next, options and close.
 struct MiniPlayerView: View {
     @State private var player = RecitationPlayer.shared
-    @State private var showsOptions = false
+    /// `-debug.recitationOptions YES` opens the options sheet (screenshots).
+    @State private var showsOptions = UserDefaults.standard.bool(forKey: "debug.recitationOptions")
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -158,16 +176,9 @@ struct RecitationOptionsView: View {
                 if let riwayah = player.riwayah {
                     // Only reciters of the mushaf's riwayah, so the audio matches the text.
                     Section {
-                        ForEach(Reciters.for(riwayah)) { reciter in
-                            Button { choose(reciter) } label: {
-                                HStack {
-                                    Text(verbatim: reciter.name(locale)).foregroundStyle(.primary)
-                                    Spacer()
-                                    if reciter.id == player.reciter?.id {
-                                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
-                                    }
-                                }
-                            }
+                        let favorites = Set(Recitation.favoriteIDs(favoriteIDs))
+                        ForEach(Recitation.favoritesFirst(Reciters.for(riwayah), id: \.id, favorites: favorites)) { reciter in
+                            reciterRow(reciter, isFavorite: favorites.contains(reciter.id))
                         }
                     } header: {
                         Text("Reciter") + Text(verbatim: " · ") + Text(riwayah.localizedName)
@@ -232,6 +243,46 @@ struct RecitationOptionsView: View {
     }
 
     @State private var sleepChoice: Int?
+    @AppStorage(Recitation.favoritesKey) private var favoriteIDs = ""
+
+    /// Tap the name to choose the reciter; the star pins it to the top of the list.
+    private func reciterRow(_ reciter: Reciter, isFavorite: Bool) -> some View {
+        HStack(spacing: 14) {
+            Button { choose(reciter) } label: {
+                HStack {
+                    Text(verbatim: reciter.name(locale))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if reciter.id == player.reciter?.id {
+                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(reciter.id == player.reciter?.id ? .isSelected : [])
+            Button { toggleFavorite(reciter) } label: {
+                Image(systemName: isFavorite ? "star.fill" : "star")
+                    .foregroundStyle(isFavorite ? Color.yellow : Color.secondary.opacity(0.6))
+                    .imageScale(.medium)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.borderless)
+            .sensoryFeedback(.selection, trigger: isFavorite)
+            .accessibilityLabel(Text(isFavorite ? "Remove from favorites" : "Add to favorites"))
+        }
+        .swipeActions(edge: .trailing) {
+            Button { toggleFavorite(reciter) } label: {
+                Label(isFavorite ? "Unfavorite" : "Favorite", systemImage: isFavorite ? "star.slash" : "star")
+            }
+            .tint(.yellow)
+        }
+    }
+
+    private func toggleFavorite(_ reciter: Reciter) {
+        withAnimation(.snappy) { favoriteIDs = Recitation.toggleFavorite(reciter.id, in: favoriteIDs) }
+    }
 
     private func timesLabel(_ times: Int) -> LocalizedStringKey {
         times == RepeatOptions.forever ? "Forever" : (times == 1 ? "Once" : "\(times) times")

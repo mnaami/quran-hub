@@ -117,6 +117,8 @@
     <string name="recitation">Recitation</string>
     <string name="reciter_untimed_surahs">This reciter\'s timings don\'t match our ayah numbering in %1$d surahs: they play whole, without highlighting.</string>
     <string name="reciter">Reciter</string>
+    <string name="add_to_favorites">Add to favorites</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
     <string name="speed">Speed</string>
     <string name="repeat_each_ayah">Repeat each ayah</string>
     <string name="repeat_range">Repeat a range</string>
