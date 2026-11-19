@@ -22,6 +22,7 @@ Packs (each a deterministic zip; files at the zip root):
     warsh-layout      warsh_layout.db (build_warsh_layout.py) + QCF4_Warsh_01_W (pages 1-14 and
                       every basmalah) + QCF4_QBSML (surah names)
     warsh-fonts-NN    QCF4_Warsh_NN_W.ttf, NN = 02..50 (pages from page_fonts)
+    tafsir-<id>       tafsir-<id>.db (build_tafsir.py), riwayah null, kind "tafsir"; Hafs ayah numbers
 
 manifest.json (schemaVersion 1):
     {"schemaVersion": 1, "generatedAt": ..., "minAppVersion": "0.1.0",
@@ -121,6 +122,14 @@ def main() -> int:
             id=f"warsh-fonts-{number:02d}", riwayah="warsh", kind="fonts",
             title=f"Warsh pages {first}-{last}", titleAr=f"ورش - الصفحات {first}-{last}", pages=[first, last],
             files=[fonts / font]))
+
+    # Tafsir books (build_tafsir.py): one pack each, any riwayah, fetched from the ayah sheet.
+    import build_tafsir
+    for book in build_tafsir.BOOKS:
+        db = src / f"tafsir-{book['id']}.db"
+        if db.exists():
+            specs.append(dict(id=f"tafsir-{book['id']}", riwayah=None, kind="tafsir", title=book["nameEn"],
+                              titleAr=book["name"], pages=None, files=[db]))
 
     entries = []
     for spec in specs:

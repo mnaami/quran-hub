@@ -1699,6 +1699,76 @@
           }
         }
       }
+    },
+    "View": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العرض"
+          }
+        }
+      }
+    },
+    "Actions": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإجراءات"
+          }
+        }
+      }
+    },
+    "Tafsir": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التفسير"
+          }
+        }
+      }
+    },
+    "Ayahs %lld–%lld, explained together": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الآيات %1$lld–%2$lld، فُسِّرت معًا"
+          }
+        }
+      }
+    },
+    "Download (%@)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل (%@)"
+          }
+        }
+      }
+    },
+    "Connect to the internet to download this tafsir.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصل بالإنترنت لتنزيل هذا التفسير."
+          }
+        }
+      }
+    },
+    "Tafsir text from Quranpedia (quranpedia.net), open data.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نصوص التفسير من الموسوعة القرآنية (quranpedia.net)، بيانات مفتوحة."
+          }
+        }
+      }
     }
   }
 }
