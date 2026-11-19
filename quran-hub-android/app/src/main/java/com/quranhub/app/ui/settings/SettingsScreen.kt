@@ -31,9 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.quranhub.app.AppState
 import com.quranhub.app.R
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,125 +43,278 @@ import com.quranhub.app.ui.downloads.DownloadsScreen
 import com.quranhub.app.ThemeChoice
 import com.quranhub.app.data.DigitStyle
 import com.quranhub.app.data.Riwayah
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 
+/** Settings › topics. Null is the root list. */
+private enum class Topic { Mushaf, Appearance, Reading, Recitation, Numbers, Downloads, Sources }
+
+/** Settings: a short index of topics, each showing its current value; details are one level down. */
 @Composable
 fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val packs = remember { PackManager.get(context) }
-    var showsDownloads by rememberSaveable { mutableStateOf(false) }
-    if (showsDownloads) {
-        DownloadsScreen(packs, onBack = { showsDownloads = false }, modifier = modifier)
-        return
-    }
-    var showsSources by rememberSaveable { mutableStateOf(false) }
-    if (showsSources) {
-        SourcesScreen(onBack = { showsSources = false }, modifier = modifier)
-        return
-    }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
-        Section(R.string.mushaf)
-        Choices(listOf(Riwayah.Hafs to R.string.hafs, Riwayah.Warsh to R.string.warsh), state.riwayah, state::updateRiwayah)
-        if (state.riwayah == Riwayah.Warsh) {
-            KfgqpcCredit(Modifier.padding(top = 4.dp))
-        }
-        Row(
-            Modifier.fillMaxWidth().clickable { showsDownloads = true }.padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.CloudDownload, null, tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.downloads), modifier = Modifier.weight(1f).padding(start = 16.dp))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Section(R.string.reading)
-        Row(
-            Modifier.fillMaxWidth().clickable { state.updateKeepScreenOn(!state.keepScreenOn) }.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.keep_screen_on), Modifier.weight(1f))
-            androidx.compose.material3.Switch(state.keepScreenOn, state::updateKeepScreenOn)
-        }
-        Text(stringResource(R.string.keep_screen_on_footer), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(
-            Modifier.fillMaxWidth().clickable { state.updateLockPortrait(!state.lockPortrait) }.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.lock_portrait), Modifier.weight(1f))
-            androidx.compose.material3.Switch(state.lockPortrait, state::updateLockPortrait)
-        }
-        Section(R.string.audio)
-        Row(
-            Modifier.fillMaxWidth().clickable { state.updateAudioFollowsSwipes(!state.audioFollowsSwipes) }.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.follow_page_swipe), Modifier.weight(1f))
-            androidx.compose.material3.Switch(state.audioFollowsSwipes, state::updateAudioFollowsSwipes)
-        }
-        Text(stringResource(R.string.follow_page_swipe_footer), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Section(R.string.theme)
-        Choices(listOf(ThemeChoice.System to R.string.theme_system, ThemeChoice.Light to R.string.theme_light,
-            ThemeChoice.Dark to R.string.theme_dark), state.theme, state::updateTheme)
-        Text(stringResource(R.string.page_theme), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-        PageThemeSwatches(state.pageTheme, state::updatePageTheme)
-        Section(R.string.numbers)
-        Choices(listOf(DigitStyle.Automatic to R.string.digits_automatic, DigitStyle.ArabicIndic to R.string.digits_arabic_indic,
-            DigitStyle.Western to R.string.digits_western), state.digitStyle, state::updateDigitStyle)
-        Section(R.string.page_progress_style)
-        Choices(listOf(ProgressStyle.Books to R.string.style_books, ProgressStyle.MushafMap to R.string.style_map,
-            ProgressStyle.Filmstrip to R.string.style_filmstrip), state.progressStyle, state::updateProgressStyle)
-        Section(R.string.language)
-        Text(
-            stringResource(R.string.change_language),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth().clickable {
-                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                } else {
-                    Intent(Settings.ACTION_LOCALE_SETTINGS)
+    var topic by rememberSaveable { mutableStateOf<Topic?>(null) }
+    when (topic) {
+        null -> SettingsRoot(state, onOpen = { topic = it }, modifier = modifier)
+        Topic.Downloads -> DownloadsScreen(packs, onBack = { topic = null }, modifier = modifier)
+        Topic.Sources -> SourcesScreen(onBack = { topic = null }, modifier = modifier)
+        else -> {
+            val current = topic!!
+            BackHandler { topic = null }
+            Column(modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { topic = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    Text(stringResource(current.title), style = MaterialTheme.typography.headlineMedium)
                 }
-                // The Compose context can be a locale wrapper rather than the Activity (MIUI crashed
-                // without NEW_TASK); fall back to the system language list if the app page is missing.
-                runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure {
-                        runCatching {
-                            context.startActivity(Intent(Settings.ACTION_LOCALE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                    when (current) {
+                        Topic.Mushaf -> MushafPage(state)
+                        Topic.Appearance -> AppearancePage(state)
+                        Topic.Reading -> ReadingPage(state)
+                        Topic.Recitation -> RecitationPage(state)
+                        Topic.Numbers -> NumbersPage(state)
+                        Topic.Downloads, Topic.Sources -> Unit
                     }
-            }.padding(vertical = 8.dp),
-        )
-        Text(stringResource(R.string.language_footer), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp).clickable { showsSources = true }.padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.sources), modifier = Modifier.weight(1f).padding(start = 16.dp))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+private val Topic.title: Int get() = when (this) {
+    Topic.Mushaf -> R.string.mushaf
+    Topic.Appearance -> R.string.settings_appearance
+    Topic.Reading -> R.string.reading
+    Topic.Recitation -> R.string.recitation
+    Topic.Numbers -> R.string.numbers
+    Topic.Downloads -> R.string.downloads
+    Topic.Sources -> R.string.sources
+}
+
+@Composable
+private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(top = 20.dp, bottom = 16.dp))
+        Group {
+            TopicRow(Icons.Outlined.MenuBook, Tint.Mushaf, R.string.mushaf, stringResource(riwayahName(state.riwayah))) { onOpen(Topic.Mushaf) }
+            val paper = stringResource(pageThemeName(state.pageTheme))
+            TopicRow(Icons.Outlined.Contrast, Tint.Appearance, R.string.settings_appearance,
+                if (state.theme == ThemeChoice.System) paper else paper + " · " + stringResource(themeName(state.theme))) { onOpen(Topic.Appearance) }
+            TopicRow(Icons.Outlined.Article, Tint.Reading, R.string.reading,
+                stringResource(if (state.keepScreenOn) R.string.settings_on else R.string.off)) { onOpen(Topic.Reading) }
+            TopicRow(Icons.Outlined.GraphicEq, Tint.Recitation, R.string.recitation,
+                stringResource(if (state.audioFollowsSwipes) R.string.settings_follows_swipes else R.string.off)) { onOpen(Topic.Recitation) }
+            TopicRow(Icons.Outlined.Tag, Tint.Numbers, R.string.numbers, when (state.digitStyle) {
+                DigitStyle.Automatic -> stringResource(R.string.digits_automatic)
+                DigitStyle.ArabicIndic -> "١٢٣"
+                DigitStyle.Western -> "123"
+            }) { onOpen(Topic.Numbers) }
+        }
+        Spacer(Modifier.height(24.dp))
+        Group {
+            TopicRow(Icons.Outlined.Download, Tint.Downloads, R.string.downloads, null) { onOpen(Topic.Downloads) }
+            TopicRow(Icons.Outlined.Language, Tint.Language, R.string.language, languageName(context)) { openLanguageSettings(context) }
+            TopicRow(Icons.Outlined.Info, Tint.Sources, R.string.sources, null) { onOpen(Topic.Sources) }
+        }
+        Footer(stringResource(R.string.language_footer))
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Icon tiles in the app's greens and inks rather than a rainbow (same as iOS). */
+private object Tint {
+    val Mushaf = Color(0xFF1D6B52)
+    val Appearance = Color(0xFF6E5A3C)
+    val Reading = Color(0xFF3E6E8C)
+    val Recitation = Color(0xFF8A4F5E)
+    val Numbers = Color(0xFF55605B)
+    val Downloads = Color(0xFF2F7F66)
+    val Language = Color(0xFF4B5F8A)
+    val Sources = Color(0xFF6B726F)
+}
+
+/** A rounded group of rows, like the grouped lists in Android 16 Settings. */
+@Composable
+private fun Group(content: @Composable () -> Unit) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 4.dp)) { content() }
+    }
+}
+
+@Composable
+private fun TopicRow(icon: ImageVector, tint: Color, title: Int, value: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).background(tint, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            if (value != null) {
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
         }
     }
 }
 
 @Composable
-private fun Section(title: Int) {
-    Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+private fun Header(text: Int) {
+    Text(stringResource(text), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
 }
 
 @Composable
-private fun <T> Choices(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
-    options.forEach { (value, label) ->
+private fun Footer(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+}
+
+@Composable
+private fun SwitchRow(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun <T> ChoiceRows(options: List<Triple<T, String, String?>>, selected: T, onSelect: (T) -> Unit) {
+    options.forEach { (value, label, sub) ->
         Row(
-            Modifier.fillMaxWidth().selectable(selected = selected == value) { onSelect(value) }.padding(vertical = 4.dp),
+            Modifier.fillMaxWidth().selectable(selected == value, role = Role.RadioButton) { onSelect(value) }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = selected == value, onClick = null)
-            Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
+            Column(Modifier.padding(start = 16.dp)) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
+}
+
+@Composable
+private fun MushafPage(state: AppState) {
+    Header(R.string.riwayah)
+    Group {
+        ChoiceRows(listOf(
+            Triple(Riwayah.Hafs, stringResource(R.string.hafs), stringResource(R.string.settings_hafs_from_asim)),
+            Triple(Riwayah.Warsh, stringResource(R.string.warsh), stringResource(R.string.settings_warsh_from_nafi)),
+        ), state.riwayah, state::updateRiwayah)
+    }
+    if (state.riwayah == Riwayah.Warsh) KfgqpcCredit(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+}
+
+@Composable
+private fun AppearancePage(state: AppState) {
+    Header(R.string.settings_app)
+    Group {
+        ChoiceRows(listOf(ThemeChoice.System, ThemeChoice.Light, ThemeChoice.Dark).map { Triple(it, stringResource(themeName(it)), null) },
+            state.theme, state::updateTheme)
+    }
+    Header(R.string.settings_paper)
+    Group { Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) { PageThemeSwatches(state.pageTheme, state::updatePageTheme) } }
+}
+
+@Composable
+private fun ReadingPage(state: AppState) {
+    Spacer(Modifier.height(8.dp))
+    Group {
+        SwitchRow(R.string.keep_screen_on, state.keepScreenOn, state::updateKeepScreenOn)
+        SwitchRow(R.string.lock_portrait, state.lockPortrait, state::updateLockPortrait)
+    }
+    Footer(stringResource(R.string.keep_screen_on_footer))
+    Header(R.string.page_progress_style)
+    Group {
+        ChoiceRows(listOf(
+            Triple(ProgressStyle.Books, stringResource(R.string.style_books), null),
+            Triple(ProgressStyle.MushafMap, stringResource(R.string.style_map), null),
+            Triple(ProgressStyle.Filmstrip, stringResource(R.string.style_filmstrip), null),
+        ), state.progressStyle, state::updateProgressStyle)
+    }
+}
+
+@Composable
+private fun RecitationPage(state: AppState) {
+    Spacer(Modifier.height(8.dp))
+    Group { SwitchRow(R.string.follow_page_swipe, state.audioFollowsSwipes, state::updateAudioFollowsSwipes) }
+    Footer(stringResource(R.string.follow_page_swipe_footer))
+}
+
+@Composable
+private fun NumbersPage(state: AppState) {
+    Spacer(Modifier.height(8.dp))
+    Group {
+        ChoiceRows(listOf(
+            Triple(DigitStyle.Automatic, stringResource(R.string.digits_automatic), stringResource(R.string.settings_follows_language)),
+            Triple(DigitStyle.ArabicIndic, stringResource(R.string.digits_arabic_indic), null),
+            Triple(DigitStyle.Western, stringResource(R.string.digits_western), null),
+        ), state.digitStyle, state::updateDigitStyle)
+    }
+    Footer(stringResource(R.string.settings_numbers_footer))
+}
+
+private fun riwayahName(r: Riwayah) = if (r == Riwayah.Hafs) R.string.hafs else R.string.warsh
+
+private fun themeName(t: ThemeChoice) = when (t) {
+    ThemeChoice.System -> R.string.theme_system
+    ThemeChoice.Light -> R.string.theme_light
+    ThemeChoice.Dark -> R.string.theme_dark
+}
+
+private fun pageThemeName(t: com.quranhub.app.PageTheme) = when (t) {
+    com.quranhub.app.PageTheme.Automatic -> R.string.page_auto
+    com.quranhub.app.PageTheme.White -> R.string.page_white
+    com.quranhub.app.PageTheme.Sepia -> R.string.theme_sepia
+    com.quranhub.app.PageTheme.Night -> R.string.page_night
+    com.quranhub.app.PageTheme.Black -> R.string.page_black
+}
+
+/** The UI language in its own words: "English", "العربية". */
+private fun languageName(context: android.content.Context): String {
+    val locale = context.resources.configuration.locales[0]
+    return locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
+}
+
+private fun openLanguageSettings(context: android.content.Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    } else {
+        Intent(Settings.ACTION_LOCALE_SETTINGS)
+    }
+    // The Compose context can be a locale wrapper rather than the Activity (MIUI crashed
+    // without NEW_TASK); fall back to the system language list if the app page is missing.
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure {
+            runCatching { context.startActivity(Intent(Settings.ACTION_LOCALE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
 }
 
 /** Page theme swatches: each one a tiny page in its colours, with the name under it. */
