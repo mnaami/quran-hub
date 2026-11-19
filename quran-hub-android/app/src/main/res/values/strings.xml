@@ -116,6 +116,7 @@
     <string name="previous_ayah">Previous ayah</string>
     <string name="next_ayah">Next ayah</string>
     <string name="recitation">Recitation</string>
+    <string name="reciter_untimed_surahs">This reciter\'s timings don\'t match our ayah numbering in %1$d surahs: they play whole, without highlighting.</string>
     <string name="reciter">Reciter</string>
     <string name="speed">Speed</string>
     <string name="repeat_each_ayah">Repeat each ayah</string>

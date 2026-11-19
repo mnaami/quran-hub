@@ -61,9 +61,12 @@ struct PlaybackPlan {
     var options = RepeatOptions()
     /// Play the basmala before ayah 1 of surahs 2–114 except 9.
     var basmala = true
+    /// Surahs played as one piece from their ayah 1 (surah files without usable ayah timings).
+    var wholeSurahs: Set<Int> = []
 
     /// First position when starting at `ayah`.
     func start(at ayah: AyahRef, rangePass: Int = 1) -> PlaybackPosition {
+        let ayah = wholeSurahs.contains(ayah.surah) ? AyahRef(surah: ayah.surah, ayah: 1) : ayah
         let withBasmala = basmala && ayah.ayah == 1 && ayah.surah != 1 && ayah.surah != 9
         return PlaybackPosition(item: RecitationItem(ayah: ayah, isBasmala: withBasmala), ayahPlay: 1, rangePass: rangePass)
     }
@@ -97,13 +100,89 @@ struct PlaybackPlan {
 
     func following(_ ayah: AyahRef) -> AyahRef? {
         guard ayah.surah >= 1, ayah.surah <= versesCount.count else { return nil }
-        if ayah.ayah < versesCount[ayah.surah - 1] { return AyahRef(surah: ayah.surah, ayah: ayah.ayah + 1) }
+        if ayah.ayah < versesCount[ayah.surah - 1], !wholeSurahs.contains(ayah.surah) { return AyahRef(surah: ayah.surah, ayah: ayah.ayah + 1) }
         return ayah.surah < versesCount.count ? AyahRef(surah: ayah.surah + 1, ayah: 1) : nil
     }
 
     func preceding(_ ayah: AyahRef) -> AyahRef? {
-        if ayah.ayah > 1 { return AyahRef(surah: ayah.surah, ayah: ayah.ayah - 1) }
+        if ayah.ayah > 1, !wholeSurahs.contains(ayah.surah) { return AyahRef(surah: ayah.surah, ayah: ayah.ayah - 1) }
         guard ayah.surah > 1, ayah.surah - 1 <= versesCount.count else { return nil }
-        return AyahRef(surah: ayah.surah - 1, ayah: versesCount[ayah.surah - 2])
+        let surah = ayah.surah - 1
+        return AyahRef(surah: surah, ayah: wholeSurahs.contains(surah) ? 1 : versesCount[surah - 1])
+    }
+}
+
+/// Where each ayah is in a reciter's surah files: [start, end] in ms from the file start
+/// (from quran-hub-data/scripts/fetch_timings.py). Surahs in `untimed` (or missing) have no
+/// usable timings: they play whole, with no ayah highlighted.
+struct SurahTimings: Decodable {
+    private let surahs: [String: [[Int]]]
+    let untimed: [Int]
+
+    init(surahs: [Int: [[Int]]], untimed: [Int] = []) {
+        self.surahs = Dictionary(uniqueKeysWithValues: surahs.map { (String($0.key), $0.value) })
+        self.untimed = untimed
+    }
+
+    /// [start, end] ms of each ayah of `surah` (index 0 = ayah 1), or nil if untimed.
+    func segments(_ surah: Int) -> [[Int]]? { surahs[String(surah)] }
+
+    func isTimed(_ surah: Int) -> Bool { segments(surah) != nil }
+
+    /// Surahs to play whole.
+    var untimedSurahs: Set<Int> { Set((1...114).filter { !isTimed($0) }) }
+}
+
+/// Playing ayat out of one file per surah: when to move on, and where to seek. Pure, so it
+/// can be tested without audio. The player asks `step` on every time tick and at the file end.
+enum SurahFilePlayback {
+    enum Step: Equatable {
+        /// Keep playing.
+        case keep
+        /// The next ayah follows on in the file: just move the position (gapless).
+        case advance(PlaybackPosition)
+        /// Seek in the same file (ayah repeat, range repeat).
+        case seek(PlaybackPosition, ms: Int)
+        /// Open another surah's file at `ms`.
+        case load(PlaybackPosition, ms: Int)
+        /// End of the plan.
+        case end
+    }
+
+    /// Where `position` starts in its file. A surah's first ayah starts at 0 so the basmala
+    /// before it is heard; repeats of it start at the ayah itself.
+    static func startMs(_ position: PlaybackPosition, timings: SurahTimings) -> Int {
+        let ayah = position.item.ayah
+        guard let segments = timings.segments(ayah.surah), ayah.ayah >= 1, ayah.ayah <= segments.count else { return 0 }
+        if ayah.ayah == 1 && position.ayahPlay == 1 { return 0 }
+        return segments[ayah.ayah - 1][0]
+    }
+
+    /// Where `position` ends, or nil to play to the end of the file.
+    static func endMs(_ position: PlaybackPosition, timings: SurahTimings) -> Int? {
+        let ayah = position.item.ayah
+        guard let segments = timings.segments(ayah.surah), ayah.ayah >= 1, ayah.ayah <= segments.count else { return nil }
+        // The last ayah runs to the end of the file (its timed end can be a little early).
+        return ayah.ayah == segments.count ? nil : segments[ayah.ayah - 1][1]
+    }
+
+    /// The ayah of `surah` heard at `ms`, or nil when untimed.
+    static func ayah(at ms: Int, surah: Int, timings: SurahTimings) -> Int? {
+        guard let segments = timings.segments(surah), !segments.isEmpty else { return nil }
+        return (segments.lastIndex { $0[0] <= ms } ?? 0) + 1
+    }
+
+    static func step(_ position: PlaybackPosition, timeMs: Int, fileEnded: Bool, plan: PlaybackPlan, timings: SurahTimings) -> Step {
+        if !fileEnded {
+            guard let end = endMs(position, timings: timings), timeMs >= end else { return .keep }
+        }
+        guard let next = plan.next(after: position) else { return .end }
+        let current = position.item.ayah
+        let ayah = next.item.ayah
+        if ayah.surah == current.surah && !fileEnded {
+            if next.ayahPlay == 1 && ayah.ayah == current.ayah + 1 { return .advance(next) }
+            return .seek(next, ms: startMs(next, timings: timings))
+        }
+        return .load(next, ms: startMs(next, timings: timings))
     }
 }

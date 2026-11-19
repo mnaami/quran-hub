@@ -87,7 +87,7 @@ struct ReaderView: View {
             // A drag that ended back on the playing page re-attaches once the pager rests.
             Task {
                 try? await Task.sleep(for: .milliseconds(450))
-                if let ayah = player.currentAyah, let store = Mushaf.store(for: settings.riwayah),
+                if let ayah = player.highlightAyah, let store = Mushaf.store(for: settings.riwayah),
                    Recitation.page(page, of: store, contains: ayah) { userDetached = false }
             }
         })
@@ -155,7 +155,7 @@ struct ReaderView: View {
             try? await Task.sleep(for: .milliseconds(60))
             isPositioned = true
             if let request = router.pageRequest { apply(request) }
-            followRecitation(player.currentAyah)
+            followRecitation(player.highlightAyah)
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.showChrome") { showsChrome = true }
             let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
@@ -168,7 +168,7 @@ struct ReaderView: View {
         .onChange(of: router.pageRequest) { _, request in
             if let request { apply(request) }
         }
-        .onChange(of: player.currentAyah) { _, ayah in followRecitation(ayah) }
+        .onChange(of: player.highlightAyah) { _, ayah in followRecitation(ayah) }
         .onChange(of: page) { _, newPage in
             // Restart from the new page once the pager has settled (one jump for a fast multi-page swipe).
             swipeRestart?.cancel()
@@ -181,7 +181,7 @@ struct ReaderView: View {
         .onAppear {
             isVisible = true
             lastTouch = .now
-            followRecitation(player.currentAyah)
+            followRecitation(player.highlightAyah)
         }
         .onDisappear { isVisible = false; updateKeepAwake() }
         // Keep the screen on while reading (Settings › Reading); re-checked every 30 s for the idle limit.
@@ -194,7 +194,7 @@ struct ReaderView: View {
         .onChange(of: page) { lastTouch = .now }
         .simultaneousGesture(TapGesture().onEnded { lastTouch = .now })
         // Back in the foreground (screen on again): catch up with the recitation.
-        .onChange(of: scenePhase) { _, phase in if phase == .active { followRecitation(player.currentAyah) } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { followRecitation(player.highlightAyah) } }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
     }
@@ -223,9 +223,9 @@ struct ReaderView: View {
         autoTurnTarget = nil
         let riwayah = settings.riwayah
         guard player.isActive, player.riwayah == riwayah, let store = Mushaf.store(for: riwayah) else { return }
-        if let playing = player.currentAyah, Recitation.page(page, of: store, contains: playing) { userDetached = false }
+        if let playing = player.highlightAyah, Recitation.page(page, of: store, contains: playing) { userDetached = false }
         guard let ayah = SwipeFollow.restartAyah(onPage: Recitation.ayahs(onPage: page, store: store),
-                                                 playing: player.currentAyah,
+                                                 playing: player.highlightAyah,
                                                  enabled: settings.audioFollowsSwipes, autoTurn: autoTurn)
         else { return }
         player.jump(to: ayah)
@@ -255,7 +255,7 @@ struct ReaderView: View {
     private func highlight(on page: Int) -> AyahRef? {
         if let selection, selection.page == page { return selection.ayah }
         if let flash, flash.page == page { return flash.ayah }
-        if player.riwayah == settings.riwayah, let ayah = player.currentAyah { return ayah }
+        if player.riwayah == settings.riwayah, let ayah = player.highlightAyah { return ayah }
         return nil
     }
 

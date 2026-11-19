@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "note": "DEV ONLY - not licensed for redistribution",
+ "note": "DEV ONLY - not licensed for redistribution. mp3quran.net permission must be requested via https://www.mp3quran.net/eng/contact-us before release.",
  "reciters": [
   {
    "id": "alafasy",
@@ -9,6 +9,7 @@
    "riwayah": "hafs",
    "base_url": "https://everyayah.com/data/Alafasy_128kbps/",
    "bitrate_kbps": 128,
+   "mode": "ayah",
    "basmala_file": "001001.mp3"
   },
   {
@@ -18,6 +19,7 @@
    "riwayah": "hafs",
    "base_url": "https://everyayah.com/data/Husary_128kbps/",
    "bitrate_kbps": 128,
+   "mode": "ayah",
    "basmala_file": "001001.mp3"
   },
   {
@@ -27,6 +29,7 @@
    "riwayah": "hafs",
    "base_url": "https://everyayah.com/data/Minshawy_Murattal_128kbps/",
    "bitrate_kbps": 128,
+   "mode": "ayah",
    "basmala_file": "001001.mp3"
   },
   {
@@ -36,6 +39,7 @@
    "riwayah": "hafs",
    "base_url": "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/",
    "bitrate_kbps": 192,
+   "mode": "ayah",
    "basmala_file": "001001.mp3"
   },
   {
@@ -45,6 +49,7 @@
    "riwayah": "warsh",
    "base_url": "https://everyayah.com/data/warsh/warsh_Abdul_Basit_128kbps/",
    "bitrate_kbps": 128,
+   "mode": "ayah",
    "basmala_file": null,
    "file_map": {
     "067010": "067009",
@@ -70,6 +75,96 @@
     "067030": "067029",
     "067031": "067030"
    }
+  },
+  {
+   "id": "maher",
+   "name_en": "Maher Al-Muaiqly",
+   "name_ar": "ماهر المعيقلي",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/",
+   "bitrate_kbps": 128,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "sudais",
+   "name_en": "Abdur-Rahman As-Sudais",
+   "name_ar": "عبد الرحمن السديس",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/",
+   "bitrate_kbps": 192,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "yasser_dosari",
+   "name_en": "Yasser Al-Dosari",
+   "name_ar": "ياسر الدوسري",
+   "riwayah": "hafs",
+   "base_url": "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/",
+   "bitrate_kbps": 128,
+   "mode": "ayah",
+   "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "ghamdi",
+   "name_en": "Saad Al-Ghamdi",
+   "name_ar": "سعد الغامدي",
+   "riwayah": "hafs",
+   "base_url": "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
+   "bitrate_kbps": 96,
+   "mode": "surah",
+   "basmala_file": null
+  },
+  {
+   "id": "yassin_warsh",
+   "name_en": "Yassin Al-Jazairi (Warsh)",
+   "name_ar": "ياسين الجزائري - ورش",
+   "riwayah": "warsh",
+   "base_url": "https://cdn.mp3quran.net/audio/yassen-jazairi/r1/",
+   "bitrate_kbps": 96,
+   "mode": "surah",
+   "basmala_file": null
+  },
+  {
+   "id": "kouchi_warsh",
+   "name_en": "Laayoun El Kouchi (Warsh)",
+   "name_ar": "العيون الكوشي - ورش",
+   "riwayah": "warsh",
+   "base_url": "https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/",
+   "bitrate_kbps": 128,
+   "mode": "surah",
+   "basmala_file": null
+  },
+  {
+   "id": "qazabri_warsh",
+   "name_en": "Omar Al-Qazabri (Warsh)",
+   "name_ar": "عمر القزابري - ورش",
+   "riwayah": "warsh",
+   "base_url": "https://cdn.mp3quran.net/audio/omar-kazabri/r1/",
+   "bitrate_kbps": 128,
+   "mode": "surah",
+   "basmala_file": null
+  },
+  {
+   "id": "husary_warsh",
+   "name_en": "Mahmoud Khalil Al-Husary (Warsh)",
+   "name_ar": "محمود خليل الحصري - ورش",
+   "riwayah": "warsh",
+   "base_url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r3/",
+   "bitrate_kbps": 64,
+   "mode": "surah",
+   "basmala_file": null
+  },
+  {
+   "id": "saayed_warsh",
+   "name_en": "Mohammad Saayed (Warsh)",
+   "name_ar": "محمد سايد - ورش",
+   "riwayah": "warsh",
+   "base_url": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/",
+   "bitrate_kbps": 128,
+   "mode": "surah",
+   "basmala_file": null
   }
  ]
 }

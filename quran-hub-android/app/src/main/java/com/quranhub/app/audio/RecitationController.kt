@@ -13,6 +13,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.quranhub.app.data.AyahRef
@@ -27,14 +29,26 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Ayah-by-ayah recitation. The ExoPlayer playlist holds the current item and the next
- * one, so the next ayah is buffered before the current one ends (gapless). [PlaybackService]
+ * Ayah-by-ayah recitation. Per-ayah reciters: the ExoPlayer playlist holds the current item
+ * and the next one, so the next ayah is buffered before the current one ends (gapless).
+ * Surah-file reciters: one item per surah; a 40 ms tick follows the ayat with [SurahTimings]
+ * (see [SurahFilePlayback]), repeats and jumps seek. [PlaybackService]
  * publishes [sessionPlayer] in a MediaSession for the notification and lock screen.
  * State is Compose state, read directly by the UI.
  */
 object RecitationController {
     var reciter by mutableStateOf<Reciter?>(null); private set
-    var position by mutableStateOf<PlaybackPosition?>(null); private set
+    private var positionState = mutableStateOf<PlaybackPosition?>(null)
+    var position: PlaybackPosition?
+        get() = positionState.value
+        private set(value) {
+            val old = positionState.value
+            positionState.value = value
+            if (com.quranhub.app.BuildConfig.DEBUG && value != null &&
+                (value.item.ayah != old?.item?.ayah || value.ayahPlay != old.ayahPlay)) {
+                android.util.Log.d("Recitation", "${value.item.ayah.surah}:${value.item.ayah.ayah} play ${value.ayahPlay} at ${player?.currentPosition} ms")
+            }
+        }
     var isPlaying by mutableStateOf(false); private set
     var isBuffering by mutableStateOf(false); private set
     var lastError by mutableStateOf<String?>(null); private set
@@ -44,6 +58,8 @@ object RecitationController {
     var sleepAt by mutableStateOf<Long?>(null); private set
 
     val currentAyah: AyahRef? get() = position?.item?.ayah
+    /** The ayah to highlight and follow: null while a surah without ayah timings plays. */
+    val highlightAyah: AyahRef? get() = currentAyah?.takeIf { ayah -> timings?.isTimed(ayah.surah) != false }
     val isActive: Boolean get() = position != null
     val riwayah: Riwayah? get() = reciter?.riwayah
 
@@ -56,6 +72,10 @@ object RecitationController {
     private var controller: MediaController? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var sleepJob: Job? = null
+    /** Surah-file reciters: their timings (Compose state, so highlighting re-reads it) and the loaded surah. */
+    private var timings by mutableStateOf<SurahTimings?>(null)
+    private var loadedSurah: Int? = null
+    private var tickJob: Job? = null
 
     /** The player wrapped so the notification's next / previous follow the recitation plan. */
     val sessionPlayer: Player by lazy {
@@ -79,6 +99,10 @@ object RecitationController {
     }
 
     private fun exo(): ExoPlayer = player ?: ExoPlayer.Builder(appContext)
+        // Surah files are CBR MP3s without a Xing/VBRI seek table: without this they can't seek.
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(appContext, DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true))
+        )
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
             /* handleAudioFocus = */ true,
@@ -92,7 +116,9 @@ object RecitationController {
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
                 override fun onPlaybackStateChanged(state: Int) {
                     isBuffering = state == Player.STATE_BUFFERING
-                    if (state == Player.STATE_ENDED) stop()
+                    if (state == Player.STATE_ENDED) {
+                        if (timings != null) surahStep(fileEnded = true) else stop()
+                    }
                 }
                 override fun onPlayerError(error: PlaybackException) {
                     lastError = error.errorCodeName
@@ -107,7 +133,14 @@ object RecitationController {
         init(context)
         this.reciter = reciter
         surahName = { store.surahName(it) }
-        plan = PlaybackPlan(store.surahs.sortedBy { it.number }.map { it.versesCount }, options, basmala = reciter.basmalaFile != null)
+        timings = Reciters.timings(context, reciter)
+        loadedSurah = null
+        plan = PlaybackPlan(
+            store.surahs.sortedBy { it.number }.map { it.versesCount }, options,
+            basmala = reciter.basmalaFile != null && !reciter.surahFiles,
+            wholeSurahs = if (reciter.surahFiles) timings?.untimedSurahs ?: (1..114).toSet() else emptySet(),
+        )
+        startTicks()
         lastError = null
         connectSession()
         load(plan!!.start(from))
@@ -126,6 +159,7 @@ object RecitationController {
     fun stop() {
         player?.run { stop(); clearMediaItems() }
         queued.clear()
+        loadedSurah = null
         position = null
         isPlaying = false
         cancelSleepTimer()
@@ -147,8 +181,9 @@ object RecitationController {
         val plan = plan ?: return
         val current = position ?: return
         val exo = player ?: return
-        if (exo.currentPosition > 3000) return exo.seekTo(0)
-        val previous = plan.previous(current) ?: return exo.seekTo(0)
+        val start = timings?.let { SurahFilePlayback.startMs(current, it) } ?: 0L
+        if (exo.currentPosition - start > 3000) return exo.seekTo(start)
+        val previous = plan.previous(current) ?: return exo.seekTo(start)
         val wasPlaying = isPlaying
         load(previous)
         if (wasPlaying) resume()
@@ -196,6 +231,7 @@ object RecitationController {
     // Queue
 
     private fun load(start: PlaybackPosition) {
+        timings?.let { return loadSurahFile(start, SurahFilePlayback.startMs(start, it)) }
         val exo = exo()
         queued.clear()
         position = start
@@ -205,8 +241,9 @@ object RecitationController {
         exo.prepare()
     }
 
-    /** Keep exactly one item queued after the current one. */
+    /** Keep exactly one item queued after the current one. Not for surah files. */
     private fun refill() {
+        if (timings != null) return
         val exo = player ?: return
         val current = queued.firstOrNull() ?: return
         while (queued.size > 1) {
@@ -235,13 +272,76 @@ object RecitationController {
         refill()
     }
 
+    // Surah files
+
+    /** Play [position] from [ms] in its surah's file, opening the file if another one is loaded. */
+    private fun loadSurahFile(position: PlaybackPosition, ms: Long) {
+        val exo = exo()
+        this.position = position
+        val surah = position.item.ayah.surah
+        if (loadedSurah != surah || exo.mediaItemCount == 0) {
+            queued.clear()
+            exo.setMediaItem(mediaItem(position), ms)
+            exo.prepare()
+            loadedSurah = surah
+        } else {
+            exo.seekTo(ms)
+        }
+    }
+
+    private fun startTicks() {
+        if (tickJob?.isActive == true) return
+        tickJob = scope.launch {
+            while (true) {
+                delay(40)
+                if (timings != null && position != null && isPlaying) surahStep(fileEnded = false)
+            }
+        }
+    }
+
+    /** Move the position on as the file plays (several ayat at once after a stall). */
+    private fun surahStep(fileEnded: Boolean) {
+        val timings = timings ?: return
+        val plan = plan ?: return
+        val exo = player ?: return
+        var ended = fileEnded
+        repeat(300) {
+            val current = position ?: return
+            when (val step = SurahFilePlayback.step(current, exo.currentPosition, ended, plan, timings)) {
+                SurahFilePlayback.Step.Keep -> return
+                is SurahFilePlayback.Step.Advance -> position = step.position
+                is SurahFilePlayback.Step.Seek -> {
+                    position = step.position
+                    exo.seekTo(step.ms)
+                    return
+                }
+                is SurahFilePlayback.Step.Load -> {
+                    if (ended) loadedSurah = null
+                    loadSurahFile(step.position, step.ms)
+                    exo.play()
+                    return
+                }
+                SurahFilePlayback.Step.End -> {
+                    stop()
+                    return
+                }
+            }
+            ended = false
+        }
+    }
+
     private fun mediaItem(position: PlaybackPosition): MediaItem {
         val reciter = reciter!!
         val ayah = position.item.ayah
-        val title = "${surahName(ayah.surah).orEmpty()} · ${ayah.surah}:${ayah.ayah}"
+        // A surah file plays many ayat under one item: name the surah only.
+        val title = if (reciter.surahFiles) surahName(ayah.surah).orEmpty()
+        else "${surahName(ayah.surah).orEmpty()} · ${ayah.surah}:${ayah.ayah}"
         return MediaItem.Builder()
             .setUri(AudioFiles.uri(appContext, reciter, position.item))
-            .setMediaId("${reciter.id}/${reciter.fileName(position.item)}/${position.ayahPlay}/${position.rangePass}")
+            .setMediaId(
+                if (reciter.surahFiles) "${reciter.id}/${reciter.fileName(position.item)}"
+                else "${reciter.id}/${reciter.fileName(position.item)}/${position.ayahPlay}/${position.rangePass}"
+            )
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)

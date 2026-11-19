@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "DEV ONLY - not licensed for redistribution",
+  "note": "DEV ONLY - not licensed for redistribution. mp3quran.net permission must be requested via https://www.mp3quran.net/eng/contact-us before release.",
   "reciters": [
     {
       "id": "alafasy",
@@ -23,7 +23,8 @@
           "002286.mp3": "200 audio/mpeg",
           "114006.mp3": "200 audio/mpeg"
         }
-      }
+      },
+      "mode": "ayah"
     },
     {
       "id": "husary",
@@ -46,7 +47,8 @@
           "002286.mp3": "200 audio/mpeg",
           "114006.mp3": "200 audio/mpeg"
         }
-      }
+      },
+      "mode": "ayah"
     },
     {
       "id": "minshawi",
@@ -69,7 +71,8 @@
           "002286.mp3": "200 audio/mpeg",
           "114006.mp3": "200 audio/mpeg"
         }
-      }
+      },
+      "mode": "ayah"
     },
     {
       "id": "abdulbasit",
@@ -92,7 +95,8 @@
           "002286.mp3": "200 audio/mpeg",
           "114006.mp3": "200 audio/mpeg"
         }
-      }
+      },
+      "mode": "ayah"
     },
     {
       "id": "abdulbasit_warsh",
@@ -122,7 +126,8 @@
           "067030.mp3": "200 audio/mpeg",
           "067031.mp3": "404"
         }
-      }
+      },
+      "mode": "ayah"
     },
     {
       "id": "aldosary_warsh",
@@ -148,7 +153,8 @@
           "067030.mp3": "200 audio/mpeg",
           "067031.mp3": "404"
         }
-      }
+      },
+      "mode": "ayah"
     },
     {
       "id": "aljazaery_warsh",
@@ -173,6 +179,253 @@
           "002286.mp3": "200 audio/mpeg",
           "067030.mp3": "200 audio/mpeg",
           "067031.mp3": "404"
+        }
+      },
+      "mode": "ayah"
+    },
+    {
+      "id": "maher",
+      "name_en": "Maher Al-Muaiqly",
+      "name_ar": "ماهر المعيقلي",
+      "riwayah": "hafs",
+      "mode": "ayah",
+      "base_url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "Kufi count (6236 files): 001001.mp3 is the basmala; SSS001 of other surahs starts at the ayah text (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "sudais",
+      "name_en": "Abdur-Rahman As-Sudais",
+      "name_ar": "عبد الرحمن السديس",
+      "riwayah": "hafs",
+      "mode": "ayah",
+      "base_url": "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/",
+      "bitrate_kbps": 192,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "Kufi count (6236 files): 001001.mp3 is the basmala; SSS001 of other surahs starts at the ayah text (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "yasser_dosari",
+      "name_en": "Yasser Al-Dosari",
+      "name_ar": "ياسر الدوسري",
+      "riwayah": "hafs",
+      "mode": "ayah",
+      "base_url": "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSSAAA.mp3",
+      "numbering": "hafs",
+      "basmala": "Kufi count (6236 files): 001001.mp3 is the basmala; SSS001 of other surahs starts at the ayah text (not ear-checked).",
+      "license": "unknown - dev only (no terms published by everyayah.com; recordings owned by reciter/publisher)",
+      "source": "everyayah.com",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001001.mp3": "200 audio/mpeg",
+          "002255.mp3": "200 audio/mpeg",
+          "002286.mp3": "200 audio/mpeg",
+          "114006.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "ghamdi",
+      "name_en": "Saad Al-Ghamdi",
+      "name_ar": "سعد الغامدي",
+      "riwayah": "hafs",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
+      "bitrate_kbps": 96,
+      "file_pattern": "SSS.mp3",
+      "numbering": "hafs",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 30,
+        "file": "data/timings/ghamdi.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg (downloaded; CBR, no Xing/VBRI header)",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "yassin_warsh",
+      "name_en": "Yassin Al-Jazairi (Warsh)",
+      "name_ar": "ياسين الجزائري - ورش",
+      "riwayah": "warsh",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/yassen-jazairi/r1/",
+      "bitrate_kbps": 96,
+      "file_pattern": "SSS.mp3",
+      "numbering": "warsh",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 14,
+        "file": "data/timings/yassin_warsh.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg (downloaded; CBR, no Xing/VBRI header)",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "kouchi_warsh",
+      "name_en": "Laayoun El Kouchi (Warsh)",
+      "name_ar": "العيون الكوشي - ورش",
+      "riwayah": "warsh",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSS.mp3",
+      "numbering": "warsh",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 16,
+        "file": "data/timings/kouchi_warsh.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg (downloaded; CBR, no Xing/VBRI header)",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "qazabri_warsh",
+      "name_en": "Omar Al-Qazabri (Warsh)",
+      "name_ar": "عمر القزابري - ورش",
+      "riwayah": "warsh",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/omar-kazabri/r1/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSS.mp3",
+      "numbering": "warsh",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 80,
+        "file": "data/timings/qazabri_warsh.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg (downloaded; CBR, no Xing/VBRI header)",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "husary_warsh",
+      "name_en": "Mahmoud Khalil Al-Husary (Warsh)",
+      "name_ar": "محمود خليل الحصري - ورش",
+      "riwayah": "warsh",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/mahmoud-husary/r3/",
+      "bitrate_kbps": 64,
+      "file_pattern": "SSS.mp3",
+      "numbering": "warsh",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 120,
+        "file": "data/timings/husary_warsh.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg (downloaded; CBR, no Xing/VBRI header)",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
+    },
+    {
+      "id": "saayed_warsh",
+      "name_en": "Mohammad Saayed (Warsh)",
+      "name_ar": "محمد سايد - ورش",
+      "riwayah": "warsh",
+      "mode": "surah",
+      "base_url": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/",
+      "bitrate_kbps": 128,
+      "file_pattern": "SSS.mp3",
+      "numbering": "warsh",
+      "timing": {
+        "source": "https://mp3quran.net/api/v3/ayat_timing?surah=S&read=R",
+        "read": 134,
+        "file": "data/timings/saayed_warsh.json"
+      },
+      "basmala": "One gapless file per surah; the basmala/opening (if recited) is before ayah 1's start_time, sometimes timed as ayah 0.",
+      "license": "unknown - dev only (mp3quran.net privacy page says developers may copy; no licence; ask via https://www.mp3quran.net/eng/contact-us before release)",
+      "source": "mp3quran.net",
+      "verified": {
+        "date": "2026-11-18",
+        "method": "HTTP HEAD",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg (downloaded; CBR, no Xing/VBRI header)",
+          "114.mp3": "200 audio/mpeg"
         }
       }
     }

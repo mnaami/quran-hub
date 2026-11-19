@@ -3,8 +3,10 @@ import MediaPlayer
 import Observation
 import UIKit
 
-/// Ayah-by-ayah recitation. An AVQueuePlayer holds the current item and the next
-/// one, so the next ayah is buffered before the current one ends. Lock screen and
+/// Ayah-by-ayah recitation. Per-ayah reciters: an AVQueuePlayer holds the current item and
+/// the next one, so the next ayah is buffered before the current one ends. Surah-file
+/// reciters: one item per surah, ayat are followed with a time observer and `SurahTimings`
+/// (see `SurahFilePlayback`); repeats and jumps seek. Lock screen and
 /// Control Center controls go through MPNowPlayingInfoCenter / MPRemoteCommandCenter.
 @MainActor
 @Observable
@@ -14,7 +16,15 @@ final class RecitationPlayer {
     private(set) var reciter: Reciter?
     private(set) var riwayah: Riwayah?
     /// What is playing (or paused); nil when stopped.
-    private(set) var position: PlaybackPosition?
+    private(set) var position: PlaybackPosition? {
+        didSet {
+            #if DEBUG
+            if let ayah = position?.item.ayah, ayah != oldValue?.item.ayah || position?.ayahPlay != oldValue?.ayahPlay {
+                print("[recitation] \(ayah.surah):\(ayah.ayah) play \(position?.ayahPlay ?? 0) at \(currentMs) ms")
+            }
+            #endif
+        }
+    }
     private(set) var isPlaying = false
     /// The player is waiting for audio (streaming).
     private(set) var isBuffering = false
@@ -31,8 +41,14 @@ final class RecitationPlayer {
     /// When the sleep timer stops playback.
     private(set) var sleepDate: Date?
 
-    /// The ayah being recited (also during its basmala), for highlighting and page follow.
+    /// The ayah being recited (also during its basmala).
     var currentAyah: AyahRef? { position?.item.ayah }
+    /// The ayah to highlight and follow: nil while a surah without ayah timings plays.
+    var highlightAyah: AyahRef? {
+        guard let ayah = currentAyah else { return nil }
+        if let timings, !timings.isTimed(ayah.surah) { return nil }
+        return ayah
+    }
     var isActive: Bool { position != nil }
 
     private let player = AVQueuePlayer()
@@ -43,6 +59,13 @@ final class RecitationPlayer {
     private var observers: [NSObjectProtocol] = []
     private var statusObservation: NSKeyValueObservation?
     private var sleepTask: Task<Void, Never>?
+    /// Surah-file reciters: their timings, the surah whose file is loaded, and whether a seek is pending
+    /// (time ticks during a seek still report the old time).
+    private var timings: SurahTimings?
+    private var loadedSurah: Int?
+    private var seeking = false
+    private var timeObserver: Any?
+    private var itemStatusObservation: NSKeyValueObservation?
 
     private init() {
         player.automaticallyWaitsToMinimizeStalling = true
@@ -73,6 +96,9 @@ final class RecitationPlayer {
             if reason == .oldDeviceUnavailable { MainActor.assumeIsolated { self?.pause() } }
         })
         setUpRemoteCommands()
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 25), queue: .main) { [weak self] time in
+            MainActor.assumeIsolated { self?.timeTick(time) }
+        }
     }
 
     // MARK: Control
@@ -84,7 +110,10 @@ final class RecitationPlayer {
         surahName = { [weak store] in store?.surahName($0) }
         var plan = PlaybackPlan(versesCount: store.surahs.sorted { $0.number < $1.number }.map(\.versesCount))
         plan.options = options
-        plan.basmala = reciter.basmalaFile != nil
+        plan.basmala = reciter.basmalaFile != nil && reciter.mode == .ayah
+        timings = Reciters.timings(for: reciter)
+        if reciter.mode == .surah { plan.wholeSurahs = timings?.untimedSurahs ?? Set(1...114) }
+        loadedSurah = nil
         self.plan = plan
         lastError = nil
         activateSession()
@@ -112,6 +141,7 @@ final class RecitationPlayer {
         player.pause()
         player.removeAllItems()
         queued = []
+        loadedSurah = nil
         position = nil
         isPlaying = false
         cancelSleepTimer()
@@ -128,11 +158,12 @@ final class RecitationPlayer {
     func previous() {
         guard let plan, let position else { return }
         // Restart the ayah if it has been playing a while, like a music player.
-        if player.currentTime().seconds > 3 {
-            player.seek(to: .zero)
+        let start = timings.map { SurahFilePlayback.startMs(position, timings: $0) } ?? 0
+        if currentMs - start > 3000 {
+            seek(ms: start)
             return
         }
-        guard let previous = plan.previous(before: position) else { return player.seek(to: .zero) }
+        guard let previous = plan.previous(before: position) else { return seek(ms: start) }
         load(previous)
         if isPlaying { player.playImmediately(atRate: rate) }
     }
@@ -179,6 +210,10 @@ final class RecitationPlayer {
     }
 
     private func load(_ position: PlaybackPosition) {
+        if let timings, let reciter {
+            loadSurahFile(position, ms: SurahFilePlayback.startMs(position, timings: timings), reciter: reciter)
+            return
+        }
         player.removeAllItems()
         queued = []
         self.position = position
@@ -187,9 +222,9 @@ final class RecitationPlayer {
         updateNowPlaying()
     }
 
-    /// Keep exactly one item queued after the current one (pre-buffered).
+    /// Keep exactly one item queued after the current one (pre-buffered). Not for surah files.
     private func refillQueue() {
-        guard let plan, let current = queued.first, let reciter else { return }
+        guard timings == nil, let plan, let current = queued.first, let reciter else { return }
         while queued.count > 1 { player.remove(queued.removeLast().item) }
         var next = plan.next(after: current.position)
         // Two of our ayat in one file (see Reciter.fileMap): play the file once.
@@ -210,6 +245,10 @@ final class RecitationPlayer {
     }
 
     private func itemFinished(_ item: AVPlayerItem?) {
+        if timings != nil {
+            if let item, item === player.currentItem { surahStep(fileEnded: true) }
+            return
+        }
         guard let item, let index = queued.firstIndex(where: { $0.item === item }) else { return }
         queued.removeFirst(index + 1)
         if let next = queued.first {
@@ -219,6 +258,90 @@ final class RecitationPlayer {
         } else {
             // End of the plan.
             stop()
+        }
+    }
+
+    // MARK: Surah files
+
+    /// Play `position` from `ms` in its surah's file, opening the file if another one is loaded.
+    private func loadSurahFile(_ position: PlaybackPosition, ms: Int, reciter: Reciter) {
+        self.position = position
+        let surah = position.item.ayah.surah
+        if loadedSurah != surah || player.currentItem == nil {
+            player.removeAllItems()
+            queued = []
+            let item = AVPlayerItem(url: AudioFiles.url(reciter, item: position.item))
+            item.audioTimePitchAlgorithm = .timeDomain
+            item.preferredForwardBufferDuration = 30
+            player.insert(item, after: nil)
+            loadedSurah = surah
+            if ms > 0 {
+                // A new item can't seek until it is ready to play.
+                seeking = true
+                itemStatusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+                    guard item.status != .unknown else { return }
+                    Task { @MainActor in
+                        guard let self, item === self.player.currentItem else { return }
+                        self.itemStatusObservation = nil
+                        if item.status == .readyToPlay { self.seek(ms: ms) } else { self.seeking = false }
+                    }
+                }
+            } else {
+                itemStatusObservation = nil
+                seeking = false
+            }
+        } else {
+            seek(ms: ms)
+        }
+        updateNowPlaying()
+    }
+
+    /// Playback time of the current item in ms (0 without one).
+    private var currentMs: Int {
+        let seconds = player.currentTime().seconds
+        return seconds.isFinite ? Int(seconds * 1000) : 0
+    }
+
+    private func seek(ms: Int) {
+        seeking = true
+        player.seek(to: CMTime(value: CMTimeValue(ms), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            MainActor.assumeIsolated { self?.seeking = false }
+        }
+    }
+
+    private func timeTick(_ time: CMTime) {
+        guard timings != nil, position != nil, !seeking, time.isNumeric else { return }
+        surahStep(fileEnded: false)
+    }
+
+    /// Move the position on as the file plays (several ayat at once after a stall).
+    private func surahStep(fileEnded: Bool) {
+        guard let timings, let plan, let reciter else { return }
+        var fileEnded = fileEnded
+        for _ in 0..<300 {
+            guard let position else { return }
+            let ms = currentMs
+            switch SurahFilePlayback.step(position, timeMs: ms, fileEnded: fileEnded, plan: plan, timings: timings) {
+            case .keep:
+                return
+            case .advance(let next):
+                self.position = next
+                updateNowPlaying()
+            case .seek(let next, let ms):
+                self.position = next
+                seek(ms: ms)
+                updateNowPlaying()
+                return
+            case .load(let next, let ms):
+                if fileEnded { loadedSurah = nil }
+                loadSurahFile(next, ms: ms, reciter: reciter)
+                if isPlaying { player.playImmediately(atRate: rate) }
+                return
+            case .end:
+                stop()
+                return
+            }
+            fileEnded = false
         }
     }
 
