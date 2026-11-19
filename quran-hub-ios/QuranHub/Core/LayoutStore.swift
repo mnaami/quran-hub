@@ -16,6 +16,7 @@ struct LayoutWord: Hashable {
     var shaped: ShapedGlyphs? = nil
 
     var ayahRef: AyahRef { AyahRef(surah: surah, ayah: ayah) }
+    var isMarker: Bool { charType == "end" }
 }
 
 /// A word shaped offline by HarfBuzz: glyph IDs and positions in font units,

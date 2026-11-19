@@ -220,11 +220,18 @@ private struct MushafTextPage: View {
             }
         }
 
-        let glyphFont = Font.custom(fontName, fixedSize: fontSize)
         let shapedWords = geometry.placedWords.filter { $0.word.shaped != nil }
-        for placed in geometry.placedWords where placed.word.shaped == nil {
-            let text = context.resolve(Text(verbatim: placed.word.glyph).font(glyphFont).foregroundStyle(pageStyle.inkColor))
-            context.draw(text, at: CGPoint(x: placed.frame.midX, y: placed.frame.midY), anchor: .center)
+        let textWords = geometry.placedWords.filter { $0.word.shaped == nil }
+        if !textWords.isEmpty {
+            let ctFont = CTFontCreateWithName(fontName as CFString, fontSize, nil)
+            context.withCGContext { cg in
+                prepareInk(cg, fontSize: fontSize)
+                for placed in textWords {
+                    // Ayah markers keep their fine line work.
+                    drawGlyphs(placed.word.glyph, font: ctFont, center: CGPoint(x: placed.frame.midX, y: placed.frame.midY),
+                               outlined: !placed.word.isMarker, in: cg)
+                }
+            }
         }
         if !shapedWords.isEmpty {
             drawShaped(shapedWords, fontSize: fontSize, context: &context)
@@ -253,12 +260,11 @@ private struct MushafTextPage: View {
     private func drawShaped(_ words: [PageGeometry.PlacedWord], fontSize: CGFloat, context: inout GraphicsContext) {
         let ctFont = CTFontCreateWithName(fontName as CFString, fontSize, nil)
         let ascent = CTFontGetAscent(ctFont), descent = CTFontGetDescent(ctFont)
-        let color = pageStyle.ink.cgColor
         context.withCGContext { cg in
-            cg.setFillColor(color)
-            cg.textMatrix = .identity
+            prepareInk(cg, fontSize: fontSize)
             for placed in words {
                 guard let shaped = placed.word.shaped else { continue }
+                cg.setTextDrawingMode(placed.word.isMarker ? .fill : .fillStroke)
                 let scale = fontSize / CGFloat(shaped.unitsPerEm)
                 // Centre the font's line box on the row, like the text path does.
                 let baseline = placed.frame.midY + (ascent - descent) / 2
@@ -277,6 +283,33 @@ private struct MushafTextPage: View {
                 cg.restoreGState()
             }
         }
+    }
+
+    /// Ink fill plus the page style's glyph outline (used with `.fillStroke`).
+    private func prepareInk(_ cg: CGContext, fontSize: CGFloat) {
+        let ink = pageStyle.ink.cgColor
+        cg.setFillColor(ink)
+        cg.setStrokeColor(ink)
+        cg.setLineWidth(fontSize * pageStyle.glyphStroke)
+        cg.setLineJoin(.round)
+        cg.textMatrix = .identity
+    }
+
+    /// Draws a QPC glyph string centred on `center`, its line box centred like `drawShaped`.
+    private func drawGlyphs(_ string: String, font: CTFont, center: CGPoint, outlined: Bool, in cg: CGContext) {
+        let attributed = NSAttributedString(string: string, attributes: [
+            .font: font, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+        ])
+        let line = CTLineCreateWithAttributedString(attributed)
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+        cg.setTextDrawingMode(outlined ? .fillStroke : .fill)
+        cg.saveGState()
+        cg.translateBy(x: center.x - width / 2, y: center.y + (ascent - descent) / 2)
+        cg.scaleBy(x: 1, y: -1)
+        cg.textPosition = .zero
+        CTLineDraw(line, cg)
+        cg.restoreGState()
     }
 
     private func drawSurahHeader(_ surah: Int, in rect: CGRect, fontSize: CGFloat, context: inout GraphicsContext) {
@@ -322,10 +355,13 @@ private struct MushafTextPage: View {
         let gap = size * 0.18
         let total = widths.reduce(0, +) + gap * CGFloat(widths.count - 1)
         var x = rect.midX + total / 2
-        for (glyph, width) in zip(basmalah, widths) {
-            let text = Text(verbatim: glyph).font(.custom(page1Font, fixedSize: size)).foregroundStyle(pageStyle.inkColor)
-            context.draw(context.resolve(text), at: CGPoint(x: x - width / 2, y: rect.midY), anchor: .center)
-            x -= width + gap
+        let ctFont = CTFontCreateWithName(page1Font as CFString, size, nil)
+        context.withCGContext { cg in
+            prepareInk(cg, fontSize: size)
+            for (glyph, width) in zip(basmalah, widths) {
+                drawGlyphs(glyph, font: ctFont, center: CGPoint(x: x - width / 2, y: rect.midY), outlined: true, in: cg)
+                x -= width + gap
+            }
         }
     }
 }
