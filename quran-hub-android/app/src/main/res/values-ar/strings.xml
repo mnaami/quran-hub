@@ -172,4 +172,13 @@
     <string name="page_night">ليلي</string>
     <string name="page_black">أسود</string>
     <string name="lock_portrait">تثبيت الوضع العمودي</string>
+    <string name="settings_on">مفعّل</string>
+    <string name="settings_follows_swipes">يتبع التقليب</string>
+    <string name="settings_hafs_from_asim">حفص عن عاصم</string>
+    <string name="settings_warsh_from_nafi">ورش عن نافع</string>
+    <string name="settings_app">التطبيق</string>
+    <string name="settings_paper">الورق</string>
+    <string name="settings_follows_language">حسب لغة التطبيق</string>
+    <string name="settings_numbers_footer">أرقام التطبيق مثل رقم الصفحة والجزء. أرقام الآيات من خط المصحف.</string>
+    <string name="riwayah">الرواية</string>
 </resources>

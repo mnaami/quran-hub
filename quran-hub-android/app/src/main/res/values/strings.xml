@@ -156,4 +156,13 @@
     <string name="page_night">Night</string>
     <string name="page_black">Black</string>
     <string name="lock_portrait">Lock portrait</string>
+    <string name="settings_on">On</string>
+    <string name="settings_follows_swipes">Follows swipes</string>
+    <string name="settings_hafs_from_asim">Hafs from ʿĀṣim</string>
+    <string name="settings_warsh_from_nafi">Warsh from Nāfiʿ</string>
+    <string name="settings_app">App</string>
+    <string name="settings_paper">Paper</string>
+    <string name="settings_follows_language">Follows the app language</string>
+    <string name="settings_numbers_footer">Numbers drawn by the app, such as page and juz. Ayah markers come from the Mushaf font.</string>
+    <string name="riwayah">Riwayah</string>
 </resources>
