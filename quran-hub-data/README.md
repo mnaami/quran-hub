@@ -56,24 +56,23 @@ Output (`out/`, git-ignored):
 Lines that have no words (surah headers and basmalah lines) are not in `words`.
 The reader fills them in from where the next surah starts.
 
-## Warsh text (KFGQPC v10)
+## Warsh layout (KFGQPC official files)
+
+Download KFGQPC's Mushaf Publisher 3.16 from
+https://qurancomplex.gov.sa/mushaf-computer-publishing (Mushaf-Publisher-3.16.zip), then:
 
 ```bash
-brew install harfbuzz                                       # provides hb-shape
-/usr/bin/python3 scripts/build_warsh_text.py --sample 1-3   # out/warsh_text.db (+ _sample) + font
+brew install mdbtools && python3 -m pip install olefile
+python3 scripts/build_warsh_layout.py --publisher ~/Downloads/Mushaf-Publisher-3.16.zip
+/usr/bin/python3 scripts/build_search.py && /usr/bin/python3 scripts/make_samples.py
 ```
 
-CoreText (iOS/macOS) does not apply this font's mark positioning, so harakat
-collapse into the letters. The script therefore shapes every word once with
-HarfBuzz and stores glyph IDs + offsets in `shaped(surah, ayah, word_index,
-glyphs)` ("gid:dx:dy:ax,…", font units, `meta.units_per_em`); the app draws
-those glyphs with the unmodified font.
-
-`surahs(number, name_arabic, name_en, revelation_place, verses_count, start_page)`,
-`ayahs(surah, ayah, page, page_end, line_start, line_end, juz, text)`, `juz(...)`.
-6214 ayat (Madani count), 604 pages, text unchanged. **No published licence**:
-sources, licence notes and what is missing (word-level layout, page images) are
-in `docs/warsh-sources.md`.
+`out/warsh_layout.db` has the same tables as `hafs_layout.db` (glyphs are
+QCF4 codes) plus `page_fonts(page, font_file)` and `line_glyphs(page, line,
+kind, surah, font_file, glyph_code)` for surah names and basmalahs; fonts go to
+`out/fonts/QCF4_*.ttf`, unmodified. 6214 ayat (Madani count), 604 pages.
+Used with KFGQPC's permission (2026-11-19), with the credit shown in the apps;
+see `docs/warsh-sources.md`.
 
 ## Resource packs (what the apps download)
 
@@ -82,8 +81,8 @@ in `docs/warsh-sources.md`.
 /usr/bin/python3 -m unittest tests.test_packs
 ```
 
-Packs: `core`, `hafs-layout`, `hafs-fonts-01`…`30` (one per juz) and
-`warsh-text`, about 141 MB zipped. See `../quran-hub-server/README.md`.
+Packs: `core`, `hafs-layout`, `hafs-fonts-01`…`30` (one per juz),
+`warsh-layout` and `warsh-fonts-02`…`50` (one per QCF4 font), about 202 MB zipped. See `../quran-hub-server/README.md`.
 
 ## Installing into the iOS app (old bundled flow)
 

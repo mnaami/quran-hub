@@ -13,13 +13,14 @@ quran-hub-data/out/
 # Full dev pack installed by quran-hub-data/scripts/install_devpack.sh (large, dev-only).
 # Only the samples (hafs_layout_sample.db, warsh_text_sample.db, small fonts) are committed.
 quran-hub-ios/QuranHub/Resources/DevPack/hafs_layout.db
-quran-hub-ios/QuranHub/Resources/DevPack/warsh_text.db
+quran-hub-ios/QuranHub/Resources/DevPack/warsh_layout.db
 quran-hub-ios/QuranHub/Resources/DevPack/fonts/*
 !quran-hub-ios/QuranHub/Resources/DevPack/fonts/p1.ttf
 !quran-hub-ios/QuranHub/Resources/DevPack/fonts/p2.ttf
 !quran-hub-ios/QuranHub/Resources/DevPack/fonts/p3.ttf
 !quran-hub-ios/QuranHub/Resources/DevPack/fonts/sura_names.ttf
-!quran-hub-ios/QuranHub/Resources/DevPack/fonts/warsh.10.ttf
+!quran-hub-ios/QuranHub/Resources/DevPack/fonts/QCF4_Warsh_01_W.ttf
+!quran-hub-ios/QuranHub/Resources/DevPack/fonts/QCF4_QBSML.ttf
 # Android
 quran-hub-android/.gradle/
 quran-hub-android/.kotlin/
@@ -27,12 +28,13 @@ quran-hub-android/local.properties
 quran-hub-android/**/build/
 quran-hub-android/.idea/
 quran-hub-android/app/src/main/assets/devpack/hafs_layout.db
-quran-hub-android/app/src/main/assets/devpack/warsh_text.db
+quran-hub-android/app/src/main/assets/devpack/warsh_layout.db
 quran-hub-android/app/src/main/assets/devpack/fonts/*
 !quran-hub-android/app/src/main/assets/devpack/fonts/p1.ttf
 !quran-hub-android/app/src/main/assets/devpack/fonts/p2.ttf
 !quran-hub-android/app/src/main/assets/devpack/fonts/p3.ttf
-!quran-hub-android/app/src/main/assets/devpack/fonts/warsh.10.ttf
+!quran-hub-android/app/src/main/assets/devpack/fonts/QCF4_Warsh_01_W.ttf
+!quran-hub-android/app/src/main/assets/devpack/fonts/QCF4_QBSML.ttf
 !quran-hub-android/app/src/main/assets/devpack/fonts/sura_names.ttf
 # Generated resource packs (quran-hub-data/scripts/build_packs.py)
 quran-hub-server/public/

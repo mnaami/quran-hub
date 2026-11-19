@@ -7,8 +7,8 @@ final class SearchTests: XCTestCase {
         try LayoutStore(url: try XCTUnwrap(Bundle.main.url(forResource: "hafs_layout_sample", withExtension: "db")))
     }
 
-    private func warshStore() throws -> WarshStore {
-        try WarshStore(url: try XCTUnwrap(Bundle.main.url(forResource: "warsh_text_sample", withExtension: "db")))
+    private func warshStore() throws -> LayoutStore {
+        try LayoutStore(url: try XCTUnwrap(Bundle.main.url(forResource: "warsh_layout_sample", withExtension: "db")))
     }
 
     func testNormalizationMatchesTheDataPipeline() throws {

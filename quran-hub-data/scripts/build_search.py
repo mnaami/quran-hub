@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add a Quran search index to the layout DBs (idempotent).
 
-    /usr/bin/python3 scripts/build_search.py              # out/hafs_layout.db and out/warsh_text.db
+    /usr/bin/python3 scripts/build_search.py              # out/hafs_layout.db and out/warsh_layout.db
 
 Tables added to each DB:
     search_ayahs(id INTEGER PRIMARY KEY, surah, ayah, page, text, alt)
@@ -149,7 +149,8 @@ def hafs_rows(con: sqlite3.Connection, src: Path):
     return [(s, a, p, *tokens_and_alts(words, variants)) for s, a, p, words in rows]
 
 
-def warsh_rows(con: sqlite3.Connection, src: Path):
+def warsh_layout_rows(con: sqlite3.Connection, src: Path):
+    """Warsh from the KFGQPC word layout (warsh_layout.db): same word table as Hafs, no imla'i."""
     learnt = {}
     hafs_db = src / "hafs_layout.db"
     if hafs_db.exists():
@@ -157,13 +158,10 @@ def warsh_rows(con: sqlite3.Connection, src: Path):
         learnt = learn_pairs(hafs_words(hcon, load_imlaei(src)))
         hcon.close()
     variants = Variants(learnt)
-    out = []
-    for s, a, p, text in con.execute("SELECT surah, ayah, page, text FROM ayahs ORDER BY surah, ayah"):
-        words = text.split(" ")
-        # Drop the trailing ayah number (joined by a no-break space).
-        words[-1] = words[-1].split(" ")[0].rstrip("٠١٢٣٤٥٦٧٨٩")
-        out.append((s, a, p, *tokens_and_alts([(w, None) for w in words if w], variants)))
-    return out
+    return [(s, a, p, *tokens_and_alts(words, variants)) for s, a, p, words in hafs_words(con, {})]
+
+
+DATABASES = (("hafs_layout.db", hafs_rows), ("warsh_layout.db", warsh_layout_rows))
 
 
 def add_search(db: Path, rows_of) -> int:
@@ -187,7 +185,7 @@ def main() -> int:
     ap.add_argument("--src", default=str(ROOT / "out"))
     args = ap.parse_args()
     src = Path(args.src).expanduser()
-    for name, rows_of in (("hafs_layout.db", hafs_rows), ("warsh_text.db", warsh_rows)):
+    for name, rows_of in DATABASES:
         if (src / name).exists():
             print(f"{name}: {add_search(src / name, rows_of)} ayat indexed", file=sys.stderr)
     return 0

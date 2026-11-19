@@ -7,46 +7,14 @@ struct LayoutWord: Hashable {
     let surah: Int
     let ayah: Int
     let wordIndex: Int
-    /// QPC glyph code; draw it with the page's font.
+    /// QPC / QCF4 glyph code; draw it with the page's font.
     let glyph: String
-    /// `word` or `end` (ayah-number marker).
+    /// `word`, `end` (ayah-number marker) or `sajda` (Warsh sajda mark).
     let charType: String
     let textUthmani: String?
-    /// Pre-shaped glyphs (Warsh): drawn directly instead of laying out `glyph` as text.
-    var shaped: ShapedGlyphs? = nil
 
     var ayahRef: AyahRef { AyahRef(surah: surah, ayah: ayah) }
     var isMarker: Bool { charType == "end" }
-}
-
-/// A word shaped offline by HarfBuzz: glyph IDs and positions in font units,
-/// in visual left-to-right order.
-struct ShapedGlyphs: Hashable {
-    struct Glyph: Hashable {
-        let id: UInt16
-        let dx: Int
-        let dy: Int
-        let advance: Int
-    }
-
-    let glyphs: [Glyph]
-    let unitsPerEm: Int
-
-    /// "gid:dx:dy:ax,..." as stored by build_warsh_text.py.
-    init?(encoded: String, unitsPerEm: Int) {
-        var glyphs: [Glyph] = []
-        for part in encoded.split(separator: ",") {
-            let v = part.split(separator: ":").compactMap { Int($0) }
-            guard v.count == 4, let id = UInt16(exactly: v[0]) else { return nil }
-            glyphs.append(Glyph(id: id, dx: v[1], dy: v[2], advance: v[3]))
-        }
-        guard !glyphs.isEmpty, unitsPerEm > 0 else { return nil }
-        self.glyphs = glyphs
-        self.unitsPerEm = unitsPerEm
-    }
-
-    /// Width at font size 1.
-    var unitWidth: CGFloat { CGFloat(glyphs.reduce(0) { $0 + $1.advance }) / CGFloat(unitsPerEm) }
 }
 
 /// A row of the printed page.
@@ -112,9 +80,16 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
     /// bundled dev pack (full, or the pages 1-3 sample as an offline fallback).
     static var hafsDevPack: LayoutStore? { Mushaf.hafs }
 
-    static func openBest() -> LayoutStore? {
-        let candidates = [PackStorage.shared.file(named: "hafs_layout.db", kind: "layout")]
-            + ["hafs_layout", "hafs_layout_sample"].map { Bundle.main.url(forResource: $0, withExtension: "db") }
+    static func openBest() -> LayoutStore? { openBest(database: "hafs_layout") }
+
+    /// The Warsh store: KFGQPC's official word layout and QCF4 fonts (`warsh-layout` pack),
+    /// else the bundled pages 1-3 sample.
+    static func openWarsh() -> LayoutStore? { openBest(database: "warsh_layout") }
+
+    /// The downloaded pack's `<database>.db`, else a bundled full or pages 1-3 sample copy.
+    private static func openBest(database: String) -> LayoutStore? {
+        let candidates = [PackStorage.shared.file(named: "\(database).db", kind: "layout")]
+            + [database, "\(database)_sample"].map { Bundle.main.url(forResource: $0, withExtension: "db") }
         for case let url? in candidates {
             if let store = try? LayoutStore(url: url) { return store }
         }
@@ -130,6 +105,20 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
     private(set) var juz: [JuzInfo] = []
     /// Start pages of the 240 quarter-hizb marks (index 0 = rub 1); empty for older packs.
     private(set) var rubStartPages: [Int] = []
+    /// Font file per page when the pack has several page fonts per file (Warsh QCF4);
+    /// empty for Hafs, which uses `p{page}.ttf`.
+    private var pageFonts: [Int: String] = [:]
+    /// Whether surah-name and basmalah lines come from the pack (`line_glyphs`, Warsh).
+    private var hasLineGlyphs = false
+    /// Surah-name / basmalah glyphs of loaded pages, by page then line.
+    private var lineGlyphCache: [Int: [Int: LineGlyph]] = [:]
+
+    struct LineGlyph {
+        let isSurahName: Bool
+        let surah: Int
+        let fontFile: String
+        let glyph: String
+    }
 
     init(url: URL) throws {
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
@@ -167,13 +156,17 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
         var rub: [Int] = []
         try? query("SELECT start_page FROM rub ORDER BY number") { rub.append(Int(sqlite3_column_int($0, 0))) }
         rubStartPages = rub
+        var fonts: [Int: String] = [:]
+        try? query("SELECT page, font_file FROM page_fonts") { fonts[Int(sqlite3_column_int($0, 0))] = Self.text($0, 1) }
+        pageFonts = fonts
+        try? query("SELECT 1 FROM sqlite_master WHERE name = 'line_glyphs'") { _ in hasLineGlyphs = true }
     }
 
     deinit { sqlite3_close(db) }
 
     func surahName(_ surah: Int) -> String? { surahNames[surah]?.name }
 
-    /// Basmalah glyphs: the words of al-Fatiha 1:1 (without its number marker),
+    /// Hafs basmalah glyphs: the words of al-Fatiha 1:1 (without its number marker),
     /// drawn with the page 1 font. QPC V2 has no separate basmalah font on the CDN.
     private(set) lazy var basmalahGlyphs: [String] = {
         var glyphs: [String] = []
@@ -199,7 +192,17 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
         return words
     }
 
-    func fontName(forPage page: Int) -> String? { PageFontLoader.postScriptName(forPage: page) }
+    func fontName(forPage page: Int) -> String? {
+        guard let file = pageFonts[page] else { return PageFontLoader.postScriptName(forPage: page) }
+        return PageFontLoader.postScriptName(file: file, packKinds: ["fonts", "layout"])
+    }
+
+    func lineGlyph(page: Int, line: Int) -> (fontName: String, glyph: String)? {
+        lock.lock(); let glyph = lineGlyphCache[page]?[line]; lock.unlock()
+        guard let glyph, let font = PageFontLoader.postScriptName(file: glyph.fontFile, packKinds: ["layout", "fonts"])
+        else { return nil }
+        return (font, glyph.glyph)
+    }
 
     /// Lines for `page`, or nil if the pack has no data for it. Cached.
     func page(_ page: Int) -> PageLayout? {
@@ -234,7 +237,25 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
         }
         guard let lastWordLine = byLine.keys.max() else { return nil }
         let lineCount = page <= 2 ? lastWordLine : Self.linesPerPage
+        if hasLineGlyphs { return PageLayout(page: page, lines: packLines(page, byLine, count: lineCount)) }
         return PageLayout(page: page, lines: fillLines(byLine, count: lineCount))
+    }
+
+    /// Lines when the pack places surah names and basmalahs itself (Warsh).
+    private func packLines(_ page: Int, _ byLine: [Int: [LayoutWord]], count: Int) -> [LayoutLine] {
+        var glyphs: [Int: LineGlyph] = [:]
+        try? query("SELECT line, kind, surah, font_file, glyph_code FROM line_glyphs WHERE page = ?",
+                   bind: { sqlite3_bind_int($0, 1, Int32(page)) }) { stmt in
+            glyphs[Int(sqlite3_column_int(stmt, 0))] = LineGlyph(
+                isSurahName: Self.text(stmt, 1) == "surah", surah: Int(sqlite3_column_int(stmt, 2)),
+                fontFile: Self.text(stmt, 3) ?? "", glyph: Self.text(stmt, 4) ?? "")
+        }
+        lock.lock(); lineGlyphCache[page] = glyphs; lock.unlock()
+        return (1...max(count, glyphs.keys.max() ?? 0)).map { line in
+            if let words = byLine[line] { return .words(words) }
+            guard let glyph = glyphs[line] else { return .words([]) }
+            return glyph.isSurahName ? .surahHeader(surah: glyph.surah, name: surahName(glyph.surah) ?? "") : .basmalah
+        }
     }
 
     private func fillLines(_ byLine: [Int: [LayoutWord]], count: Int) -> [LayoutLine] {

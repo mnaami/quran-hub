@@ -10,13 +10,17 @@ struct SettingsView: View {
 
         NavigationStack(path: $path) {
             Form {
-                Section("Mushaf") {
+                Section {
                     Picker("Riwayah", selection: $settings.riwayah) {
                         ForEach(Riwayah.allCases) { Text($0.localizedName).tag($0) }
                     }
                     Picker("Display", selection: $settings.mode) {
                         ForEach(MushafMode.allCases) { Text($0.localizedName).tag($0) }
                     }
+                } header: {
+                    Text("Mushaf")
+                } footer: {
+                    if settings.riwayah == .warsh { KFGQPCCredit() }
                 }
                 Section {
                     NavigationLink(value: "downloads") {
@@ -63,9 +67,16 @@ struct SettingsView: View {
                 } footer: {
                     Text("Quran Hub is available in Arabic and English.")
                 }
+                Section {
+                    NavigationLink(value: "sources") {
+                        Label("Sources", systemImage: "info.circle")
+                    }
+                }
             }
             .navigationTitle("Settings")
-            .navigationDestination(for: String.self) { _ in DownloadsView() }
+            .navigationDestination(for: String.self) { route in
+                if route == "sources" { SourcesView() } else { DownloadsView() }
+            }
         }
     }
 }

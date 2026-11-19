@@ -5,6 +5,34 @@ mushaf, and what we may do with each. Nothing below has a licence that allows
 shipping it in an app. Treat everything as **dev / prototype only** until we
 have written permission.
 
+## Permission (2026-11-19)
+
+KFGQPC replied by email on 2026-11-19 and **granted permission** to use their
+e-publications as published on their official website (qurancomplex.gov.sa),
+on these conditions:
+
+- follow their usage policy;
+- do not modify the files;
+- preserve their intellectual property;
+- credit the font to **مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة**
+  (King Fahd Complex for the Printing of the Holy Quran, Madinah).
+
+They did **not** send word-level layout data, so only what is published on
+their site may be used.
+
+State of their site on 2026-11-19 (trial launch, "إطلاق تجريبي"): the fonts
+section, the developer platform ("منصة مطوري برمجيات القرآن الكريم") and the
+privacy/usage policy page are all marked "قريباً" (coming soon), so there is
+no usage policy text to follow yet. The only published file that contains
+Warsh is the Windows app *مصحف المدينة النبوية للنشر الحاسوبي* 3.16
+(`/files/downloads/Mushaf-Publisher-3.16.zip`, 134.6 MB, SHA-256
+`16E7DC5E91C6118F9FCEB87244862AFAC2A616ADC6472ADAC84E2836AC39E28A`), which
+"includes the Uthmani font of the Madinah mushaf for Hafs and Warsh". The
+other downloads (Nashr Maktabi 2.6, Hafs AI print files, Braille) are Hafs only.
+
+Both apps now show the credit in Arabic and English under the riwayah picker
+when Warsh is selected, and on Settings › Sources.
+
 ## Summary
 
 | Need | Best source found | Status |
@@ -92,8 +120,28 @@ ayah coordinates). Without that, Warsh can only stay a dev prototype.
 
 ## What we built
 
-- `scripts/build_warsh_text.py` → `out/warsh_text.db` (`surahs`, `ayahs`,
-  `juz`) + `out/fonts/warsh.10.ttf`, from the KFGQPC v10 JSON, text unchanged.
-- The iOS app renders Warsh pages from this with **approximate** line breaks.
-  Surah headers use the Quran.com surah-name font and the basmalah uses the
-  Hafs (QPC V2) basmalah glyphs, because the Warsh data has no basmalah text.
+- **Since 2026-11-19 (official files):** `scripts/build_warsh_layout.py` reads
+  KFGQPC's Mushaf Publisher 3.16 download (checked against the published
+  SHA-256) without running it, and writes `out/warsh_layout.db` plus the
+  QCF4 fonts. The download contains, besides the Windows app:
+  - **50 QCF4 Warsh page fonts** (`QCF4_Warsh_01_W` .. `_50_W`, about 12
+    pages each, "King Fahad Complex, All rights reserved.") and the surah-name
+    font `QCF4_QBSML`; copied byte for byte.
+  - an Access database inside the app's data library with
+    **`Warsh_Word`**: every word, ayah-number marker, sajda mark, basmalah
+    and surah name with page, line, glyph code (QCF4 font + code point) and
+    Unicode text; plus `Warsh_Page` (juz, hizb quarters) and `Warsh_Sura`.
+    That is the exact word-level page layout (6214 ayat, 604 pages, 15 lines).
+  - also a newer KFGQPC Warsh Unicode font (`KFGQPC_WARSH_Uthmanic_Script_H`,
+    v2.00 and v8.00) and Hafs QCF4 fonts, not used.
+- Source quirks handled (data otherwise unchanged): 48 pages number their
+  lines 2-16 (shifted to 1-15); row 40061 is filed under 15:21 but is the
+  first word of 15:22; `Warsh_Sura` gives al-Mulk 30 ayat while its layout
+  has 31 numbered ayat (Madani count; total 6214); one hizb label is spelt
+  "لحزب".
+- Both apps draw Warsh exactly like Hafs now: words placed by line and
+  position, each page with its QCF4 font, surah names and basmalahs with the
+  pack's glyphs. Packs: `warsh-layout` (DB + `QCF4_Warsh_01_W`, which also has
+  every basmalah, + `QCF4_QBSML`) and `warsh-fonts-02` .. `-50`.
+- The earlier dev build (KFGQPC v10 data from a GitHub mirror, approximate
+  line breaks, HarfBuzz shaping) is retired.

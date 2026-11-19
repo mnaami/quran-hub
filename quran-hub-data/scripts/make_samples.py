@@ -28,5 +28,5 @@ def trim(full: str, sample: str, sql: str) -> None:
 
 
 trim("hafs_layout.db", "hafs_layout_sample.db", "DELETE FROM words WHERE page > 3; DELETE FROM pages WHERE page > 3;")
-trim("warsh_text.db", "warsh_text_sample.db", "DELETE FROM ayahs WHERE page_end < 1 OR page > 3;"
-     " DELETE FROM shaped WHERE NOT EXISTS (SELECT 1 FROM ayahs a WHERE a.surah = shaped.surah AND a.ayah = shaped.ayah);")
+trim("warsh_layout.db", "warsh_layout_sample.db", "DELETE FROM words WHERE page > 3; DELETE FROM pages WHERE page > 3;"
+     " DELETE FROM line_glyphs WHERE page > 3; DELETE FROM page_fonts WHERE page > 3;")

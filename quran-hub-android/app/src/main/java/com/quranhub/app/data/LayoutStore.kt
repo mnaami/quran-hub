@@ -1,16 +1,21 @@
 package com.quranhub.app.data
 
 /**
- * Read-only access to the Hafs page layout pack (`hafs_layout.db`, built by
- * quran-hub-data/scripts/build_hafs_layout.py). Same rules as the iOS app.
+ * Read-only access to a page layout pack: Hafs (`hafs_layout.db`, built by
+ * quran-hub-data/scripts/build_hafs_layout.py) or Warsh (`warsh_layout.db`,
+ * KFGQPC's official word layout, build_warsh_layout.py). Same rules as the iOS app.
  */
-class LayoutStore(private val db: SqlDb) : MushafStore {
-    override val riwayah = Riwayah.Hafs
+class LayoutStore(private val db: SqlDb, override val riwayah: Riwayah = Riwayah.Hafs) : MushafStore {
     override val surahs: List<SurahInfo>
     override val juz: List<JuzInfo>
     override val rubStartPages: List<Int>
     private val basmalahPre: Map<Int, Boolean>
     private val pageCache = HashMap<Int, PageLayout?>()
+    /** Font file per page (Warsh); empty for Hafs. */
+    private val pageFonts: Map<Int, String>
+    /** Whether the pack places surah names and basmalahs itself (`line_glyphs`, Warsh). */
+    private val hasLineGlyphs: Boolean
+    private val lineGlyphCache = HashMap<Int, Map<Int, LineGlyph>>()
 
     init {
         val rows = db.query(
@@ -34,11 +39,19 @@ class LayoutStore(private val db: SqlDb) : MushafStore {
         }
         rubStartPages = runCatching { db.query("SELECT start_page FROM rub ORDER BY number") { it.int(0) } }
             .getOrDefault(emptyList())
+        pageFonts = runCatching { db.query("SELECT page, font_file FROM page_fonts") { it.int(0) to it.string(1).orEmpty() } }
+            .getOrDefault(emptyList()).toMap()
+        hasLineGlyphs = db.query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'line_glyphs'") { it.int(0) }.firstOrNull() == 1
     }
+
+    override fun pageFontFile(page: Int): String? = pageFonts[page]
+
+    @Synchronized
+    override fun lineGlyph(page: Int, line: Int): LineGlyph? = lineGlyphCache[page]?.get(line)
 
     override fun surahName(surah: Int): String? = surahs.firstOrNull { it.number == surah }?.nameArabic
 
-    /** Words of al-Fatiha 1:1 (no number marker), drawn with the page 1 font as the basmalah. */
+    /** Hafs: words of al-Fatiha 1:1 (no number marker), drawn with the page 1 font as the basmalah. */
     val basmalahGlyphs: List<String> by lazy {
         db.query(
             "SELECT glyph_code FROM words WHERE surah = 1 AND ayah = 1 AND char_type = 'word' ORDER BY word_index",
@@ -72,7 +85,21 @@ class LayoutStore(private val db: SqlDb) : MushafStore {
         }.forEach { (line, word) -> byLine.getOrPut(line) { mutableListOf() } += word }
         val lastLine = byLine.keys.maxOrNull() ?: return null
         val count = if (page <= 2) lastLine else LINES_PER_PAGE
+        if (hasLineGlyphs) return PageLayout(page, packLines(page, byLine, count))
         return PageLayout(page, fillLines(byLine, count, { basmalahPre[it] ?: false }, { surahName(it).orEmpty() }))
+    }
+
+    /** Lines when the pack places surah names and basmalahs itself (Warsh). */
+    private fun packLines(page: Int, byLine: Map<Int, List<LayoutWord>>, count: Int): List<LayoutLine> {
+        val glyphs = db.query(
+            "SELECT line, kind, surah, font_file, glyph_code FROM line_glyphs WHERE page = ?", listOf(page),
+        ) { r -> r.int(0) to LineGlyph(r.string(1) == "surah", r.int(2), r.string(3).orEmpty(), r.string(4).orEmpty()) }.toMap()
+        lineGlyphCache[page] = glyphs
+        return (1..maxOf(count, glyphs.keys.maxOrNull() ?: 0)).map { line ->
+            byLine[line]?.let { return@map LayoutLine.Words(it) }
+            val glyph = glyphs[line] ?: return@map LayoutLine.Words(emptyList())
+            if (glyph.isSurahName) LayoutLine.SurahHeader(glyph.surah, surahName(glyph.surah).orEmpty()) else LayoutLine.Basmalah
+        }
     }
 
     companion object {

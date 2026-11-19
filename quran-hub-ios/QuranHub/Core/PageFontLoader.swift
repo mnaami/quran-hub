@@ -2,8 +2,8 @@ import CoreText
 import Foundation
 
 /// Registers QPC fonts for this process on first use and caches their
-/// PostScript names: per-page fonts (`p{page}.ttf`), the surah-name font and
-/// the Warsh font. Downloaded packs come first, then the app bundle.
+/// PostScript names: Hafs per-page fonts (`p{page}.ttf`), the surah-name font and
+/// the Warsh QCF4 fonts. Downloaded packs come first, then the app bundle.
 enum PageFontLoader {
     private static let lock = NSLock()
     private static var names: [String: String] = [:]
@@ -45,12 +45,17 @@ enum PageFontLoader {
     }
 
     static func postScriptName(file: String, packKind: String?, page: Int? = nil, bundle: Bundle = .main) -> String? {
+        postScriptName(file: file, packKinds: packKind.map { [$0] } ?? [], page: page, bundle: bundle)
+    }
+
+    /// `file` from the first installed pack of one of `packKinds`, else the bundle.
+    static func postScriptName(file: String, packKinds: [String], page: Int? = nil, bundle: Bundle = .main) -> String? {
         lock.lock(); defer { lock.unlock() }
         if let name = names[file] { return name }
         if missing.contains(file) { return nil }
 
         let resource = (file as NSString).deletingPathExtension
-        let packURL = packKind.flatMap { PackStorage.shared.file(named: file, kind: $0, page: page) }
+        let packURL = packKinds.lazy.compactMap { PackStorage.shared.file(named: file, kind: $0, page: page) }.first
         guard let url = packURL
                 ?? bundle.url(forResource: resource, withExtension: "ttf")
                 ?? bundle.url(forResource: resource, withExtension: "ttf", subdirectory: "DevPack/fonts")

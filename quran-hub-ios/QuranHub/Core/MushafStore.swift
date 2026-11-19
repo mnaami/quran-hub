@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the reader, index and chrome need from a riwayah's data pack.
-/// `LayoutStore` (Hafs, QPC V2 glyphs) and `WarshStore` (KFGQPC Warsh Unicode) adopt it.
+/// `LayoutStore` adopts it for both Hafs (QPC V2 glyphs) and Warsh (KFGQPC QCF4 glyphs).
 protocol MushafStore: AnyObject {
     var surahs: [SurahInfo] { get }
     var juz: [JuzInfo] { get }
@@ -19,6 +19,9 @@ protocol MushafStore: AnyObject {
     func search(fts: String, limit: Int) -> (count: Int, hits: [SearchHit])?
     /// Page where `ayah` starts, when known.
     func page(of ayah: AyahRef) -> Int?
+    /// The glyph (and its font) the pack gives for a surah-name or basmalah line of a loaded page,
+    /// `line` 1-based; nil when the reader draws its own (Hafs).
+    func lineGlyph(page: Int, line: Int) -> (fontName: String, glyph: String)?
 }
 
 extension MushafStore {
@@ -51,10 +54,9 @@ enum Mushaf {
         }
     }
 
-    // Recursive: opening the Warsh store reads surah meanings from the Hafs store.
     private static let lock = NSRecursiveLock()
     private static var hafsCache: LayoutStore??
-    private static var warshCache: WarshStore??
+    private static var warshCache: LayoutStore??
 
     static var hafs: LayoutStore? {
         lock.lock(); defer { lock.unlock() }
@@ -64,10 +66,10 @@ enum Mushaf {
         return store
     }
 
-    static var warsh: WarshStore? {
+    static var warsh: LayoutStore? {
         lock.lock(); defer { lock.unlock() }
         if let warshCache { return warshCache }
-        let store = WarshStore.openBest()
+        let store = LayoutStore.openWarsh()
         warshCache = .some(store)
         return store
     }

@@ -10,13 +10,11 @@ import java.io.File
 import java.nio.file.Files
 
 private val hafs by lazy { LayoutStore(JdbcSqlDb(File("src/main/assets/devpack/hafs_layout_sample.db"))) }
-private val warsh by lazy {
-    WarshStore(JdbcSqlDb(File("src/main/assets/devpack/warsh_text_sample.db")), hafs.surahs.associate { it.number to it.translatedName })
-}
+private val warsh by lazy { LayoutStore(JdbcSqlDb(File("src/main/assets/devpack/warsh_layout_sample.db")), Riwayah.Warsh) }
 
 /** Width proxy for glyph codes (JVM tests have no fonts): one unit per code point. */
 private fun unitWidths(layout: PageLayout) = layout.lines.map { line ->
-    (line as? LayoutLine.Words)?.words?.map { it.shaped?.unitWidth ?: it.glyph.codePointCount(0, it.glyph.length).toFloat() }.orEmpty()
+    (line as? LayoutLine.Words)?.words?.map { it.glyph.codePointCount(0, it.glyph.length).toFloat() }.orEmpty()
 }
 
 class PageGeometryTest {
@@ -126,56 +124,42 @@ class BookmarkStoreTest {
     }
 }
 
-class WarshStoreTest {
+/** Warsh from KFGQPC's official word layout and QCF4 fonts (bundled pages 1-3 sample). Same cases as iOS WarshLayoutTests. */
+class WarshLayoutTest {
     @Test
     fun surahsUseMadaniCount() {
         assertEquals((1..114).toList(), warsh.surahs.map { it.number })
         assertEquals(6214, warsh.surahs.sumOf { it.versesCount })
         assertEquals(285, warsh.surahs[1].versesCount)
         assertEquals(105, warsh.surahs[17].versesCount)
+        assertEquals(31, warsh.surahs[66].versesCount)
         assertEquals(30, warsh.juz.size)
+        assertEquals(240, warsh.rubStartPages.size)
         assertEquals("The Cave", warsh.surahs[17].translatedName)
     }
 
     @Test
-    fun page1HasHeaderBasmalahAndShapedFatiha() {
+    fun page1HasPackHeaderAndBasmalah() {
         val page = warsh.page(1)!!
+        assertEquals(8, page.lines.size)
         assertTrue(page.lines[0] is LayoutLine.SurahHeader)
         assertEquals(LayoutLine.Basmalah, page.lines[1])
-        val words = page.lines.filterIsInstance<LayoutLine.Words>().flatMap { it.words }
-        assertEquals((1..7).toSet(), words.map { it.ayah }.toSet())
-        assertTrue(words.all { it.shaped != null })
-        assertTrue(words.first().shaped!!.dy.any { it > 500 })
+        val markers = page.lines.filterIsInstance<LayoutLine.Words>().flatMap { it.words }.filter { it.isMarker }
+        assertEquals((1..7).toList(), markers.map { it.ayah })
+        assertTrue(warsh.lineGlyph(1, 1)!!.isSurahName)
+        assertEquals("QCF4_Warsh_01_W.ttf", warsh.lineGlyph(1, 2)!!.fontFile)
+        assertNull(warsh.lineGlyph(1, 3))
+        assertEquals("QCF4_Warsh_01_W.ttf", warsh.pageFontFile(1))
+        assertNull(hafs.pageFontFile(1))
     }
 
     @Test
-    fun ayatStayOnTheirLines() {
-        for (number in 1..3) {
-            val page = warsh.page(number) ?: continue
-            val ayahs = warsh.ayahs(number)
-            page.lines.forEachIndexed { index, line ->
-                (line as? LayoutLine.Words)?.words?.forEach { w ->
-                    val a = ayahs.first { it.ref == w.ayahRef }
-                    val first = if (a.page == number) a.lineStart else 1
-                    val last = if (a.pageEnd == number) a.lineEnd else 15
-                    assertTrue("page $number ${w.surah}:${w.ayah} on line ${index + 1}", index + 1 in first..last)
-                }
-            }
-        }
-    }
-
-    @Test
-    fun copyWordsDropTheAyahNumber() {
-        assertEquals(listOf("قُلْ", "هُوَ"), WarshStore.wordsWithoutNumber("قُلْ هُوَ ١"))
+    fun page3IsFifteenLinesOfText() {
+        val page = warsh.page(3)!!
+        assertEquals(15, page.lines.size)
+        assertTrue(page.lines.all { it is LayoutLine.Words && it.words.isNotEmpty() })
+        assertEquals(11, warsh.ayahWords(AyahRef(2, 5)).size)
         assertTrue(warsh.ayahWords(AyahRef(1, 1)).joinToString("").none { it in '٠'..'٩' })
-    }
-
-    @Test
-    fun shapedGlyphsParse() {
-        val g = ShapedGlyphs.parse("86:275:1050:0,164:0:0:973", 2048)!!
-        assertEquals(2, g.ids.size)
-        assertEquals(973f / 2048, g.unitWidth, 0.0001f)
-        assertNull(ShapedGlyphs.parse("bad", 2048))
     }
 }
 

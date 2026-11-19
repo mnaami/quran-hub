@@ -1539,6 +1539,26 @@
           }
         }
       }
+    },
+    "Sources": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المصادر"
+          }
+        }
+      }
+    },
+    "Warsh mushaf": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مصحف ورش"
+          }
+        }
+      }
     }
   }
 }

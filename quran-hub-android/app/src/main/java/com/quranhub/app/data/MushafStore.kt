@@ -2,7 +2,7 @@ package com.quranhub.app.data
 
 /**
  * What the reader, index and chrome need from a riwayah's data pack.
- * [LayoutStore] (Hafs, QPC V2 glyphs) and [WarshStore] (KFGQPC Warsh) implement it.
+ * [LayoutStore] implements it for Hafs (QPC V2 glyphs) and Warsh (KFGQPC QCF4 glyphs).
  */
 interface MushafStore {
     val riwayah: Riwayah
@@ -19,6 +19,10 @@ interface MushafStore {
     fun search(fts: String, limit: Int): SearchResult?
     /** Page where [ayah] starts, when known. */
     fun pageOf(ayah: AyahRef): Int?
+    /** Font file for [page]'s words when the pack names one (Warsh QCF4); null for Hafs `p{page}.ttf`. */
+    fun pageFontFile(page: Int): String? = null
+    /** The pack's glyph for surah-name / basmalah [line] (1-based) of a loaded page; null when the reader draws its own. */
+    fun lineGlyph(page: Int, line: Int): LineGlyph? = null
 
     fun juzForPage(page: Int): Int? = juz.lastOrNull { it.startPage <= page }?.number
 

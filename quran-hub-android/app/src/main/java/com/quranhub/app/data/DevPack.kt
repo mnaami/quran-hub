@@ -2,8 +2,6 @@ package com.quranhub.app.data
 
 import android.content.Context
 import android.graphics.Typeface
-import android.graphics.fonts.Font
-import android.os.Build
 import android.util.LruCache
 import com.quranhub.app.data.packs.PackManager
 import com.quranhub.app.data.packs.PackStorage
@@ -21,12 +19,12 @@ class DevPack private constructor(val context: Context) {
 
     @Volatile private var loadedRevision = -1
     private var hafsStore: LayoutStore? = null
-    private var warshStore: WarshStore? = null
-    private var warshTypefaceCache: Typeface? = null
-    private var warshFontCache: Font? = null
+    private var warshStore: LayoutStore? = null
     private var namesTypefaceCache: Typeface? = null
     private val pageFonts = LruCache<Int, Typeface>(40)
     private val missingPageFonts = HashSet<Int>()
+    /** Named font files (Warsh QCF4), by file name; null = looked up and missing. */
+    private val namedFonts = HashMap<String, Typeface?>()
 
     /** Reopens everything after packs changed. */
     @Synchronized
@@ -35,30 +33,31 @@ class DevPack private constructor(val context: Context) {
         loadedRevision = packs.revision
         hafsStore = (packs.file("hafs_layout.db", "layout")?.let(::openFile) ?: openAsset("hafs_layout_sample.db"))
             ?.let { runCatching { LayoutStore(it) }.getOrNull() }
-        warshStore = (packs.file("warsh_text.db", "text")?.let(::openFile) ?: openAsset("warsh_text_sample.db"))
-            ?.let { db -> runCatching { WarshStore(db, hafsStore?.surahs?.associate { it.number to it.translatedName }.orEmpty()) }.getOrNull() }
+        warshStore = (packs.file("warsh_layout.db", "layout")?.let(::openFile) ?: openAsset("warsh_layout_sample.db"))
+            ?.let { runCatching { LayoutStore(it, Riwayah.Warsh) }.getOrNull() }
         pageFonts.evictAll()
         missingPageFonts.clear()
-        val warshFile = packs.file(WARSH_FONT, "text")
-        warshTypefaceCache = warshFile?.let { Typeface.createFromFile(it) } ?: assetTypeface("devpack/fonts/$WARSH_FONT")
-        warshFontCache = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null else runCatching {
-            warshFile?.let { Font.Builder(it).build() } ?: Font.Builder(context.assets, "devpack/fonts/$WARSH_FONT").build()
-        }.getOrNull()
+        namedFonts.clear()
         namesTypefaceCache = packs.file(NAMES_FONT, "core")?.let { Typeface.createFromFile(it) }
             ?: assetTypeface("devpack/fonts/$NAMES_FONT")
     }
 
     val hafs: LayoutStore? get() { refresh(); return hafsStore }
-    val warsh: WarshStore? get() { refresh(); return warshStore }
+    val warsh: LayoutStore? get() { refresh(); return warshStore }
 
     fun store(riwayah: Riwayah): MushafStore? = when (riwayah) {
         Riwayah.Hafs -> hafs
         Riwayah.Warsh -> warsh
     }
 
-    /** Hafs per-page QPC font from the page's font pack (or the bundled sample), else null. */
+    /** Font for [page]'s words: Hafs per-page QPC font, or the Warsh QCF4 font the pack names; null if missing. */
+    fun pageTypeface(page: Int, riwayah: Riwayah = Riwayah.Hafs): Typeface? {
+        if (riwayah == Riwayah.Warsh) return warsh?.pageFontFile(page)?.let(::fontTypeface)
+        return hafsPageTypeface(page)
+    }
+
     @Synchronized
-    fun pageTypeface(page: Int): Typeface? {
+    private fun hafsPageTypeface(page: Int): Typeface? {
         refresh()
         pageFonts.get(page)?.let { return it }
         if (page in missingPageFonts) return null
@@ -68,11 +67,16 @@ class DevPack private constructor(val context: Context) {
         return typeface
     }
 
-    /** KFGQPC Warsh font (unmodified). */
-    val warshTypeface: Typeface? get() { refresh(); return warshTypefaceCache }
-
-    /** The same font as an [android.graphics.fonts.Font], for drawing pre-shaped glyphs by id (API 31+). */
-    val warshFont: Font? get() { refresh(); return warshFontCache }
+    /** A font file from an installed fonts or layout pack, else the bundled dev pack (KFGQPC QCF4 fonts, unmodified). */
+    @Synchronized
+    fun fontTypeface(file: String): Typeface? {
+        refresh()
+        if (file in namedFonts) return namedFonts[file]
+        val typeface = (packs.file(file, "fonts") ?: packs.file(file, "layout"))?.let { Typeface.createFromFile(it) }
+            ?: assetTypeface("devpack/fonts/$file")
+        namedFonts[file] = typeface
+        return typeface
+    }
 
     /** Quran.com surah-name calligraphy: "%03d" of a surah number renders its title. */
     val surahNamesTypeface: Typeface? get() { refresh(); return namesTypefaceCache }
@@ -94,7 +98,6 @@ class DevPack private constructor(val context: Context) {
     }
 
     companion object {
-        private const val WARSH_FONT = "warsh.10.ttf"
         private const val NAMES_FONT = "sura_names.ttf"
         @Volatile private var instance: DevPack? = null
 
