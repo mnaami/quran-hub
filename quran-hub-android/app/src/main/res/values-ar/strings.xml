@@ -186,4 +186,10 @@
     <string name="settings_numbers_footer">أرقام التطبيق مثل رقم الصفحة والجزء. أرقام الآيات من خط المصحف.</string>
     <string name="riwayah">الرواية</string>
     <string name="settings_appearance">المظهر</string>
+    <string name="tafsir">التفسير</string>
+    <string name="actions">الإجراءات</string>
+    <string name="ayahs_explained_together">الآيات %1$d–%2$d، فُسِّرت معًا</string>
+    <string name="download_size">تنزيل (%1$s)</string>
+    <string name="tafsir_needs_internet">اتصل بالإنترنت لتنزيل هذا التفسير.</string>
+    <string name="tafsir_source">نصوص التفسير من الموسوعة القرآنية (quranpedia.net)، بيانات مفتوحة.</string>
 </resources>

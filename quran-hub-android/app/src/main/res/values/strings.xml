@@ -170,4 +170,10 @@
     <string name="settings_numbers_footer">Numbers drawn by the app, such as page and juz. Ayah markers come from the Mushaf font.</string>
     <string name="riwayah">Riwayah</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="tafsir">Tafsir</string>
+    <string name="actions">Actions</string>
+    <string name="ayahs_explained_together">Ayahs %1$d–%2$d, explained together</string>
+    <string name="download_size">Download (%1$s)</string>
+    <string name="tafsir_needs_internet">Connect to the internet to download this tafsir.</string>
+    <string name="tafsir_source">Tafsir text from Quranpedia (quranpedia.net), open data.</string>
 </resources>

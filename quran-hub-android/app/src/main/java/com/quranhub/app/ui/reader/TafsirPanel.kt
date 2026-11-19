@@ -1,0 +1,209 @@
+package com.quranhub.app.ui.reader
+
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
+import com.quranhub.app.R
+import com.quranhub.app.data.AyahRef
+import com.quranhub.app.data.MushafStore
+import com.quranhub.app.data.TafsirBook
+import com.quranhub.app.data.TafsirEntry
+import com.quranhub.app.data.TafsirStore
+import com.quranhub.app.data.packs.PackManager
+
+/** The tafsir of [ayah]: book chips, the text, previous / next ayah (which move [ayah]). */
+@Composable
+fun TafsirPanel(ayah: AyahRef, store: MushafStore?, onAyahChange: (AyahRef) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val prefs = remember { context.getSharedPreferences("tafsir", android.content.Context.MODE_PRIVATE) }
+    var bookId by remember { mutableStateOf(prefs.getString("book", null)) }
+    val book = TafsirBook.book(bookId)
+    val packs = remember { PackManager.get(context) }
+    val revision = packs.revision // re-read once a pack is installed
+    val entry = remember(book, ayah, revision) {
+        TafsirStore.entry(book, packs.storage.file(book.fileName, "tafsir"), ayah)
+    }
+
+    fun next(direction: Int): AyahRef? {
+        val first = entry?.firstAyah ?: ayah.ayah
+        val last = entry?.lastAyah ?: ayah.ayah
+        val count = { surah: Int -> store?.surahs?.firstOrNull { it.number == surah }?.versesCount ?: 0 }
+        if (direction > 0) {
+            if (last < count(ayah.surah)) return AyahRef(ayah.surah, last + 1)
+            return if (ayah.surah < 114) AyahRef(ayah.surah + 1, 1) else null
+        }
+        if (first > 1) return AyahRef(ayah.surah, first - 1)
+        if (ayah.surah <= 1) return null
+        return AyahRef(ayah.surah - 1, maxOf(count(ayah.surah - 1), 1))
+    }
+
+    Column(modifier) {
+        BookChips(book) {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            bookId = it.id
+            prefs.edit { putString("book", it.id) }
+        }
+        Spacer(Modifier.padding(top = 10.dp))
+        HorizontalDivider()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (entry != null) EntryText(book, entry) else TafsirDownload(book, packs)
+        }
+        HorizontalDivider()
+        // The mushaf reads right to left in every UI language: next is always on the left.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { next(1)?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onAyahChange(it) } },
+                    enabled = next(1) != null) {
+                    Icon(Icons.Filled.ChevronLeft, null)
+                    Text(stringResource(R.string.next_ayah))
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { next(-1)?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onAyahChange(it) } },
+                    enabled = next(-1) != null) {
+                    Text(stringResource(R.string.previous_ayah))
+                    Icon(Icons.Filled.ChevronRight, null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookChips(selected: TafsirBook, onSelect: (TafsirBook) -> Unit) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TafsirBook.all.forEach { book ->
+                val on = book.id == selected.id
+                Text(
+                    book.name,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
+                    color = if (on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .background(if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
+                        .clickable { onSelect(book) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryText(book: TafsirBook, entry: TafsirEntry) {
+    val quote = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+    val text = remember(entry, quote) { styled(entry.text, quote) }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(remember(book, entry) { androidx.compose.foundation.ScrollState(0) })
+                .padding(vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (entry.isGroup) {
+                Text(stringResource(R.string.ayahs_explained_together, entry.firstAyah, entry.lastAyah),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SelectionContainer {
+                Text(text, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 30.sp), textAlign = TextAlign.Start)
+            }
+            Text("${book.name} · ${book.author}", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+/** Quran quotes (inside ﴿ ﴾) in [quote] style. */
+private fun styled(text: String, quote: SpanStyle): AnnotatedString = buildAnnotatedString {
+    var rest = text
+    while (true) {
+        val open = rest.indexOf('﴿')
+        val close = if (open >= 0) rest.indexOf('﴾', open) else -1
+        if (open < 0 || close < 0) { append(rest); break }
+        append(rest.substring(0, open))
+        withStyle(quote) { append(rest.substring(open, close + 1)) }
+        rest = rest.substring(close + 1)
+    }
+}
+
+/** Shown until the book's pack is installed. */
+@Composable
+private fun TafsirDownload(book: TafsirBook, packs: PackManager) {
+    val context = LocalContext.current
+    val info = packs.packInfo(book.packId)
+    LaunchedEffect(book.packId) { if (info == null) packs.loadManifest() }
+    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+        Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(book.name, style = MaterialTheme.typography.titleMedium)
+        Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        when (val state = packs.state(book.packId)) {
+            PackManager.State.Queued -> CircularProgressIndicator(Modifier.size(28.dp))
+            is PackManager.State.Downloading -> LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.width(160.dp))
+            else -> {
+                if (state is PackManager.State.Failed) {
+                    Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center)
+                }
+                when {
+                    info != null -> Button(onClick = { packs.download(info.id, priority = true) }) {
+                        Text(stringResource(R.string.download_size, Formatter.formatShortFileSize(context, info.size.toLong())))
+                    }
+                    packs.loading -> CircularProgressIndicator(Modifier.size(28.dp))
+                    else -> Text(stringResource(R.string.tafsir_needs_internet), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
