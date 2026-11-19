@@ -25,6 +25,12 @@ final class LayoutStoreTests: XCTestCase {
         XCTAssertFalse(words.contains { $0.glyph.isEmpty })
     }
 
+    func testPageRangeForRepeatPage() throws {
+        let store = try store()
+        XCTAssertEqual(Recitation.pageRange(1, store: store), AyahRef(surah: 1, ayah: 1)...AyahRef(surah: 1, ayah: 7))
+        XCTAssertEqual(Recitation.pageRange(3, store: store), AyahRef(surah: 2, ayah: 6)...AyahRef(surah: 2, ayah: 16))
+    }
+
     func testPage2StartsBaqarahWithHeaderAndBasmalah() throws {
         let page = try XCTUnwrap(try store().page(2))
         guard case .surahHeader(2, _) = page.lines[0] else { return XCTFail("\(page.lines[0])") }

@@ -95,6 +95,13 @@ fun pageAyahs(page: Int, store: MushafStore): List<com.quranhub.app.audio.SwipeF
     return out.map { (ayah, starts) -> com.quranhub.app.audio.SwipeFollow.PageAyah(ayah, starts) }
 }
 
+/** The ayat of [page], from its first to its last (it may span two surahs), for "repeat this page". */
+fun pageRange(page: Int, store: MushafStore): Pair<AyahRef, AyahRef>? {
+    val ayahs = pageAyahs(page, store)
+    if (ayahs.isEmpty()) return null
+    return ayahs.first().ayah to ayahs.last().ayah
+}
+
 /** [ayah] has words on [page]. */
 fun pageContains(page: Int, store: MushafStore, ayah: AyahRef): Boolean =
     store.page(page)?.lines.orEmpty().any { line ->
@@ -168,6 +175,13 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
     val options = RecitationController.options
     val current = RecitationController.currentAyah
     fun count(surah: Int) = store?.surahs?.firstOrNull { it.number == surah }?.versesCount ?: 1
+    // The ayat of the page the playing ayah is on.
+    val pageRange = if (store != null && current != null) store.pageOf(current)?.let { pageRange(it, store) } else null
+    val range = options.range
+    val isSurah = range != null && range.first.surah == range.second.surah && range.first.ayah == 1 &&
+        range.second.ayah == count(range.first.surah)
+    val isPage = range != null && !isSurah && range == pageRange
+    val isCustom = range != null && !isSurah && !isPage
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
@@ -210,12 +224,15 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
             Chips(REPEATS, options.ayahTimes, { timesLabel(context, it) }) { RecitationController.changeOptions(options.copy(ayahTimes = it)) }
 
             Header(R.string.repeat_range)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScrollCompat(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(options.range == null, { RecitationController.changeOptions(options.copy(range = null)) },
                     { Text(stringResource(R.string.off)) })
+                if (pageRange != null) {
+                    FilterChip(isPage, { RecitationController.changeOptions(options.copy(range = pageRange)) },
+                        { Text(stringResource(R.string.this_page)) })
+                }
                 FilterChip(
-                    options.range != null && current != null && options.range.first == AyahRef(current.surah, 1) &&
-                        options.range.second == AyahRef(current.surah, count(current.surah)),
+                    isSurah,
                     {
                         current?.let {
                             RecitationController.changeOptions(options.copy(range = AyahRef(it.surah, 1) to AyahRef(it.surah, count(it.surah))))
@@ -224,7 +241,7 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
                     { Text(stringResource(R.string.this_surah)) },
                 )
                 FilterChip(
-                    options.range != null && current != null && !(options.range.first.ayah == 1 && options.range.second.ayah == count(current.surah)),
+                    isCustom,
                     {
                         current?.let {
                             RecitationController.changeOptions(options.copy(range = it to AyahRef(it.surah, minOf(it.ayah + 4, count(it.surah)))))
@@ -234,12 +251,13 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
                 )
             }
             options.range?.let { range ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // From/to steppers only for a custom range (one surah), as on iOS.
+                if (isCustom) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.from_ayah, range.first.ayah), Modifier.weight(1f))
                     TextButton({ if (range.first.ayah > 1) RecitationController.changeOptions(options.copy(range = AyahRef(range.first.surah, range.first.ayah - 1) to range.second)) }) { Text("−") }
                     TextButton({ if (range.first.ayah < range.second.ayah) RecitationController.changeOptions(options.copy(range = AyahRef(range.first.surah, range.first.ayah + 1) to range.second)) }) { Text("+") }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isCustom) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.to_ayah, range.second.ayah), Modifier.weight(1f))
                     TextButton({ if (range.second.ayah > range.first.ayah) RecitationController.changeOptions(options.copy(range = range.first to AyahRef(range.second.surah, range.second.ayah - 1))) }) { Text("−") }
                     TextButton({ if (range.second.ayah < count(range.second.surah)) RecitationController.changeOptions(options.copy(range = range.first to AyahRef(range.second.surah, range.second.ayah + 1))) }) { Text("+") }

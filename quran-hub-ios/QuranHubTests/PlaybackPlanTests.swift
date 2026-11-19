@@ -65,6 +65,23 @@ final class PlaybackPlanTests: XCTestCase {
         XCTAssertEqual(run(plan, from: a(1, 1), limit: 7).count, 7)
     }
 
+    func testPageRangeAcrossTwoSurahsRepeats() {
+        // A page holding the end of one surah and the start of the next (like Hafs page 604).
+        var plan = PlaybackPlan(versesCount: counts)
+        plan.options.range = a(1, 6)...a(2, 2)
+        plan.options.rangeTimes = 2
+        XCTAssertEqual(run(plan, from: a(1, 6)), ["1:6", "1:7", "b2", "2:1", "2:2", "1:6", "1:7", "b2", "2:1", "2:2"])
+    }
+
+    func testRangeInWholePlayedSurahRepeatsTheSurah() {
+        // A surah file without ayah timings can only loop as a whole.
+        var plan = PlaybackPlan(versesCount: counts)
+        plan.wholeSurahs = [2]
+        plan.options.range = a(2, 6)...a(2, 16)
+        plan.options.rangeTimes = 3
+        XCTAssertEqual(run(plan, from: a(2, 6)), ["b2", "2:1", "b2", "2:1", "b2", "2:1"])
+    }
+
     func testPreviousStaysInRange() {
         var plan = PlaybackPlan(versesCount: counts)
         XCTAssertEqual(plan.previous(before: plan.start(at: a(2, 1)))?.item.ayah, a(1, 7))

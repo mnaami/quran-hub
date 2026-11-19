@@ -72,6 +72,16 @@ class PlaybackPlanTest {
         assertEquals("001001.mp3", reciters[0].basmalaFile)
         assertNull(reciters[1].basmalaFile)
     }
+
+    @Test fun pageRangeAcrossTwoSurahsRepeats() {
+        val plan = PlaybackPlan(counts, RepeatOptions(range = a(1, 6) to a(2, 2), rangeTimes = 2))
+        assertEquals(listOf("1:6", "1:7", "b2", "2:1", "2:2", "1:6", "1:7", "b2", "2:1", "2:2"), run(plan, a(1, 6)))
+    }
+
+    @Test fun rangeInWholePlayedSurahRepeatsTheSurah() {
+        val plan = PlaybackPlan(counts, RepeatOptions(range = a(2, 6) to a(2, 16), rangeTimes = 3), wholeSurahs = setOf(2))
+        assertEquals(listOf("b2", "2:1", "b2", "2:1", "b2", "2:1"), run(plan, a(2, 6)))
+    }
 }
 
 /** Same cases as iOS SwipeFollowTests. */
