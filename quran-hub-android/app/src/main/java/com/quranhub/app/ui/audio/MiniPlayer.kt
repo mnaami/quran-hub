@@ -114,18 +114,16 @@ fun pageContains(page: Int, store: MushafStore, ayah: AyahRef): Boolean =
         line is com.quranhub.app.data.LayoutLine.Words && line.words.any { it.surah == ayah.surah && it.ayah == ayah.ayah }
     }
 
+/** Debug: `--ez debug.recitationOptions true` (set by MainActivity) opens the options sheet once. */
+var debugOpenOptions = false
+
 /** Floating player: what is playing, previous / play-pause / next, stop; tap for options. */
 @Composable
 fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
     val ayah = RecitationController.currentAyah ?: return
     val reciter = RecitationController.reciter ?: return
     val locale = LocalConfiguration.current.locales[0]
-    val context = LocalContext.current
-    // `--ez debug.recitationOptions true` opens the options sheet (screenshots).
-    var showsOptions by remember {
-        mutableStateOf(com.quranhub.app.BuildConfig.DEBUG &&
-            (context as? android.app.Activity)?.intent?.getBooleanExtra("debug.recitationOptions", false) == true)
-    }
+    var showsOptions by remember { mutableStateOf(debugOpenOptions.also { debugOpenOptions = false }) }
 
     Surface(
         shape = RoundedCornerShape(32.dp),
