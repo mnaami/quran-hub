@@ -268,6 +268,30 @@ basmala and is played before surahs 2-114 except 9, like the other Hafs folders.
 Saad Al-Ghamdi is only on everyayah as `Ghamadi_40kbps`, so he comes from mp3quran (surah
 files, 96 kbps, all 114 surahs timed) instead.
 
+### Imams of the Haram (2026-11-19)
+
+Imams (current or former) of Masjid al-Haram and Masjid an-Nabawi, Hafs only, and only where
+ayah highlighting works: an everyayah folder whose directory listing has SSS001..SSSNNN for
+every surah with our Hafs count, or mp3quran surah files whose ayat_timing has our Hafs count
+(`fetch_timings.py`) and passes `check_timing_alignment.py` (0 surahs flagged).
+
+| id | Reciter | Source | kbps | Notes |
+| --- | --- | --- | --- | --- |
+| shuraim | Saud Al-Shuraim / سعود الشريم | everyayah `Saood_ash-Shuraym_128kbps` | 128 | extra files 012112-012116, 091016 ignored |
+| budair | Salah Al-Budair / صلاح البدير | everyayah `Salah_Al_Budair_128kbps` | 128 | |
+| juhany | Abdullah Awad Al-Juhany / عبدالله عواد الجهني | everyayah `Abdullaah_3awwaad_Al-Juhaynee_128kbps` | 128 | |
+| hudhaify | Ali Al-Hudhaify / علي بن عبدالرحمن الحذيفي | everyayah `Hudhaify_128kbps` | 128 | |
+| qasim | Abdulmohsen Al-Qasim / عبدالمحسن القاسم | everyayah `Muhsin_Al_Qasim_192kbps` | 192 | |
+| ayyub | Muhammad Ayyub / محمد أيوب | everyayah `Muhammad_Ayyoub_128kbps` | 128 | |
+| ali_jaber | Ali Jaber / علي جابر | everyayah `Ali_Jaber_64kbps` | 64 | mp3quran read 76 is 320 kbps (~250 MB for al-Baqarah) |
+| thubaiti | Abdulbari Al-Thubaiti / عبدالباري الثبيتي | mp3quran read 49 | 128 | 114 timed, median r=0.92 |
+| buaijan | Abdullah Al-Buaijan / عبدالله البعيجان | mp3quran read 58 | 128 | 114 timed, median r=0.91 |
+| khayyat | Abdullah Khayyat / عبدالله خياط | mp3quran read 61 | 128 | 114 timed, median r=0.91 |
+| akhdar | Ibrahim Al-Akhdar / إبراهيم الأخضر | mp3quran read 1 | 80 | 111 timed; 19, 36, 93 untimed (last ayah's end_time is before its start) |
+
+Not added: Bandar Baleela, Faisal Ghazzawi, Badr Al-Turki (no everyayah folder, no mp3quran
+ayah timings); Ahmad Talib bin Humaid (mp3quran read 137 times only 107 surahs).
+
 ### Reciter picker
 
 The picker lists only the reciters of the current mushaf's riwayah (this was already the
