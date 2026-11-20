@@ -435,6 +435,7 @@ private struct LongPressCatcher: UIViewRepresentable {
 
         @objc func handle(_ recognizer: UILongPressGestureRecognizer) {
             guard recognizer.state == .began else { return }
+            LongPressAnchor.windowY = recognizer.location(in: nil).y
             onLongPress(recognizer.location(in: recognizer.view))
         }
 

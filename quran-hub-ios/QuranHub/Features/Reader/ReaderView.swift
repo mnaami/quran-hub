@@ -163,8 +163,17 @@ struct ReaderView: View {
             }
             .animation(.easeInOut(duration: 0.25), value: player.isActive)
         }
-        .sheet(item: $selection) { selection in
-            AyahActionsSheet(selection: selection, riwayah: riwayah, initialTab: sheetTab)
+        // Settings › Reading › Ayah long-press: a sheet (Card, Study) or a menu beside the ayah (Lift).
+        .sheet(item: Binding(get: { settings.ayahSheetStyle == .lift ? nil : selection },
+                             set: { selection = $0 })) { selection in
+            AyahActionsSheet(selection: selection, riwayah: riwayah, style: settings.ayahSheetStyle, initialTab: sheetTab)
+        }
+        .overlay {
+            if settings.ayahSheetStyle == .lift, let selection {
+                AyahLiftMenu(model: AyahModel(selection: selection, riwayah: riwayah), anchorY: LongPressAnchor.windowY,
+                             startOnTafsir: sheetTab == .tafsir) { self.selection = nil; sheetTab = .actions }
+                    .id(selection.id)
+            }
         }
         .task(id: riwayah) {
             var target = settings.currentPage(for: riwayah)
@@ -196,6 +205,18 @@ struct ReaderView: View {
                 if let store = Mushaf.store(for: riwayah), let target = store.page(of: ayah) {
                     page = target
                     sheetTab = .tafsir
+                    selection = AyahSelection(page: target, ayah: ayah)
+                }
+            }
+            // -debug.ayah 2:148 long-presses that ayah (its ayah sheet); -debug.ayahSheet study picks the style.
+            if let style = UserDefaults.standard.string(forKey: "debug.ayahSheet").flatMap(AyahSheetStyle.init(rawValue:)) {
+                settings.ayahSheetStyle = style
+            }
+            if let ref = UserDefaults.standard.string(forKey: "debug.ayah")?.split(separator: ":"),
+               ref.count == 2, let surah = Int(ref[0]), let number = Int(ref[1]) {
+                let ayah = AyahRef(surah: surah, ayah: number)
+                if let store = Mushaf.store(for: riwayah), let target = store.page(of: ayah) {
+                    page = target
                     selection = AyahSelection(page: target, ayah: ayah)
                 }
             }

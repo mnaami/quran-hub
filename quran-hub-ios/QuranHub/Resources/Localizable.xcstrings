@@ -1999,6 +1999,96 @@
           }
         }
       }
+    },
+    "Read full tafsir": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اقرأ التفسير كاملًا"
+          }
+        }
+      }
+    },
+    "Not downloaded yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُنزَّل بعد"
+          }
+        }
+      }
+    },
+    "Ayah long-press": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الضغط المطوّل على الآية"
+          }
+        }
+      }
+    },
+    "Ayah card": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بطاقة الآية"
+          }
+        }
+      }
+    },
+    "The ayah, play and quick actions, with the start of the tafsir": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الآية والتشغيل والإجراءات السريعة مع بداية التفسير"
+          }
+        }
+      }
+    },
+    "Study sheet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ورقة الدراسة"
+          }
+        }
+      }
+    },
+    "Opens on the tafsir; swipe between ayahs": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفتح على التفسير، واسحب للتنقل بين الآيات"
+          }
+        }
+      }
+    },
+    "Inline menu": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قائمة بجانب الآية"
+          }
+        }
+      }
+    },
+    "A small menu beside the ayah; the tafsir opens on its own": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قائمة صغيرة بجانب الآية، والتفسير يفتح وحده"
+          }
+        }
+      }
     }
   }
 }

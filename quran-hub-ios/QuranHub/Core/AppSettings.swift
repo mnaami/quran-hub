@@ -57,6 +57,8 @@ final class AppSettings {
     var audioFollowsSwipes: Bool { didSet { defaults.set(audioFollowsSwipes, forKey: Keys.audioFollowsSwipes) } }
     /// Settings › Appearance › Surah headers.
     var surahBand: SurahBandStyle { didSet { defaults.set(surahBand.rawValue, forKey: Keys.surahBand) } }
+    /// Settings › Reading › Ayah long-press: Card (default), Study or Lift.
+    var ayahSheetStyle: AyahSheetStyle { didSet { defaults.set(ayahSheetStyle.rawValue, forKey: Keys.ayahSheetStyle) } }
     /// Pages turn up and down (swipe up for the next page) instead of sideways.
     var verticalPages: Bool { didSet { defaults.set(verticalPages, forKey: Keys.verticalPages) } }
     /// Auto-scroll reading speed, mushaf lines a minute.
@@ -81,6 +83,7 @@ final class AppSettings {
         OrientationLock.isLocked = defaults.bool(forKey: Keys.lockPortrait)
         audioFollowsSwipes = defaults.object(forKey: Keys.audioFollowsSwipes) as? Bool ?? true
         verticalPages = defaults.bool(forKey: Keys.verticalPages)
+        ayahSheetStyle = AyahSheetStyle(rawValue: defaults.string(forKey: Keys.ayahSheetStyle) ?? "") ?? .card
         surahBand = SurahBandStyle(rawValue: defaults.string(forKey: Keys.surahBand) ?? "") ?? .stars
         autoScrollSpeed = min(max(defaults.object(forKey: Keys.autoScrollSpeed) as? Int ?? AutoScroll.defaultSpeed,
                                   AutoScroll.minSpeed), AutoScroll.maxSpeed)
@@ -113,6 +116,7 @@ final class AppSettings {
         static let lockPortrait = "reading.lockPortrait"
         static let autoScrollSpeed = "reading.autoScrollSpeed"
         static let verticalPages = "reading.verticalPages"
+        static let ayahSheetStyle = "reading.ayahSheet"
         static let surahBand = "settings.surahBand"
     }
 }

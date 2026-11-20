@@ -2,131 +2,27 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// Bottom sheet for a long-pressed ayah: actions (play, copy, share, bookmark)
-/// and its tafsir, which pulls the sheet up to a tall reading sheet.
+/// Sheet for a long-pressed ayah, in the style chosen in Settings › Reading › Ayah long-press
+/// (the Lift style is an overlay in the reader instead; see `AyahLiftMenu`).
 struct AyahActionsSheet: View {
     let selection: AyahSelection
     let riwayah: Riwayah
+    var style: AyahSheetStyle = .card
 
     enum Tab: Hashable { case actions, tafsir }
-
-    @State private var tab: Tab = .actions
-    @State private var detent: PresentationDetent = .height(300)
-    /// The ayah shown; the tafsir's next / previous buttons move it.
-    @State private var ayah: AyahRef
-
-    init(selection: AyahSelection, riwayah: Riwayah, initialTab: Tab = .actions) {
-        self.selection = selection
-        self.riwayah = riwayah
-        _ayah = State(initialValue: selection.ayah)
-        _tab = State(initialValue: initialTab)
-        _detent = State(initialValue: initialTab == .tafsir ? .large : .height(300))
-    }
-
-    private var store: MushafStore? { Mushaf.store(for: riwayah) }
-    /// Tafsir text is keyed by Hafs ayah numbers; Warsh numbering differs, so Warsh has none yet.
-    private var offersTafsir: Bool { riwayah == .hafs }
+    var initialTab: Tab = .actions
 
     var body: some View {
-        VStack(spacing: 14) {
-            VStack(spacing: 4) {
-                Text(verbatim: "سورة \(store?.surahName(ayah.surah) ?? "")")
-                    .font(.title3.weight(.semibold))
-                Text("Ayah \(ayah.ayah)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
-            }
-            .padding(.top, 20)
-
-            if offersTafsir {
-                Picker("View", selection: $tab) {
-                    Text("Actions").tag(Tab.actions)
-                    Text("Tafsir").tag(Tab.tafsir)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-            }
-
-            switch tab {
-            case .actions:
-                AyahActionsPanel(selection: AyahSelection(page: selection.page, ayah: ayah), riwayah: riwayah)
-            case .tafsir:
-                TafsirPanel(ayah: $ayah, store: store)
-            }
+        let model = AyahModel(selection: selection, riwayah: riwayah)
+        switch style {
+        case .study: StudySheet(model: model)
+        default: AyahCardSheet(model: model, startOnTafsir: initialTab == .tafsir)
         }
-        .presentationDetents([.height(300), .medium, .large], selection: $detent)
-        .presentationDragIndicator(.visible)
-        .presentationContentInteraction(.scrolls)
-        .onChange(of: tab) { _, tab in
-            withAnimation { detent = tab == .tafsir ? .large : .height(300) }
-        }
-    }
-}
-
-/// Play, copy, share, bookmark.
-private struct AyahActionsPanel: View {
-    let selection: AyahSelection
-    let riwayah: Riwayah
-
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
-    @State private var isBookmarked = false
-    @State private var copied = false
-
-    private var store: MushafStore? { Mushaf.store(for: riwayah) }
-    private var ayah: AyahRef { selection.ayah }
-    private var text: String { AyahText.copyText(words: store?.ayahWords(ayah) ?? [], ayah: ayah, locale: locale) }
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Text(verbatim: store?.ayahWords(ayah).joined(separator: " ") ?? "")
-                .font(.title3)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .environment(\.layoutDirection, .rightToLeft)
-                .padding(.horizontal)
-
-            HStack(spacing: 12) {
-                ActionButton(title: "Play from here", systemImage: "play.fill") {
-                    Recitation.play(from: ayah, riwayah: riwayah)
-                    dismiss()
-                }
-                .disabled(Recitation.reciter(for: riwayah) == nil)
-                ActionButton(title: copied ? "Copied" : "Copy",
-                             systemImage: copied ? "checkmark" : "doc.on.doc") {
-                    UIPasteboard.general.string = text
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    withAnimation { copied = true }
-                }
-                ShareLink(item: text) {
-                    ActionLabel(title: "Share", systemImage: "square.and.arrow.up")
-                }
-                .buttonStyle(.plain)
-                ActionButton(title: isBookmarked ? "Remove bookmark" : "Bookmark",
-                             systemImage: isBookmarked ? "bookmark.fill" : "bookmark") {
-                    let bookmarks = BookmarkStore(context: modelContext)
-                    if let result = try? bookmarks.toggle(ayah, page: selection.page, riwayah: riwayah) {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        withAnimation { isBookmarked = result }
-                    }
-                }
-            }
-            .padding(.horizontal)
-            Spacer(minLength: 0)
-        }
-        .onAppear { refreshBookmark() }
-        .onChange(of: ayah) { _, _ in copied = false; refreshBookmark() }
-    }
-
-    private func refreshBookmark() {
-        isBookmarked = BookmarkStore(context: modelContext).isBookmarked(ayah, riwayah: riwayah)
     }
 }
 
 /// The tafsir of the shown ayah: book chips, the text, previous / next ayah.
-private struct TafsirPanel: View {
+struct TafsirPanel: View {
     @Binding var ayah: AyahRef
     let store: MushafStore?
 
@@ -241,6 +137,8 @@ private struct BookChips: View {
     @Binding var selected: String
 
     var body: some View {
+        // Scrolled to the chosen book, so a book far along the bar is in view.
+        ScrollViewReader { proxy in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(TafsirBook.all) { book in
@@ -257,16 +155,20 @@ private struct BookChips: View {
                             .background(isOn ? Color.primary : Color(.tertiarySystemFill), in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .id(book.id)
                 }
             }
             .padding(.horizontal)
+        }
+        .onAppear { proxy.scrollTo(selected, anchor: .center) }
+        .onChange(of: selected) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
         }
         .environment(\.layoutDirection, .rightToLeft)
     }
 }
 
 /// Shown until the book's pack is installed.
-private struct TafsirDownload: View {
+struct TafsirDownload: View {
     let book: TafsirBook
     @State private var packs = PackManager.shared
 
@@ -314,31 +216,5 @@ private struct TafsirDownload: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-    }
-}
-
-private struct ActionButton: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) { ActionLabel(title: title, systemImage: systemImage) }
-            .buttonStyle(.plain)
-    }
-}
-
-private struct ActionLabel: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: systemImage).font(.title3)
-            Text(title).font(.footnote).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
-        .contentShape(RoundedRectangle(cornerRadius: 14))
     }
 }
