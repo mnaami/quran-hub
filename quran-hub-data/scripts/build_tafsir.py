@@ -47,6 +47,9 @@ BOOKS = [
          author="إسماعيل بن عمر بن كثير", authorEn="Ibn Kathir"),
     dict(id="baghawi", book=2, split="headings", name="تفسير البغوي", nameEn="Al-Baghawi",
          author="الحسين بن مسعود البغوي", authorEn="Al-Husayn ibn Mas'ud al-Baghawi"),
+    dict(id="ukbari", book=309, dump="e3rab-book", split="headings", heading="paren",
+         name="التبيان في إعراب القرآن", nameEn="At-Tibyan fi I'rab al-Qur'an",
+         author="أبو البقاء العكبري", authorEn="Abu al-Baqa' al-'Ukbari"),
     # From QUL (Quranic Universal Library, Tarteel), via the spa5k/tafsir_api mirror.
     dict(id="qurtubi", qul="ar-tafseer-al-qurtubi", name="تفسير القرطبي", nameEn="Al-Qurtubi",
          author="محمد بن أحمد القرطبي", authorEn="Muhammad ibn Ahmad al-Qurtubi"),
@@ -87,6 +90,10 @@ LABEL = re.compile(r"[{﴿]\s*([\d٠-٩]+)(?:\s*[-–،,]\s*[\d٠-٩]+)*\s*[}﴾
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
 
+# Shown for an ayah the book does not discuss (the apps treat a missing row as "not downloaded").
+NO_TEXT = "لم يتكلم المؤلف في هذا الموضع من الكتاب على هذه الآية."
+
+
 def own_part(text: str, ayah: int) -> str:
     """Sa'di's text is cut by printed page, so a group's text can start with the end
     of the previous group and run into the next one. Each group opens with an ayah
@@ -121,10 +128,13 @@ def _loose(word: str) -> str:
 # A surah's title line: "تفسير سورة آل عمران" (Ibn Kathir), "سورة آل عمران" (Al-Baghawi).
 SURAH_TITLE = re.compile(r"(?m)^(?:" + _loose("تفسير") + r"\s+)?" + _loose("سور") + "[\u0629\u0647]")
 HEADING = re.compile(r"﴿([^﴿﴾]*)﴾")
+INTRO = re.compile(r"(?:" + "|".join(_loose(w) for w in ("قال", "قوله")) + r")\s+" + _loose("تعالى") + r"\s*:?\s*$")
+# Al-'Ukbari quotes ayahs in parentheses: قَوْلُهُ تَعَالَى: (الم (١))
+PAREN_HEADING = re.compile(r"\(((?:[^()]*\(\s*[٠-٩\d]+\s*\))+[^()]*)\)")
 AYAH_NUMBER = re.compile(r"\(\s*([٠-٩\d]+)\s*\)")
 
 
-def load_by_headings(path: Path) -> dict[tuple[int, int], str]:
+def load_by_headings(path: Path, heading: re.Pattern = HEADING) -> dict[tuple[int, int], str]:
     """For books Quranpedia maps by printed page (Ibn Kathir, Al-Baghawi): an ayah's
     pages start and end mid-discussion. Join each surah's pages in order and cut
     at the book's own ayah headings, quotes that carry ayah numbers: ﴿... (٦) ... (٧)﴾.
@@ -158,12 +168,14 @@ def load_by_headings(path: Path) -> dict[tuple[int, int], str]:
         count = AYAH_COUNTS[surah - 1]
         cuts: list[tuple[int, int, int]] = []  # (position, first ayah, last ayah)
         last = 0
-        for m in HEADING.finditer(stream):
+        for m in heading.finditer(stream):
             numbers = [int(n.translate(ARABIC_DIGITS)) for n in AYAH_NUMBER.findall(m.group(1))]
             if not numbers or not (last < numbers[0] <= min(last + 3, count)):
                 continue
             top = max(n for n in numbers if n <= count)
-            cuts.append((m.start(), numbers[0], top))
+            # an introducing "قال تعالى:" just before the quote belongs to it
+            lead = INTRO.search(stream, max(0, m.start() - 30), m.start())
+            cuts.append((lead.start() if lead else m.start(), numbers[0], top))
             last = top
         if not cuts:
             continue
@@ -175,6 +187,8 @@ def load_by_headings(path: Path) -> dict[tuple[int, int], str]:
             end = cuts[i + 1][0] if i + 1 < len(cuts) else len(stream)
             begin = 0 if i == 0 else start  # the surah's introduction goes with its first ayahs
             text = stream[begin:end].strip()
+            if heading is PAREN_HEADING:  # show the quoted ayahs like the other books: ﴿…﴾
+                text = PAREN_HEADING.sub(lambda q: f"﴿{q.group(1)}﴾", text)
             # ayahs a heading skipped belong to the group before the next heading
             stop = (cuts[i + 1][1] - 1) if i + 1 < len(cuts) else count
             for ayah in range(1 if i == 0 else first, stop + 1):
@@ -210,7 +224,7 @@ def build(book: dict, dump: Path, out: Path, version: str) -> None:
     else:
         texts = load_dump(dump)
     if book.get("split") == "headings" and "qul" not in book:
-        split = load_by_headings(dump)
+        split = load_by_headings(dump, PAREN_HEADING if book.get("heading") == "paren" else HEADING)
         # surahs where no heading was found keep Quranpedia's own (page-based) mapping
         done = {surah for surah, _ in split}
         texts = {k: v for k, v in texts.items() if k[0] not in done} | split
@@ -230,9 +244,10 @@ def build(book: dict, dump: Path, out: Path, version: str) -> None:
             last = entries[-1] if entries and entries[-1][0] == surah else None
             if text is None:
                 missing += 1
-                if last is None:
-                    continue  # nothing before it in this surah
-                last[2] = ayah
+                if last is None:  # nothing before it in this surah: say so rather than leave a gap
+                    entries.append([surah, ayah, ayah, NO_TEXT])
+                else:
+                    last[2] = ayah
             else:
                 text = own_part(text, ayah) if book.get("split") != "headings" else text
             if text is None:
@@ -274,7 +289,7 @@ def main() -> int:
         if "qul" in book:
             build(book, dumps.parent / "qul", out, version)
             continue
-        path = dumps / f"tafsir-book-{book['book']}.json.gz"
+        path = dumps / f"{book.get('dump', 'tafsir-book')}-{book['book']}.json.gz"
         if not path.exists():
             print(f"downloading {path.name}", file=sys.stderr)
             urllib.request.urlretrieve(DUMPS + path.name, path)

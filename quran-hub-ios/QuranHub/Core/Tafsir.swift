@@ -31,6 +31,11 @@ struct TafsirBook: Identifiable, Hashable {
                    author: "محمد بن أحمد القرطبي", authorEn: "Muhammad ibn Ahmad al-Qurtubi"),
         TafsirBook(id: "tabari", name: "الطبري", nameEn: "At-Tabari",
                    author: "محمد بن جرير الطبري", authorEn: "Muhammad ibn Jarir at-Tabari"),
+        // I'rab: Al-'Ukbari's book, then each word's role from the Quranic Treebank.
+        TafsirBook(id: "ukbari", name: "إعراب العكبري", nameEn: "Al-'Ukbari (i'rab)",
+                   author: "التبيان في إعراب القرآن، لأبي البقاء العكبري", authorEn: "At-Tibyan fi I'rab al-Qur'an, Abu al-Baqa' al-'Ukbari"),
+        TafsirBook(id: "words", name: "إعراب الكلمات", nameEn: "Word i'rab",
+                   author: "Quranic Treebank", authorEn: "Quranic Treebank"),
     ]
 
     static func book(_ id: String) -> TafsirBook { all.first { $0.id == id } ?? all[0] }
