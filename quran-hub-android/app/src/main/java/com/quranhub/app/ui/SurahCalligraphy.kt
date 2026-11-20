@@ -21,15 +21,18 @@ import java.util.Locale
  * until the core pack is installed. Screen readers read [name].
  */
 @Composable
-fun SurahCalligraphy(surah: Int, name: String, modifier: Modifier = Modifier, fontSize: TextUnit = 28.sp) {
+fun SurahCalligraphy(
+    surah: Int, name: String, modifier: Modifier = Modifier, fontSize: TextUnit = 28.sp,
+    color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+) {
     val context = LocalContext.current
     val revision = PackManager.get(context).revision
     val font = remember(revision) { DevPack.get(context).surahNamesTypeface?.let { FontFamily(it) } }
     if (font != null) {
-        Text(String.format(Locale.ROOT, "%03d", surah), fontFamily = font, fontSize = fontSize,
+        Text(String.format(Locale.ROOT, "%03d", surah), fontFamily = font, fontSize = fontSize, color = color,
             lineHeight = fontSize, maxLines = 1, softWrap = false,
             modifier = modifier.semantics { contentDescription = name })
     } else {
-        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = modifier)
+        Text(name, style = MaterialTheme.typography.titleMedium, color = color, maxLines = 1, modifier = modifier)
     }
 }

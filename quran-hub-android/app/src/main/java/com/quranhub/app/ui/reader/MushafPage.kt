@@ -52,6 +52,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.quranhub.app.R
 import com.quranhub.app.data.AyahRef
 import com.quranhub.app.data.DevPack
@@ -124,7 +125,7 @@ private fun TextPage(
     Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 8.dp)) {
         PageHeader(
             juz = store?.juzForPage(layout.page),
-            surahName = store?.surahForPage(layout.page)?.nameArabic,
+            surah = store?.surahForPage(layout.page),
             color = ink.copy(alpha = 0.78f),
         )
         BoxWithConstraints(Modifier.weight(1f)) {
@@ -219,14 +220,16 @@ private fun TextPage(
 
 /** Juz (right) and surah name (left) above the text, as in a printed mushaf. */
 @Composable
-private fun PageHeader(juz: Int?, surahName: String?, color: Color) {
+private fun PageHeader(juz: Int?, surah: com.quranhub.app.data.SurahInfo?, color: Color) {
     val style = MaterialTheme.typography.labelLarge
     // The page is laid out right to left whatever the UI language.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 2.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             Text(juz?.let { stringResource(R.string.juz_n, it) }.orEmpty(), style = style, color = color)
             Spacer(Modifier.weight(1f))
-            Text(surahName.orEmpty(), style = style, color = color)
+            // The surah name in the mushaf's calligraphy, like the top bar and the surah bands.
+            surah?.let { com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic, fontSize = 28.sp, color = color) }
         }
     }
 }

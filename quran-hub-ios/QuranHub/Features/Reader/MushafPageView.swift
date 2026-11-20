@@ -75,7 +75,7 @@ private struct MushafPageContent: View {
                            bookmarked: Set(bookmarks.map(\.ayahRef)),
                            onLongPressAyah: onLongPressAyah)
             .overlay(alignment: .top) {
-                PageHeader(juz: store.juz(forPage: pageNumber), surahName: store.surah(forPage: pageNumber)?.nameArabic)
+                PageHeader(juz: store.juz(forPage: pageNumber), surah: store.surah(forPage: pageNumber))
             }
         } else if mode == .text {
             MissingPageView(page: pageNumber, riwayah: riwayah)
@@ -181,14 +181,15 @@ private struct PageNumber: View {
 /// Juz (right) and surah name (left) above the text, as in a printed mushaf.
 private struct PageHeader: View {
     let juz: Int?
-    let surahName: String?
+    let surah: SurahInfo?
     @Environment(\.pageStyle) private var pageStyle
 
     var body: some View {
         HStack {
             if let juz { Text("Juz \(juz)") }
             Spacer()
-            Text(verbatim: surahName ?? "")
+            // The surah name in the mushaf's calligraphy, like the top bar and the surah bands.
+            if let surah { SurahCalligraphy(surah: surah.number, name: surah.nameArabic, size: 30) }
         }
         .font(.subheadline.weight(.medium))
         .foregroundStyle(pageStyle.inkColor.opacity(0.78))
