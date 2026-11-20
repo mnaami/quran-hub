@@ -232,6 +232,16 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     var lastTouch by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { lastTouch = System.currentTimeMillis() } }
     LaunchedEffect(state.readerChrome) { lastTouch = System.currentTimeMillis() }
+    // While a recitation plays, the bars get out of the way: 3 s after playback starts (or after
+    // the user shows them) the chrome hides and only the audio card stays. Not while scrubbing.
+    var scrubbing by remember { mutableStateOf(false) }
+    val recitingNow = RecitationController.isPlaying && RecitationController.riwayah == riwayah
+    LaunchedEffect(recitingNow, state.readerChrome, scrubbing, selection) {
+        if (recitingNow && state.readerChrome && !scrubbing && selection == null) {
+            delay(3000)
+            state.readerChrome = false
+        }
+    }
     val keepOnView = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick, state.autoScrolling && autoRunning) {
         while (true) {
@@ -358,9 +368,10 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 pack = pack,
                 riwayah = riwayah,
                 onPageChange = { scope.launch { pagerState.scrollToPage(it - 1) } },
-                onScrubbing = { scrubbing ->
+                onScrubbing = { isScrubbing ->
+                    scrubbing = isScrubbing
                     autoHide?.cancel()
-                    if (!scrubbing) autoHide = scope.launch { delay(2500); state.readerChrome = false }
+                    if (!isScrubbing) autoHide = scope.launch { delay(2500); state.readerChrome = false }
                 },
             )
             }

@@ -252,6 +252,14 @@ struct ReaderView: View {
             }
         }
         .onChange(of: page) { lastTouch = .now }
+        // While a recitation plays, the bars get out of the way: 3 s after playback starts (or
+        // after the user shows them) the chrome hides and only the audio card stays.
+        .task(id: "\(player.isPlaying && player.riwayah == settings.riwayah)\(showsChrome)\(isScrubbing)\(selection?.id ?? "")") {
+            guard player.isPlaying, player.riwayah == settings.riwayah, showsChrome, !isScrubbing, selection == nil else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(chromeAnimation) { showsChrome = false }
+        }
         .simultaneousGesture(TapGesture().onEnded { lastTouch = .now })
         // Back in the foreground (screen on again): catch up with the recitation.
         .onChange(of: scenePhase) { _, phase in if phase == .active { followRecitation(player.highlightAyah) } }
