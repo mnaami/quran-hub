@@ -222,6 +222,20 @@ private struct ReadingSettingsView: View {
             } footer: {
                 Text("The screen stays on in the reader. After 20 minutes without a touch it may sleep again, unless a recitation is playing.")
             }
+            Section("Page turning") {
+                Picker("Page turning", selection: $settings.verticalPages) {
+                    VStack(alignment: .leading) {
+                        Text("Sideways")
+                        Text("Swipe left or right, like a printed mushaf").font(.footnote).foregroundStyle(.secondary)
+                    }.tag(false)
+                    VStack(alignment: .leading) {
+                        Text("Up and down")
+                        Text("Swipe up for the next page").font(.footnote).foregroundStyle(.secondary)
+                    }.tag(true)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
             Section("Page progress style") {
                 Picker("Page progress style", selection: $settings.progressStyle) {
                     ForEach(PageProgressStyle.allCases) { Text($0.localizedName).tag($0) }

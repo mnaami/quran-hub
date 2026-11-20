@@ -63,25 +63,23 @@ struct ReaderView: View {
         // TabView builds all 604 pages' content at launch.) Pages are laid out
         // left to right in reverse order, so page 1 is on the right and the
         // mushaf pages right to left whatever the UI language.
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
-                ForEach(Array(stride(from: riwayah.pageCount, through: 1, by: -1)), id: \.self) { number in
-                    LandscapeFit {
-                        ZoomablePage(isCurrent: number == page,
-                                     onZoomChange: { zoomedPage = $0 ? number : (zoomedPage == number ? nil : zoomedPage) }) {
-                            MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
-                                           highlight: highlight(on: number),
-                                           onLongPressAyah: { ayah in select(ayah, page: number) })
-                        }
-                    }
-                        // Keep the page's last line clear of the mini player.
-                        .padding(.bottom, player.isActive && player.riwayah == riwayah ? 64 : 0)
-                        .containerRelativeFrame([.horizontal, .vertical])
-                        .id(number)
+        // Settings › Reading › Page turning: up and down stacks the pages with page 1 at the top.
+        ScrollView(settings.verticalPages ? .vertical : .horizontal) {
+            if settings.verticalPages {
+                LazyVStack(spacing: 0) {
+                    ForEach(1...riwayah.pageCount, id: \.self) { number in pagerPage(number, riwayah: riwayah) }
                 }
+                .scrollTargetLayout()
+            } else {
+                LazyHStack(spacing: 0) {
+                    ForEach(Array(stride(from: riwayah.pageCount, through: 1, by: -1)), id: \.self) { number in
+                        pagerPage(number, riwayah: riwayah)
+                    }
+                }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
         }
+        .id(settings.verticalPages)
         .scrollTargetBehavior(.paging)
         .scrollDisabled(zoomedPage != nil)
         // Rotation changes the page width: snap back onto the current page.
@@ -95,7 +93,7 @@ struct ReaderView: View {
         .scrollIndicators(.hidden)
         .scrollPosition(id: Binding(get: { page }, set: { if let new = $0 { page = new } }))
         .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { value in
-            if abs(value.translation.width) > abs(value.translation.height) { userDetached = true }
+            if (abs(value.translation.width) > abs(value.translation.height)) != settings.verticalPages { userDetached = true }
         }.onEnded { _ in
             // A drag that ended back on the playing page re-attaches once the pager rests.
             Task {
@@ -237,6 +235,21 @@ struct ReaderView: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { followRecitation(player.highlightAyah) } }
         .toolbar(showsChrome ? .visible : .hidden, for: .tabBar)
         .statusBarHidden(!showsChrome)
+    }
+
+    private func pagerPage(_ number: Int, riwayah: Riwayah) -> some View {
+        LandscapeFit {
+            ZoomablePage(isCurrent: number == page,
+                         onZoomChange: { zoomedPage = $0 ? number : (zoomedPage == number ? nil : zoomedPage) }) {
+                MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
+                               highlight: highlight(on: number),
+                               onLongPressAyah: { ayah in select(ayah, page: number) })
+            }
+        }
+            // Keep the page's last line clear of the mini player.
+            .padding(.bottom, player.isActive && player.riwayah == riwayah ? 64 : 0)
+            .containerRelativeFrame([.horizontal, .vertical])
+            .id(number)
     }
 
     private func enterAutoScroll() {

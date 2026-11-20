@@ -1909,6 +1909,56 @@
           }
         }
       }
+    },
+    "Page turning": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقليب الصفحات"
+          }
+        }
+      }
+    },
+    "Sideways": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أفقي"
+          }
+        }
+      }
+    },
+    "Swipe left or right, like a printed mushaf": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب يمينًا أو يسارًا كالمصحف المطبوع"
+          }
+        }
+      }
+    },
+    "Up and down": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمودي"
+          }
+        }
+      }
+    },
+    "Swipe up for the next page": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب للأعلى للصفحة التالية"
+          }
+        }
+      }
     }
   }
 }

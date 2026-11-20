@@ -55,6 +55,8 @@ final class AppSettings {
     var keepScreenOn: Bool { didSet { defaults.set(keepScreenOn, forKey: Keys.keepScreenOn) } }
     /// Turning the page while reciting restarts from the new page (default on).
     var audioFollowsSwipes: Bool { didSet { defaults.set(audioFollowsSwipes, forKey: Keys.audioFollowsSwipes) } }
+    /// Pages turn up and down (swipe up for the next page) instead of sideways.
+    var verticalPages: Bool { didSet { defaults.set(verticalPages, forKey: Keys.verticalPages) } }
     /// Auto-scroll reading speed, mushaf lines a minute.
     var autoScrollSpeed: Int { didSet { defaults.set(autoScrollSpeed, forKey: Keys.autoScrollSpeed) } }
     /// Last page read, per riwayah.
@@ -76,6 +78,7 @@ final class AppSettings {
         lockPortrait = defaults.bool(forKey: Keys.lockPortrait)
         OrientationLock.isLocked = defaults.bool(forKey: Keys.lockPortrait)
         audioFollowsSwipes = defaults.object(forKey: Keys.audioFollowsSwipes) as? Bool ?? true
+        verticalPages = defaults.bool(forKey: Keys.verticalPages)
         autoScrollSpeed = min(max(defaults.object(forKey: Keys.autoScrollSpeed) as? Int ?? AutoScroll.defaultSpeed,
                                   AutoScroll.minSpeed), AutoScroll.maxSpeed)
         let stored = defaults.dictionary(forKey: Keys.lastPage) as? [String: Int] ?? [:]
@@ -106,5 +109,6 @@ final class AppSettings {
         static let keepScreenOn = "reading.keepScreenOn"
         static let lockPortrait = "reading.lockPortrait"
         static let autoScrollSpeed = "reading.autoScrollSpeed"
+        static let verticalPages = "reading.verticalPages"
     }
 }
