@@ -2089,6 +2089,16 @@
           }
         }
       }
+    },
+    "Open p. %lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح ص %lld"
+          }
+        }
+      }
     }
   }
 }

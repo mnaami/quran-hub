@@ -55,6 +55,8 @@ struct ReaderView: View {
     @State private var autoPage = 1
     /// A page is pinch-zoomed: the pager doesn't turn until it zooms back out.
     @State private var zoomedPage: Int?
+    /// The quick surah index under the top bar is open.
+    @State private var quickIndex = false
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -138,10 +140,12 @@ struct ReaderView: View {
         }
         .overlay(alignment: .top) {
             if showsChrome {
-                ReaderTopBar(page: page, riwayah: riwayah, onAutoScroll: enterAutoScroll)
+                ReaderTopBar(page: page, riwayah: riwayah, onAutoScroll: enterAutoScroll,
+                             onSurahTap: { withAnimation(.easeOut(duration: 0.2)) { quickIndex = true } })
                     .transition(chromeTransition(.top))
             }
         }
+        .overlay { quickIndexOverlay }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if player.isActive && player.riwayah == riwayah {
@@ -254,12 +258,7 @@ struct ReaderView: View {
         .onChange(of: page) { lastTouch = .now }
         // While a recitation plays, the bars get out of the way: 3 s after playback starts (or
         // after the user shows them) the chrome hides and only the audio card stays.
-        .task(id: "\(player.isPlaying && player.riwayah == settings.riwayah)\(showsChrome)\(isScrubbing)\(selection?.id ?? "")") {
-            guard player.isPlaying, player.riwayah == settings.riwayah, showsChrome, !isScrubbing, selection == nil else { return }
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            withAnimation(chromeAnimation) { showsChrome = false }
-        }
+        .task(id: autoHideKey) { await hideChromeWhileReciting() }
         .simultaneousGesture(TapGesture().onEnded { lastTouch = .now })
         // Back in the foreground (screen on again): catch up with the recitation.
         .onChange(of: scenePhase) { _, phase in if phase == .active { followRecitation(player.highlightAyah) } }
@@ -280,6 +279,30 @@ struct ReaderView: View {
             .padding(.bottom, player.isActive && player.riwayah == riwayah ? 64 : 0)
             .containerRelativeFrame([.horizontal, .vertical])
             .id(number)
+    }
+
+    private var autoHideKey: String {
+        "\(player.isPlaying && player.riwayah == settings.riwayah)\(showsChrome)\(isScrubbing)\(selection?.id ?? "")\(quickIndex)"
+    }
+
+    private func hideChromeWhileReciting() async {
+        guard player.isPlaying, player.riwayah == settings.riwayah, showsChrome, !isScrubbing, selection == nil, !quickIndex else { return }
+        try? await Task.sleep(for: .seconds(3))
+        guard !Task.isCancelled else { return }
+        withAnimation(chromeAnimation) { showsChrome = false }
+    }
+
+    @ViewBuilder private var quickIndexOverlay: some View {
+        if quickIndex {
+            SurahQuickIndex(riwayah: settings.riwayah,
+                            currentSurah: Mushaf.store(for: settings.riwayah)?.surah(forPage: page)?.number ?? 1,
+                            onOpen: { target in
+                                withAnimation(.easeOut(duration: 0.2)) { quickIndex = false }
+                                page = target
+                            },
+                            onDismiss: { withAnimation(.easeOut(duration: 0.2)) { quickIndex = false } })
+                .transition(.opacity)
+        }
     }
 
     private func enterAutoScroll() {
@@ -385,6 +408,7 @@ private struct ReaderTopBar: View {
     let page: Int
     let riwayah: Riwayah
     let onAutoScroll: () -> Void
+    let onSurahTap: () -> Void
     @Environment(Router.self) private var router
     @State private var player = RecitationPlayer.shared
     @Environment(\.locale) private var locale
@@ -417,7 +441,11 @@ private struct ReaderTopBar: View {
             .frame(minWidth: 64, alignment: .leading)
             Group {
                 if let surah {
-                    SurahCalligraphy(surah: surah.number, name: surah.nameArabic, size: 36)
+                    // Tap the name for the quick surah index.
+                    Button(action: onSurahTap) {
+                        SurahCalligraphy(surah: surah.number, name: surah.nameArabic, size: 36)
+                    }
+                    .buttonStyle(.plain)
                 } else {
                     Text(riwayah.localizedName).font(.headline)
                 }
