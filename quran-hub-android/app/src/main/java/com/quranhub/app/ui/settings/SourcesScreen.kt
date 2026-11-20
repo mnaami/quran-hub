@@ -50,6 +50,8 @@ fun SourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
             Text(stringResource(R.string.tafsir_source), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CreditLine("نصوص تفسيري القرطبي والطبري من المكتبة القرآنية الشاملة (qul.tarteel.ai).", LayoutDirection.Rtl, Modifier.padding(top = 8.dp))
+            CreditLine("Al-Qurtubi and At-Tabari text from the Quranic Universal Library (qul.tarteel.ai).", LayoutDirection.Ltr, Modifier.padding(top = 4.dp))
         }
     }
 }
