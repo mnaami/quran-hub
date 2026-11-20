@@ -1869,6 +1869,46 @@
           }
         }
       }
+    },
+    "Auto-scroll": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التمرير التلقائي"
+          }
+        }
+      }
+    },
+    "Stop auto-scroll": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف التمرير التلقائي"
+          }
+        }
+      }
+    },
+    "lines/min": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سطر/دقيقة"
+          }
+        }
+      }
+    },
+    "%lld lines a minute": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld سطر في الدقيقة"
+          }
+        }
+      }
     }
   }
 }

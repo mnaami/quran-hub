@@ -48,6 +48,13 @@ struct ReaderView: View {
     @State private var isScrubbing = false
     /// Tab the ayah sheet opens on (debug hook only; long press opens the actions).
     @State private var sheetTab: AyahActionsSheet.Tab = .actions
+    /// Auto-scroll mode: the strip covers the pager, which comes back on the strip's page.
+    @State private var autoScrolling = false
+    @State private var autoRunning = false
+    @State private var autoStartPage = 1
+    @State private var autoPage = 1
+    /// A page is pinch-zoomed: the pager doesn't turn until it zooms back out.
+    @State private var zoomedPage: Int?
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -60,9 +67,12 @@ struct ReaderView: View {
             LazyHStack(spacing: 0) {
                 ForEach(Array(stride(from: riwayah.pageCount, through: 1, by: -1)), id: \.self) { number in
                     LandscapeFit {
-                        MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
-                                       highlight: highlight(on: number),
-                                       onLongPressAyah: { ayah in select(ayah, page: number) })
+                        ZoomablePage(isCurrent: number == page,
+                                     onZoomChange: { zoomedPage = $0 ? number : (zoomedPage == number ? nil : zoomedPage) }) {
+                            MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
+                                           highlight: highlight(on: number),
+                                           onLongPressAyah: { ayah in select(ayah, page: number) })
+                        }
                     }
                         // Keep the page's last line clear of the mini player.
                         .padding(.bottom, player.isActive && player.riwayah == riwayah ? 64 : 0)
@@ -73,6 +83,7 @@ struct ReaderView: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
+        .scrollDisabled(zoomedPage != nil)
         // Rotation changes the page width: snap back onto the current page.
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
             let current = page
@@ -109,9 +120,26 @@ struct ReaderView: View {
             guard Date.now.timeIntervalSince(lastLongPress) > 2 else { return }
             withAnimation(chromeAnimation) { showsChrome.toggle() }
         }
+        .overlay {
+            if autoScrolling {
+                AutoScrollReaderView(
+                    startPage: autoStartPage, riwayah: riwayah, running: $autoRunning,
+                    held: selection != nil,
+                    bottomInset: player.isActive && player.riwayah == riwayah ? 72 : 0,
+                    highlight: { number in
+                        if let selection, selection.page == number { return selection.ayah }
+                        return player.riwayah == riwayah ? player.highlightAyah : nil
+                    },
+                    onPageInView: { autoPage = $0; settings.lastPage[riwayah] = $0 },
+                    onLongPressAyah: { number, ayah in selection = AyahSelection(page: number, ayah: ayah) },
+                    onClose: exitAutoScroll)
+                .background(pageStyle.background)
+                .transition(.opacity)
+            }
+        }
         .overlay(alignment: .top) {
             if showsChrome {
-                ReaderTopBar(page: page, riwayah: riwayah)
+                ReaderTopBar(page: page, riwayah: riwayah, onAutoScroll: enterAutoScroll)
                     .transition(chromeTransition(.top))
             }
         }
@@ -158,6 +186,8 @@ struct ReaderView: View {
             followRecitation(player.highlightAyah)
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.showChrome") { showsChrome = true }
+            // -debug.autoScroll YES starts auto-scroll on the page shown.
+            if UserDefaults.standard.bool(forKey: "debug.autoScroll") { enterAutoScroll() }
             let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
             if preview > 0 { debugScrubPreview = preview }
             // -debug.tafsir 2:255 opens that ayah's tafsir.
@@ -193,9 +223,9 @@ struct ReaderView: View {
             lastTouch = .now
             followRecitation(player.highlightAyah)
         }
-        .onDisappear { isVisible = false; updateKeepAwake() }
+        .onDisappear { isVisible = false; if autoScrolling { exitAutoScroll() }; updateKeepAwake() }
         // Keep the screen on while reading (Settings › Reading); re-checked every 30 s for the idle limit.
-        .task(id: "\(isVisible)\(scenePhase)\(settings.keepScreenOn)\(player.isPlaying)") {
+        .task(id: "\(isVisible)\(scenePhase)\(settings.keepScreenOn)\(player.isPlaying)\(autoScrolling && autoRunning)") {
             while !Task.isCancelled {
                 updateKeepAwake()
                 try? await Task.sleep(for: .seconds(30))
@@ -209,11 +239,25 @@ struct ReaderView: View {
         .statusBarHidden(!showsChrome)
     }
 
-    /// Follow the recitation: turn to the page of the ayah being recited.
+    private func enterAutoScroll() {
+        autoStartPage = page
+        autoPage = page
+        autoRunning = true
+        withAnimation(chromeAnimation) { showsChrome = false }
+        withAnimation(.easeInOut(duration: 0.2)) { autoScrolling = true }
+    }
+
+    private func exitAutoScroll() {
+        autoRunning = false
+        autoTurnTarget = autoPage // coming back is not a page turn for the recitation
+        page = autoPage
+        withAnimation(.easeInOut(duration: 0.2)) { autoScrolling = false }
+    }
+
     private func updateKeepAwake() {
         UIApplication.shared.isIdleTimerDisabled = KeepAwake.shouldKeepAwake(
             enabled: settings.keepScreenOn, readerVisible: isVisible, foreground: scenePhase == .active,
-            audioPlaying: player.isPlaying, idleFor: Date.now.timeIntervalSince(lastTouch))
+            audioPlaying: player.isPlaying || (autoScrolling && autoRunning), idleFor: Date.now.timeIntervalSince(lastTouch))
     }
 
     /// Unless the user dragged elsewhere: a user who swiped away is never pulled back.
@@ -297,6 +341,7 @@ struct AyahSelection: Identifiable, Hashable {
 private struct ReaderTopBar: View {
     let page: Int
     let riwayah: Riwayah
+    let onAutoScroll: () -> Void
     @Environment(Router.self) private var router
     @State private var player = RecitationPlayer.shared
 
@@ -333,6 +378,11 @@ private struct ReaderTopBar: View {
             }
             .padding(.leading, 8)
             .accessibilityLabel(Text(playing ? "Pause" : "Play"))
+            Button(action: onAutoScroll) {
+                Image(systemName: "chevron.up.2").font(.body.weight(.medium))
+            }
+            .padding(.leading, 8)
+            .accessibilityLabel(Text("Auto-scroll"))
             Button { router.showsSearch = true } label: {
                 Image(systemName: "magnifyingglass").font(.body.weight(.medium))
             }
