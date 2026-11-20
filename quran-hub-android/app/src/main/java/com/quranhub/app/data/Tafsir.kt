@@ -20,6 +20,10 @@ data class TafsirBook(val id: String, val name: String, val nameEn: String, val 
             TafsirBook("ibnkathir", "ابن كثير", "Ibn Kathir", "إسماعيل بن عمر بن كثير", "Ibn Kathir"),
             TafsirBook("qurtubi", "القرطبي", "Al-Qurtubi", "محمد بن أحمد القرطبي", "Muhammad ibn Ahmad al-Qurtubi"),
             TafsirBook("tabari", "الطبري", "At-Tabari", "محمد بن جرير الطبري", "Muhammad ibn Jarir at-Tabari"),
+            // I'rab: Al-'Ukbari's book, then each word's role from the Quranic Treebank.
+            TafsirBook("ukbari", "إعراب العكبري", "Al-'Ukbari (i'rab)", "التبيان في إعراب القرآن، لأبي البقاء العكبري",
+                "At-Tibyan fi I'rab al-Qur'an, Abu al-Baqa' al-'Ukbari"),
+            TafsirBook("words", "إعراب الكلمات", "Word i'rab", "Quranic Treebank", "Quranic Treebank"),
         )
 
         fun book(id: String?) = all.firstOrNull { it.id == id } ?: all[0]
