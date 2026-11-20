@@ -227,4 +227,5 @@
     <string name="ayah_sheet_study_sub">تفتح على التفسير، واسحب للتنقل بين الآيات</string>
     <string name="ayah_sheet_lift">قائمة بجانب الآية</string>
     <string name="ayah_sheet_lift_sub">قائمة صغيرة بجانب الآية، والتفسير يفتح وحده</string>
+    <string name="open_page">افتح ص %1$s</string>
 </resources>

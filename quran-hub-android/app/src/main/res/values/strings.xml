@@ -211,4 +211,5 @@
     <string name="ayah_sheet_study_sub">Opens on the tafsir; swipe between ayahs</string>
     <string name="ayah_sheet_lift">Inline menu</string>
     <string name="ayah_sheet_lift_sub">A small menu beside the ayah; the tafsir opens on its own</string>
+    <string name="open_page">Open p. %1$s</string>
 </resources>

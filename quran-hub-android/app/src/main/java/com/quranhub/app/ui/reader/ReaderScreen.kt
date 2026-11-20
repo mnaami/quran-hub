@@ -32,6 +32,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
@@ -75,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -235,9 +237,11 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     // While a recitation plays, the bars get out of the way: 3 s after playback starts (or after
     // the user shows them) the chrome hides and only the audio card stays. Not while scrubbing.
     var scrubbing by remember { mutableStateOf(false) }
+    /** The quick surah index under the top bar is open. */
+    var quickIndex by remember { mutableStateOf(false) }
     val recitingNow = RecitationController.isPlaying && RecitationController.riwayah == riwayah
-    LaunchedEffect(recitingNow, state.readerChrome, scrubbing, selection) {
-        if (recitingNow && state.readerChrome && !scrubbing && selection == null) {
+    LaunchedEffect(recitingNow, state.readerChrome, scrubbing, selection, quickIndex) {
+        if (recitingNow && state.readerChrome && !scrubbing && selection == null && !quickIndex) {
             delay(3000)
             state.readerChrome = false
         }
@@ -336,6 +340,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1),
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
                 onAutoScroll = ::enterAutoScroll,
+                onSurahTap = { quickIndex = true },
                 playing = RecitationController.isPlaying && reciting,
                 onPlay = {
                     if (RecitationController.isActive && RecitationController.riwayah == riwayah) RecitationController.togglePlayPause()
@@ -378,6 +383,14 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
         }
 
+    AnimatedVisibility(quickIndex && store != null, enter = fadeIn(), exit = fadeOut()) {
+        store?.let { s ->
+            SurahQuickIndex(s, pack, riwayah, s.surahForPage(pagerState.currentPage + 1)?.number ?: 1,
+                onOpen = { page -> quickIndex = false; scope.launch { pagerState.scrollToPage(page - 1) } },
+                onDismiss = { quickIndex = false })
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = quickIndex) { quickIndex = false }
     LaunchedEffect(store) {
         val tafsir = debugTafsir
         val ayah = tafsir ?: debugAyah ?: return@LaunchedEffect
@@ -396,7 +409,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 }
 
 @Composable
-private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
+private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, onSurahTap: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
@@ -421,8 +434,13 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
+            // Tap the name for the quick surah index.
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                surah?.let { com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic, fontSize = 36.sp) }
+                surah?.let {
+                    com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic,
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onSurahTap).padding(horizontal = 8.dp),
+                        fontSize = 36.sp)
+                }
             }
             androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
