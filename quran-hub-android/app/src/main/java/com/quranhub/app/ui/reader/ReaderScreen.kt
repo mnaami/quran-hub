@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.quranhub.app.AppState
 import com.quranhub.app.R
 import com.quranhub.app.data.AyahRef
@@ -303,7 +304,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             exit = ChromeMotion.exit(toTop = true),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1)?.nameArabic,
+            TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1),
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
                 onAutoScroll = ::enterAutoScroll,
                 playing = RecitationController.isPlaying && reciting,
@@ -363,7 +364,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 }
 
 @Composable
-private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
+private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
@@ -373,16 +374,23 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Uni
             .padding(horizontal = 12.dp, vertical = 6.dp).widthIn(max = 640.dp).fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp).height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(surahName.orEmpty(), style = MaterialTheme.typography.titleMedium)
+            // Juz (and the English name in the English UI) at the start, the surah name in the
+            // mushaf's calligraphy in the middle, actions at the end.
+            Column(Modifier.widthIn(min = 64.dp)) {
+                if (surah != null && !com.quranhub.app.ui.isArabicUi()) {
+                    Text(surah.nameSimple, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                }
+                juz?.let {
+                    Text(stringResource(R.string.juz_n, it), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
             }
-            Spacer(Modifier.weight(1f))
-            juz?.let {
-                Text(stringResource(R.string.juz_n, it), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                surah?.let { com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic, fontSize = 36.sp) }
             }
             androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,

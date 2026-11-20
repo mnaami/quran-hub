@@ -186,7 +186,8 @@ private fun TextPage(
                     when (row) {
                         is PageGeometry.Row.SurahHeader -> drawSurahHeader(
                             measurer, density, row.surah, store?.surahName(row.surah).orEmpty(), namesFont,
-                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, pageStyle.ornament, secondary,
+                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, pageStyle.ornament,
+                            pageStyle.headerFrame, pageStyle.headerRose, pageStyle.background,
                             packFont?.let { it to packGlyph.glyph }, glyphStroke.width,
                         )
                         PageGeometry.Row.Basmalah -> if (packGlyph != null && packFont != null) {
@@ -246,28 +247,18 @@ private fun DrawScope.drawMarkerFill(paint: Paint, glyph: String, originX: Float
 private fun DrawScope.drawSurahHeader(
     measurer: TextMeasurer, density: Density, surah: Int, name: String, namesFont: FontFamily?,
     left: Float, width: Float, midY: Float, rowHeight: Float, fontSize: Float,
-    ink: Color, accent: Color, secondary: Color,
+    ink: Color, fill: Color, frame: Color, rose: Color, paper: Color,
     packGlyph: Pair<android.graphics.Typeface, String>? = null, strokeWidth: Float = 0f,
 ) {
     val h = minOf(rowHeight * 0.92f, fontSize * 1.6f)
-    val top = midY - h / 2
-    drawRoundRect(accent, Offset(left, top), Size(width, h), CornerRadius(h / 2))
-    drawRoundRect(secondary.copy(alpha = 0.7f), Offset(left, top), Size(width, h), CornerRadius(h / 2), style = Stroke(2.4f))
-    drawRoundRect(secondary.copy(alpha = 0.45f), Offset(left + 10f, top + 8f), Size(width - 20f, h - 16f),
-        CornerRadius((h - 16f) / 2), style = Stroke(1.2f))
-    for (x in listOf(left + h * 0.55f, left + width - h * 0.55f)) {
-        val d = h * 0.16f
-        drawPath(Path().apply {
-            moveTo(x, midY - d); lineTo(x + d, midY); lineTo(x, midY + d); lineTo(x - d, midY); close()
-        }, secondary.copy(alpha = 0.6f))
-    }
+    val cartoucheWidth = SurahBand.draw(this, left, width, midY, h, fill, frame, rose, paper)
     if (packGlyph != null) {
-        drawLineGlyph(packGlyph.first, packGlyph.second, left + width / 2, midY, h * 0.78f, width * 0.55f, ink, strokeWidth)
+        drawLineGlyph(packGlyph.first, packGlyph.second, left + width / 2, midY, h * 0.78f, cartoucheWidth * 0.86f, ink, strokeWidth)
         return
     }
     val text = if (namesFont != null) {
         measurer.measure(String.format(java.util.Locale.ROOT, "%03d", surah),
-            TextStyle(fontFamily = namesFont, fontSize = with(density) { minOf(h * 1.25f, width * 0.22f).toSp() }))
+            TextStyle(fontFamily = namesFont, fontSize = with(density) { minOf(h * 1.0f, cartoucheWidth * 0.36f).toSp() }))
     } else {
         measurer.measure("سورة $name", TextStyle(fontSize = with(density) { (h * 0.45f).toSp() },
             fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Rtl))

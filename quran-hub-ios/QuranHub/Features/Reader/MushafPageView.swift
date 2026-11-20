@@ -362,29 +362,16 @@ private struct MushafTextPage: View {
                                  fontSize: CGFloat, context: inout GraphicsContext) {
         let height = min(rect.height * 0.92, fontSize * 1.6)
         let frame = CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width, height: height)
-        let ornament = SurahHeaderFrame()
-        context.fill(ornament.path(in: frame), with: .color(pageStyle.ornament))
-        context.stroke(ornament.path(in: frame), with: .color(pageStyle.secondary.opacity(0.7)), lineWidth: 1.2)
-        context.stroke(ornament.path(in: frame.insetBy(dx: 5, dy: 4)), with: .color(pageStyle.secondary.opacity(0.45)), lineWidth: 0.6)
-        for x in [frame.minX + height * 0.55, frame.maxX - height * 0.55] {
-            let d = height * 0.16
-            var diamond = Path()
-            diamond.move(to: CGPoint(x: x, y: frame.midY - d))
-            diamond.addLine(to: CGPoint(x: x + d, y: frame.midY))
-            diamond.addLine(to: CGPoint(x: x, y: frame.midY + d))
-            diamond.addLine(to: CGPoint(x: x - d, y: frame.midY))
-            diamond.closeSubpath()
-            context.fill(diamond, with: .color(pageStyle.secondary.opacity(0.6)))
-        }
+        let cartoucheWidth = SurahBand.draw(in: frame, style: pageStyle, context: &context)
 
         if let glyph {
-            drawLineGlyph(glyph, in: frame, height: height * 0.78, maxWidth: frame.width * 0.55, context: &context)
+            drawLineGlyph(glyph, in: frame, height: height * 0.78, maxWidth: cartoucheWidth * 0.86, context: &context)
             return
         }
         let label: Text
         if let nameFont = PageFontLoader.surahNamesFont() {
             // The name ligature is short and wide, so it needs a large point size.
-            let size = min(height * 1.25, frame.width * 0.22)
+            let size = min(height * 1.0, cartoucheWidth * 0.36)
             label = Text(verbatim: String(format: "%03d", surah))
                 .font(.custom(nameFont, fixedSize: size))
         } else {
@@ -451,23 +438,6 @@ private struct LongPressCatcher: UIViewRepresentable {
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-    }
-}
-
-/// Rounded frame with pointed ends, used around surah names.
-private struct SurahHeaderFrame: Shape {
-    func path(in rect: CGRect) -> Path {
-        let point = rect.height * 0.35
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX + point, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - point, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.midY), control: CGPoint(x: rect.maxX - point * 0.15, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX - point, y: rect.maxY), control: CGPoint(x: rect.maxX - point * 0.15, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX + point, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.midY), control: CGPoint(x: rect.minX + point * 0.15, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + point, y: rect.minY), control: CGPoint(x: rect.minX + point * 0.15, y: rect.minY))
-        path.closeSubpath()
-        return path
     }
 }
 

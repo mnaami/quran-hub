@@ -37,6 +37,10 @@ data class PageStyle(
      */
     val glyphStroke: Float get() = if (isDark) DARK_GLYPH_STROKE else LIGHT_GLYPH_STROKE
 
+    /** Surah header band: frame lines (green) and the small star rosettes (rose). */
+    val headerFrame: Color get() = if (isDark) Color(0xFF6FBF9C) else Color(0xFF1E6B52)
+    val headerRose: Color get() = if (isDark) Color(0xFFD9909E).copy(alpha = 0.75f) else Color(0xFFC46E80)
+
     /** Soft fill inside the ayah-number markers, so ayah ends stand out like a printed mushaf. */
     val markerFill: Color get() = highlight.copy(alpha = if (isDark) 0.30f else 0.32f)
 

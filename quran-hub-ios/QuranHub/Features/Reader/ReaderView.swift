@@ -344,6 +344,7 @@ private struct ReaderTopBar: View {
     let onAutoScroll: () -> Void
     @Environment(Router.self) private var router
     @State private var player = RecitationPlayer.shared
+    @Environment(\.locale) private var locale
 
     private var playing: Bool { player.isPlaying && player.riwayah == riwayah }
 
@@ -358,20 +359,27 @@ private struct ReaderTopBar: View {
 
     var body: some View {
         let store = Mushaf.store(for: riwayah)
+        let surah = store?.surah(forPage: page)
         HStack {
-            if let surah = store?.surah(forPage: page) {
-                Text(verbatim: surah.nameArabic)
-                    .font(.headline)
-                    .environment(\.layoutDirection, .rightToLeft)
-            } else {
-                Text(riwayah.localizedName).font(.headline)
+            // Juz (and the English name in the English UI) at the start, the surah name in the
+            // mushaf's calligraphy in the middle, actions at the end.
+            VStack(alignment: .leading, spacing: 0) {
+                if let surah, !locale.isArabicUI {
+                    Text(verbatim: surah.nameSimple).font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
+                if let juz = store?.juz(forPage: page) {
+                    Text("Juz \(juz)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
-            Spacer()
-            if let juz = store?.juz(forPage: page) {
-                Text("Juz \(juz)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            .frame(minWidth: 64, alignment: .leading)
+            Group {
+                if let surah {
+                    SurahCalligraphy(surah: surah.number, name: surah.nameArabic, size: 36)
+                } else {
+                    Text(riwayah.localizedName).font(.headline)
+                }
             }
+            .frame(maxWidth: .infinity)
             Button { playOrPause(store: store) } label: {
                 Image(systemName: playing ? "pause.fill" : "play.fill").font(.body.weight(.medium))
                     .contentTransition(.symbolEffect(.replace))

@@ -46,6 +46,10 @@ struct PageStyle: Equatable {
     /// mushaf. Dark pages use less, since light-on-dark text already looks heavier.
     var glyphStroke: CGFloat { isDark ? 0.018 : 0.035 }
 
+    /// Surah header band: frame lines (green) and the small star rosettes (rose).
+    var headerFrame: Color { isDark ? Color(red: 0.435, green: 0.749, blue: 0.612) : Color(red: 0.118, green: 0.420, blue: 0.322) }
+    var headerRose: Color { isDark ? Color(red: 0.851, green: 0.565, blue: 0.620).opacity(0.75) : Color(red: 0.769, green: 0.431, blue: 0.502) }
+
     /// Soft fill inside the ayah-number markers, so ayah ends stand out like a printed mushaf.
     var markerFill: CGColor { UIColor(highlight).withAlphaComponent(isDark ? 0.30 : 0.32).cgColor }
 
