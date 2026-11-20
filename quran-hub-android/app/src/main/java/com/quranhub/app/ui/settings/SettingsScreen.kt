@@ -226,6 +226,44 @@ private fun AppearancePage(state: AppState) {
     }
     Header(R.string.settings_paper)
     Group { Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) { PageThemeSwatches(state.pageTheme, state::updatePageTheme) } }
+    Header(R.string.surah_headers)
+    Group {
+        com.quranhub.app.ui.reader.SurahBandStyle.entries.forEachIndexed { i, style ->
+            if (i > 0) Separator(16.dp)
+            SurahBandOption(style, selected = state.surahBand == style) { state.updateSurahBand(style) }
+        }
+    }
+}
+
+/** One surah-header style, drawn as it looks on the page (Al-Fatihah) in the current paper colours. */
+@Composable
+private fun SurahBandOption(style: com.quranhub.app.ui.reader.SurahBandStyle, selected: Boolean, onSelect: () -> Unit) {
+    val page = com.quranhub.app.ui.theme.LocalPageStyle.current
+    val colors = groupedColors()
+    val label = stringResource(when (style) {
+        com.quranhub.app.ui.reader.SurahBandStyle.Stars -> R.string.surah_band_stars
+        com.quranhub.app.ui.reader.SurahBandStyle.Lattice -> R.string.surah_band_lattice
+        com.quranhub.app.ui.reader.SurahBandStyle.Simple -> R.string.surah_band_simple
+    })
+    Row(
+        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Box(Modifier.fillMaxWidth().height(56.dp).background(page.background, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+                    com.quranhub.app.ui.reader.SurahBand.draw(this, style, 0f, size.width, size.height / 2, size.height, page)
+                }
+                com.quranhub.app.ui.SurahCalligraphy(1, "الفاتحة", fontSize = 30.sp, color = page.ink)
+            }
+            Text(label, fontSize = 15.sp, color = colors.secondary, modifier = Modifier.padding(top = 6.dp))
+        }
+        Box(Modifier.padding(start = 12.dp).size(22.dp)) {
+            if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
+        }
+    }
 }
 
 @Composable
@@ -236,6 +274,21 @@ private fun ReadingPage(state: AppState) {
         SwitchRow(R.string.lock_portrait, state.lockPortrait, state::updateLockPortrait)
     }
     Footer(stringResource(R.string.keep_screen_on_footer))
+    Header(R.string.page_turning)
+    Group {
+        ChoiceRows(listOf(
+            Triple(false, stringResource(R.string.page_turning_sideways), stringResource(R.string.page_turning_sideways_sub)),
+            Triple(true, stringResource(R.string.page_turning_vertical), stringResource(R.string.page_turning_vertical_sub)),
+        ), state.verticalPages, state::updateVerticalPages)
+    }
+    Header(R.string.ayah_sheet)
+    Group {
+        ChoiceRows(listOf(
+            Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Card, stringResource(R.string.ayah_sheet_card), stringResource(R.string.ayah_sheet_card_sub)),
+            Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Study, stringResource(R.string.ayah_sheet_study), stringResource(R.string.ayah_sheet_study_sub)),
+            Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Lift, stringResource(R.string.ayah_sheet_lift), stringResource(R.string.ayah_sheet_lift_sub)),
+        ), state.ayahSheetStyle, state::updateAyahSheetStyle)
+    }
     Header(R.string.page_progress_style)
     Group {
         ChoiceRows(listOf(

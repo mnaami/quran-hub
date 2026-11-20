@@ -34,6 +34,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -84,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.quranhub.app.AppState
 import com.quranhub.app.R
 import com.quranhub.app.data.AyahRef
@@ -97,10 +100,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private data class AyahSelection(val page: Int, val ayah: AyahRef)
+/** A long-pressed ayah; [anchorY] is where the finger was, in the reader's pixels (for the Lift menu). */
+private data class AyahSelection(val page: Int, val ayah: AyahRef, val anchorY: Float = Float.NaN)
 
 /** Debug: `--es debug.tafsir 2:3` (set by MainActivity) opens that ayah's tafsir once. */
 var debugTafsir: AyahRef? = null
+
+/** Debug: `--es debug.ayah 2:148` long-presses that ayah once (opens its ayah sheet). */
+var debugAyah: AyahRef? = null
 
 /**
  * Full-screen mushaf reader. Pages turn right to left like a printed mushaf
@@ -131,6 +138,25 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { state.pageShown(riwayah, it + 1) }
     }
+    // Auto-scroll: the strip opens on the pager's page and the pager comes back on the strip's.
+    var autoStartPage by remember { mutableIntStateOf(1) }
+    var autoPage by remember { mutableIntStateOf(1) }
+    var autoRunning by remember { mutableStateOf(false) }
+    fun enterAutoScroll() {
+        autoStartPage = pagerState.currentPage + 1
+        autoPage = autoStartPage
+        autoRunning = true
+        state.readerChrome = false
+        state.autoScrolling = true
+    }
+    fun exitAutoScroll() {
+        state.autoScrolling = false
+        autoRunning = false
+        scope.launch { pagerState.scrollToPage(autoPage - 1) }
+    }
+    androidx.activity.compose.BackHandler(enabled = state.autoScrolling) { exitAutoScroll() }
+    // Leaving the reader (another tab) ends auto-scroll.
+    DisposableEffect(Unit) { onDispose { state.autoScrolling = false } }
     LaunchedEffect(state.pageRequest?.id) {
         val request = state.pageRequest ?: return@LaunchedEffect
         pagerState.scrollToPage(request.page - 1)
@@ -207,11 +233,11 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { lastTouch = System.currentTimeMillis() } }
     LaunchedEffect(state.readerChrome) { lastTouch = System.currentTimeMillis() }
     val keepOnView = androidx.compose.ui.platform.LocalView.current
-    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick) {
+    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick, state.autoScrolling && autoRunning) {
         while (true) {
             keepOnView.keepScreenOn = KeepAwake.shouldKeepAwake(
                 state.keepScreenOn, readerVisible = true, foreground = true,
-                audioPlaying = RecitationController.isPlaying, idleMs = System.currentTimeMillis() - lastTouch,
+                audioPlaying = RecitationController.isPlaying || (state.autoScrolling && autoRunning), idleMs = System.currentTimeMillis() - lastTouch,
             )
             delay(30_000)
         }
@@ -235,38 +261,71 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 
     // Theme changes crossfade the paper.
     val paper by androidx.compose.animation.animateColorAsState(LocalPaperColor.current, label = "paper")
-    Box(Modifier.fillMaxSize().background(paper)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            HorizontalPager(
-                state = pagerState,
-                reverseLayout = true,
-                beyondViewportPageCount = 1,
-                key = { it },
-                modifier = Modifier.fillMaxSize(),
-            ) { index ->
+    // Where the last touch went down, so the Lift ayah menu can sit beside the pressed ayah.
+    val pressY = remember { floatArrayOf(Float.NaN) }
+    Box(Modifier.fillMaxSize().background(paper).pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                    event.changes.firstOrNull()?.let { pressY[0] = it.position.y }
+                }
+            }
+        }
+    }) {
+        if (state.autoScrolling) {
+            AutoScrollReader(
+                startPage = autoStartPage, riwayah = riwayah, pack = pack,
+                speed = state.autoScrollSpeed, running = autoRunning, held = selection != null,
+                bottomInset = bottomInset + if (reciting) 72.dp else 0.dp,
+                highlight = { page -> selection?.takeIf { it.page == page }?.ayah ?: playing },
+                bookmarked = { bookmarkedByPage[it].orEmpty() },
+                onRunningChange = { autoRunning = it; lastTouch = System.currentTimeMillis() },
+                onSpeedChange = state::updateAutoScrollSpeed,
+                onPageInView = { autoPage = it; state.pageShown(riwayah, it) },
+                onLongPressAyah = { page, ayah -> selection = AyahSelection(page, ayah, pressY[0]) },
+                onClose = ::exitAutoScroll,
+            )
+        } else CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            // Settings › Reading › Page turning: sideways (page 1 on the right, like a printed
+            // mushaf) or up and down (page 1 at the top, swipe up for the next).
+            val pageContent: @Composable androidx.compose.foundation.pager.PagerScope.(Int) -> Unit = { index ->
                 val page = index + 1
                 val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah ?: playing
                 // Keep the page's last line clear of the mini player. In landscape the page is
                 // fit to the width and scrolls vertically, so the whole line width stays readable.
+                // Pinch zooms this page; it zooms back out once another page is shown.
+                val zoom = remember { ZoomState() }
+                LaunchedEffect(pagerState.settledPage) { if (pagerState.settledPage != index) zoom.reset() }
                 LandscapeFit(Modifier.fillMaxSize().padding(bottom = if (reciting) 72.dp else 0.dp)) {
-                    MushafPage(
-                        page = page, riwayah = riwayah, pack = pack, highlight = highlight,
-                        bookmarked = bookmarkedByPage[page].orEmpty(),
-                        onTap = { state.readerChrome = !state.readerChrome },
-                        onLongPressAyah = { selection = AyahSelection(page, it) },
-                    )
+                    Box(Modifier.fillMaxSize().pinchZoom(zoom, panVertically = true).zoomed(zoom)) {
+                        MushafPage(
+                            page = page, riwayah = riwayah, pack = pack, highlight = highlight,
+                            bookmarked = bookmarkedByPage[page].orEmpty(),
+                            onTap = { state.readerChrome = !state.readerChrome },
+                            onLongPressAyah = { selection = AyahSelection(page, it, pressY[0]) },
+                        )
+                    }
                 }
             }
+            if (state.verticalPages) androidx.compose.foundation.pager.VerticalPager(
+                state = pagerState, beyondViewportPageCount = 1, key = { it }, modifier = Modifier.fillMaxSize(),
+                pageContent = pageContent,
+            ) else HorizontalPager(
+                state = pagerState, reverseLayout = true, beyondViewportPageCount = 1, key = { it },
+                modifier = Modifier.fillMaxSize(), pageContent = pageContent,
+            )
         }
 
         AnimatedVisibility(
-            visible = state.readerChrome,
+            visible = state.readerChrome && !state.autoScrolling,
             enter = ChromeMotion.enter(fromTop = true),
             exit = ChromeMotion.exit(toTop = true),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1)?.nameArabic,
+            TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1),
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
+                onAutoScroll = ::enterAutoScroll,
                 playing = RecitationController.isPlaying && reciting,
                 onPlay = {
                     if (RecitationController.isActive && RecitationController.riwayah == riwayah) RecitationController.togglePlayPause()
@@ -286,7 +345,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             MiniPlayer(store, Modifier.padding(bottom = 8.dp))
         }
         AnimatedVisibility(
-            visible = state.readerChrome,
+            visible = state.readerChrome && !state.autoScrolling,
             enter = ChromeMotion.enter(fromTop = false),
             exit = ChromeMotion.exit(toTop = false),
         ) {
@@ -307,24 +366,26 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             }
         }
         }
-    }
 
     LaunchedEffect(store) {
-        val ayah = debugTafsir ?: return@LaunchedEffect
+        val tafsir = debugTafsir
+        val ayah = tafsir ?: debugAyah ?: return@LaunchedEffect
         val page = store?.pageOf(ayah) ?: return@LaunchedEffect
         debugTafsir = null
+        debugAyah = null
         pagerState.scrollToPage(page - 1)
-        sheetOpensTafsir = true
+        sheetOpensTafsir = tafsir != null
         selection = AyahSelection(page, ayah)
     }
     selection?.let { sel ->
-        AyahSheet(sel, riwayah, pack, startOnTafsir = sheetOpensTafsir,
+        AyahSheet(sel, riwayah, pack, state.ayahSheetStyle, startOnTafsir = sheetOpensTafsir,
             onDismiss = { selection = null; sheetOpensTafsir = false })
+    }
     }
 }
 
 @Composable
-private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
+private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
@@ -334,20 +395,30 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Uni
             .padding(horizontal = 12.dp, vertical = 6.dp).widthIn(max = 640.dp).fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp).height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(surahName.orEmpty(), style = MaterialTheme.typography.titleMedium)
+            // Juz (and the English name in the English UI) at the start, the surah name in the
+            // mushaf's calligraphy in the middle, actions at the end.
+            Column(Modifier.widthIn(min = 64.dp)) {
+                if (surah != null && !com.quranhub.app.ui.isArabicUi()) {
+                    Text(surah.nameSimple, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                }
+                juz?.let {
+                    Text(stringResource(R.string.juz_n, it), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
             }
-            Spacer(Modifier.weight(1f))
-            juz?.let {
-                Text(stringResource(R.string.juz_n, it), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                surah?.let { com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic, fontSize = 36.sp) }
             }
             androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     stringResource(if (playing) R.string.pause else R.string.play))
+            }
+            androidx.compose.material3.IconButton(onClick = onAutoScroll, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
+                Icon(Icons.Outlined.KeyboardDoubleArrowUp, stringResource(R.string.auto_scroll))
             }
             androidx.compose.material3.IconButton(onClick = onSearch, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(androidx.compose.material.icons.Icons.Outlined.Search, stringResource(R.string.search))
@@ -356,101 +427,14 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Uni
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The sheet for a long-pressed ayah, in the style chosen in Settings › Reading › Ayah long-press. */
 @Composable
-private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack, startOnTafsir: Boolean, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
-    val store = pack.store(riwayah)
-    // The shown ayah: the tafsir's next / previous buttons move it.
-    var ayah by remember { mutableStateOf(selection.ayah) }
-    // Tafsir text uses Hafs ayah numbers; Warsh numbering differs, so Warsh has none yet.
-    val offersTafsir = riwayah == Riwayah.Hafs
-    var onTafsir by remember { mutableStateOf(startOnTafsir && offersTafsir) }
-    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = onTafsir)
-    val scope = rememberCoroutineScope()
-    val words = remember(ayah, riwayah) { store?.ayahWords(ayah).orEmpty() }
-    val text = AyahText.copyText(words, ayah, androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
-    var isBookmarked by remember(ayah) { mutableStateOf(pack.bookmarks.isBookmarked(ayah, riwayah)) }
-    var copied by remember(ayah) { mutableStateOf(false) }
-    val shareTitle = stringResource(R.string.share)
-
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)
-                .then(if (onTafsir) Modifier.fillMaxHeight(0.92f) else Modifier),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text("سورة ${store?.surahName(ayah.surah).orEmpty()}", style = MaterialTheme.typography.titleLarge)
-            }
-            Text(stringResource(R.string.ayah_n, ayah.ayah), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (offersTafsir) {
-                androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(false to R.string.actions, true to R.string.tafsir).forEachIndexed { i, (tafsir, label) ->
-                        SegmentedButton(
-                            selected = onTafsir == tafsir,
-                            onClick = {
-                                onTafsir = tafsir
-                                if (tafsir) scope.launch { sheetState.expand() }
-                            },
-                            shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2),
-                            icon = {},
-                        ) { Text(stringResource(label)) }
-                    }
-                }
-            }
-            if (onTafsir) {
-                TafsirPanel(ayah, store, onAyahChange = { ayah = it }, modifier = Modifier.weight(1f))
-                return@Column
-            }
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(words.joinToString(" "), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                SheetAction(R.string.play_from_here, { Icon(Icons.Filled.PlayArrow, null) }, Modifier.weight(1f)) {
-                    playFrom(context, ayah, riwayah, store)
-                    onDismiss()
-                }
-                SheetAction(
-                    if (copied) R.string.copied else R.string.copy,
-                    { Icon(if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, null) },
-                    Modifier.weight(1f),
-                ) {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("ayah", text))
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    copied = true
-                }
-                SheetAction(R.string.share, { Icon(Icons.Outlined.Share, null) }, Modifier.weight(1f)) {
-                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
-                    context.startActivity(Intent.createChooser(send, shareTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-                SheetAction(
-                    if (isBookmarked) R.string.remove_bookmark else R.string.bookmark,
-                    { Icon(if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, null) },
-                    Modifier.weight(1f),
-                ) {
-                    isBookmarked = pack.bookmarks.toggle(ayah, selection.page, riwayah)
-                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SheetAction(label: Int, icon: @Composable () -> Unit, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, shape = RoundedCornerShape(16.dp), modifier = modifier.height(72.dp)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            icon()
-            Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
-        }
+private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack, style: AyahSheetStyle, startOnTafsir: Boolean, onDismiss: () -> Unit) {
+    val actions = rememberAyahActions(pack, riwayah, selection.page, selection.ayah)
+    when (style) {
+        AyahSheetStyle.Card -> AyahCardSheet(pack, actions, startOnTafsir, onDismiss)
+        AyahSheetStyle.Study -> StudySheet(pack, actions, onDismiss)
+        AyahSheetStyle.Lift -> LiftMenu(pack, actions, selection.anchorY, startOnTafsir, onDismiss)
     }
 }
 

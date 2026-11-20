@@ -189,6 +189,8 @@ private struct MushafSettingsView: View {
 
 private struct AppearanceSettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
+    private var pageStyle: PageStyle { settings.pageTheme.resolved(colorScheme).style }
 
     var body: some View {
         @Bindable var settings = settings
@@ -203,6 +205,24 @@ private struct AppearanceSettingsView: View {
             Section("Paper") {
                 PageThemePicker(selection: $settings.pageTheme)
                     .padding(.vertical, 6)
+            }
+            Section("Surah headers") {
+                ForEach(SurahBandStyle.allCases) { design in
+                    Button { settings.surahBand = design } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                SurahBandPreview(design: design, style: pageStyle)
+                                Text(design.localizedName).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Image(systemName: "checkmark").font(.body.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .opacity(settings.surahBand == design ? 1 : 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(settings.surahBand == design ? .isSelected : [])
+                }
             }
         }
         .navigationTitle("Appearance")
@@ -221,6 +241,38 @@ private struct ReadingSettingsView: View {
                 Toggle("Lock portrait", isOn: $settings.lockPortrait)
             } footer: {
                 Text("The screen stays on in the reader. After 20 minutes without a touch it may sleep again, unless a recitation is playing.")
+            }
+            Section("Page turning") {
+                Picker("Page turning", selection: $settings.verticalPages) {
+                    VStack(alignment: .leading) {
+                        Text("Sideways")
+                        Text("Swipe left or right, like a printed mushaf").font(.footnote).foregroundStyle(.secondary)
+                    }.tag(false)
+                    VStack(alignment: .leading) {
+                        Text("Up and down")
+                        Text("Swipe up for the next page").font(.footnote).foregroundStyle(.secondary)
+                    }.tag(true)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+            Section("Ayah long-press") {
+                Picker("Ayah long-press", selection: $settings.ayahSheetStyle) {
+                    VStack(alignment: .leading) {
+                        Text("Ayah card")
+                        Text("The ayah, play and quick actions, with the start of the tafsir").font(.footnote).foregroundStyle(.secondary)
+                    }.tag(AyahSheetStyle.card)
+                    VStack(alignment: .leading) {
+                        Text("Study sheet")
+                        Text("Opens on the tafsir; swipe between ayahs").font(.footnote).foregroundStyle(.secondary)
+                    }.tag(AyahSheetStyle.study)
+                    VStack(alignment: .leading) {
+                        Text("Inline menu")
+                        Text("A small menu beside the ayah; the tafsir opens on its own").font(.footnote).foregroundStyle(.secondary)
+                    }.tag(AyahSheetStyle.lift)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
             }
             Section("Page progress style") {
                 Picker("Page progress style", selection: $settings.progressStyle) {

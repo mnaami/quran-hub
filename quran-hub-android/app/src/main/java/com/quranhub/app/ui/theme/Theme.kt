@@ -37,6 +37,10 @@ data class PageStyle(
      */
     val glyphStroke: Float get() = if (isDark) DARK_GLYPH_STROKE else LIGHT_GLYPH_STROKE
 
+    /** Surah header band: frame lines (green) and the small star rosettes (rose). */
+    val headerFrame: Color get() = if (isDark) Color(0xFF6FBF9C) else Color(0xFF1E6B52)
+    val headerRose: Color get() = if (isDark) Color(0xFFD9909E).copy(alpha = 0.75f) else Color(0xFFC46E80)
+
     /** Soft fill inside the ayah-number markers, so ayah ends stand out like a printed mushaf. */
     val markerFill: Color get() = highlight.copy(alpha = if (isDark) 0.30f else 0.32f)
 
@@ -63,13 +67,19 @@ data class PageStyle(
 /** Background of the mushaf page, per theme. */
 val LocalPaperColor = staticCompositionLocalOf { Color(0xFFFFFEFA) }
 val LocalPageStyle = staticCompositionLocalOf { PageStyle.of(PageTheme.White) }
+/** Settings › Appearance › Surah headers. */
+val LocalSurahBand = staticCompositionLocalOf { com.quranhub.app.ui.reader.SurahBandStyle.Stars }
 
 /**
  * App appearance for the chrome; in the reader ([inReader]) a fixed page theme sets the
  * light or dark look, so the bars and status bar stay readable on Night and Black pages.
  */
 @Composable
-fun QuranHubTheme(choice: ThemeChoice, pageTheme: PageTheme, inReader: Boolean, content: @Composable () -> Unit) {
+fun QuranHubTheme(
+    choice: ThemeChoice, pageTheme: PageTheme, inReader: Boolean,
+    surahBand: com.quranhub.app.ui.reader.SurahBandStyle = com.quranhub.app.ui.reader.SurahBandStyle.Stars,
+    content: @Composable () -> Unit,
+) {
     val appDark = when (choice) {
         ThemeChoice.System -> isSystemInDarkTheme()
         ThemeChoice.Dark -> true
@@ -91,7 +101,7 @@ fun QuranHubTheme(choice: ThemeChoice, pageTheme: PageTheme, inReader: Boolean, 
             }
         }
     }
-    CompositionLocalProvider(LocalPaperColor provides page.background, LocalPageStyle provides page) {
+    CompositionLocalProvider(LocalPaperColor provides page.background, LocalPageStyle provides page, LocalSurahBand provides surahBand) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

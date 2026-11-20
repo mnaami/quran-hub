@@ -96,18 +96,28 @@ struct MiniPlayerView: View {
                             .font(.body.weight(.semibold))
                             .foregroundStyle(Color.accentColor)
                             .frame(width: 28)
-                        VStack(alignment: .leading, spacing: 1) {
-                            // Mark the paragraph direction, or the Arabic surah name flips the English line.
-                            (Text(verbatim: "\(locale.isArabicUI ? "\u{200F}" : "\u{200E}")\(store?.surahName(ayah.surah) ?? "") · ") + Text("Ayah \(ayah.ayah)"))
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                            Text(verbatim: reciter.name(locale)
-                                 + (player.rate == 1 ? "" : " · " + SpeedControl.label(player.rate, locale: locale)))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                        // The English name on the left and the Arabic name (mushaf calligraphy) on the
+                        // right, whatever the UI language.
+                        let info = store?.surahs.first { $0.number == ayah.surah }
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(verbatim: info?.nameSimple ?? "")
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                // Mark the paragraph direction, so an Arabic reciter name reads right.
+                                (Text(verbatim: locale.isArabicUI ? "\u{200F}" : "\u{200E}") + Text("Ayah \(ayah.ayah)")
+                                 + Text(verbatim: " · " + reciter.name(locale)
+                                        + (player.rate == 1 ? "" : " · " + SpeedControl.label(player.rate, locale: locale))))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                            if let info {
+                                SurahCalligraphy(surah: info.number, name: info.nameArabic, size: 34)
+                            }
                         }
-                        Spacer(minLength: 0)
+                        .environment(\.layoutDirection, .leftToRight)
                     }
                     .contentShape(Rectangle())
                 }

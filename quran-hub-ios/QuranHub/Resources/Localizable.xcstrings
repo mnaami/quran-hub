@@ -1869,6 +1869,226 @@
           }
         }
       }
+    },
+    "Auto-scroll": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التمرير التلقائي"
+          }
+        }
+      }
+    },
+    "Stop auto-scroll": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف التمرير التلقائي"
+          }
+        }
+      }
+    },
+    "lines/min": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سطر/دقيقة"
+          }
+        }
+      }
+    },
+    "%lld lines a minute": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld سطر في الدقيقة"
+          }
+        }
+      }
+    },
+    "Page turning": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقليب الصفحات"
+          }
+        }
+      }
+    },
+    "Sideways": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أفقي"
+          }
+        }
+      }
+    },
+    "Swipe left or right, like a printed mushaf": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب يمينًا أو يسارًا كالمصحف المطبوع"
+          }
+        }
+      }
+    },
+    "Up and down": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمودي"
+          }
+        }
+      }
+    },
+    "Swipe up for the next page": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب للأعلى للصفحة التالية"
+          }
+        }
+      }
+    },
+    "Surah headers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إطار اسم السورة"
+          }
+        }
+      }
+    },
+    "Stars": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نجوم"
+          }
+        }
+      }
+    },
+    "Lattice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شبكة"
+          }
+        }
+      }
+    },
+    "Simple": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بسيط"
+          }
+        }
+      }
+    },
+    "Read full tafsir": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اقرأ التفسير كاملًا"
+          }
+        }
+      }
+    },
+    "Not downloaded yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُنزَّل بعد"
+          }
+        }
+      }
+    },
+    "Ayah long-press": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الضغط المطوّل على الآية"
+          }
+        }
+      }
+    },
+    "Ayah card": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بطاقة الآية"
+          }
+        }
+      }
+    },
+    "The ayah, play and quick actions, with the start of the tafsir": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الآية والتشغيل والإجراءات السريعة مع بداية التفسير"
+          }
+        }
+      }
+    },
+    "Study sheet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ورقة الدراسة"
+          }
+        }
+      }
+    },
+    "Opens on the tafsir; swipe between ayahs": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفتح على التفسير، واسحب للتنقل بين الآيات"
+          }
+        }
+      }
+    },
+    "Inline menu": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قائمة بجانب الآية"
+          }
+        }
+      }
+    },
+    "A small menu beside the ayah; the tafsir opens on its own": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قائمة صغيرة بجانب الآية، والتفسير يفتح وحده"
+          }
+        }
+      }
     }
   }
 }

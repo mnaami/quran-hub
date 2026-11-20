@@ -67,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.quranhub.app.R
 import com.quranhub.app.audio.RecitationController
 import com.quranhub.app.audio.Reciters
@@ -139,13 +140,31 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
                 ) {
                     Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
-                    Column {
-                        // Mark the paragraph direction, or the Arabic surah name flips the English line.
-                        Text("${if (locale.language == "ar") "\u200F" else "\u200E"}${store?.surahName(ayah.surah).orEmpty()} · ${stringResource(R.string.ayah_n, ayah.ayah)}",
-                            style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val speed = RecitationController.speed
-                        Text(reciter.name(locale) + if (speed == 1f) "" else " · " + speedLabel(speed, locale), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The English name on the left and the Arabic name (mushaf calligraphy) on the
+                    // right, whatever the UI language.
+                    val info = store?.surahs?.firstOrNull { it.number == ayah.surah }
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(info?.nameSimple.orEmpty(), style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val speed = RecitationController.speed
+                                // Paragraph direction of the UI language, so an Arabic reciter name reads right.
+                                CompositionLocalProvider(LocalLayoutDirection provides if (locale.language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                                    Text(
+                                        "${if (locale.language == "ar") "\u200F" else "\u200E"}${stringResource(R.string.ayah_n, ayah.ayah)} · ${reciter.name(locale)}" +
+                                            if (speed == 1f) "" else " · " + speedLabel(speed, locale),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Left,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                            info?.let {
+                                com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic, Modifier.padding(start = 8.dp), fontSize = 36.sp)
+                            }
+                        }
                     }
                 }
                 // Media controls keep their usual left-to-right order.

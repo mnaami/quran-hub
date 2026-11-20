@@ -52,6 +52,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.quranhub.app.R
 import com.quranhub.app.data.AyahRef
 import com.quranhub.app.data.DevPack
@@ -113,6 +114,7 @@ private fun TextPage(
     val haptics = LocalHapticFeedback.current
     // Page colours from the page theme (Settings › Appearance › Page).
     val pageStyle = com.quranhub.app.ui.theme.LocalPageStyle.current
+    val surahBand = com.quranhub.app.ui.theme.LocalSurahBand.current
     val ink = pageStyle.ink
     val accent = MaterialTheme.colorScheme.primary
     val secondary = pageStyle.secondary
@@ -124,7 +126,7 @@ private fun TextPage(
     Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 8.dp)) {
         PageHeader(
             juz = store?.juzForPage(layout.page),
-            surahName = store?.surahForPage(layout.page)?.nameArabic,
+            surah = store?.surahForPage(layout.page),
             color = ink.copy(alpha = 0.78f),
         )
         BoxWithConstraints(Modifier.weight(1f)) {
@@ -186,7 +188,7 @@ private fun TextPage(
                     when (row) {
                         is PageGeometry.Row.SurahHeader -> drawSurahHeader(
                             measurer, density, row.surah, store?.surahName(row.surah).orEmpty(), namesFont,
-                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, pageStyle.ornament, secondary,
+                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, pageStyle, surahBand,
                             packFont?.let { it to packGlyph.glyph }, glyphStroke.width,
                         )
                         PageGeometry.Row.Basmalah -> if (packGlyph != null && packFont != null) {
@@ -218,14 +220,16 @@ private fun TextPage(
 
 /** Juz (right) and surah name (left) above the text, as in a printed mushaf. */
 @Composable
-private fun PageHeader(juz: Int?, surahName: String?, color: Color) {
+private fun PageHeader(juz: Int?, surah: com.quranhub.app.data.SurahInfo?, color: Color) {
     val style = MaterialTheme.typography.labelLarge
     // The page is laid out right to left whatever the UI language.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 2.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             Text(juz?.let { stringResource(R.string.juz_n, it) }.orEmpty(), style = style, color = color)
             Spacer(Modifier.weight(1f))
-            Text(surahName.orEmpty(), style = style, color = color)
+            // The surah name in the mushaf's calligraphy, like the top bar and the surah bands.
+            surah?.let { com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic, fontSize = 28.sp, color = color) }
         }
     }
 }
@@ -246,28 +250,18 @@ private fun DrawScope.drawMarkerFill(paint: Paint, glyph: String, originX: Float
 private fun DrawScope.drawSurahHeader(
     measurer: TextMeasurer, density: Density, surah: Int, name: String, namesFont: FontFamily?,
     left: Float, width: Float, midY: Float, rowHeight: Float, fontSize: Float,
-    ink: Color, accent: Color, secondary: Color,
+    ink: Color, page: com.quranhub.app.ui.theme.PageStyle, band: SurahBandStyle,
     packGlyph: Pair<android.graphics.Typeface, String>? = null, strokeWidth: Float = 0f,
 ) {
     val h = minOf(rowHeight * 0.92f, fontSize * 1.6f)
-    val top = midY - h / 2
-    drawRoundRect(accent, Offset(left, top), Size(width, h), CornerRadius(h / 2))
-    drawRoundRect(secondary.copy(alpha = 0.7f), Offset(left, top), Size(width, h), CornerRadius(h / 2), style = Stroke(2.4f))
-    drawRoundRect(secondary.copy(alpha = 0.45f), Offset(left + 10f, top + 8f), Size(width - 20f, h - 16f),
-        CornerRadius((h - 16f) / 2), style = Stroke(1.2f))
-    for (x in listOf(left + h * 0.55f, left + width - h * 0.55f)) {
-        val d = h * 0.16f
-        drawPath(Path().apply {
-            moveTo(x, midY - d); lineTo(x + d, midY); lineTo(x, midY + d); lineTo(x - d, midY); close()
-        }, secondary.copy(alpha = 0.6f))
-    }
+    val cartoucheWidth = SurahBand.draw(this, band, left, width, midY, h, page)
     if (packGlyph != null) {
-        drawLineGlyph(packGlyph.first, packGlyph.second, left + width / 2, midY, h * 0.78f, width * 0.55f, ink, strokeWidth)
+        drawLineGlyph(packGlyph.first, packGlyph.second, left + width / 2, midY, h * 0.78f, cartoucheWidth * 0.86f, ink, strokeWidth)
         return
     }
     val text = if (namesFont != null) {
         measurer.measure(String.format(java.util.Locale.ROOT, "%03d", surah),
-            TextStyle(fontFamily = namesFont, fontSize = with(density) { minOf(h * 1.25f, width * 0.22f).toSp() }))
+            TextStyle(fontFamily = namesFont, fontSize = with(density) { minOf(h * 1.0f, cartoucheWidth * 0.36f).toSp() }))
     } else {
         measurer.measure("سورة $name", TextStyle(fontSize = with(density) { (h * 0.45f).toSp() },
             fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Rtl))

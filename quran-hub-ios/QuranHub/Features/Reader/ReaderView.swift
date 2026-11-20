@@ -48,6 +48,13 @@ struct ReaderView: View {
     @State private var isScrubbing = false
     /// Tab the ayah sheet opens on (debug hook only; long press opens the actions).
     @State private var sheetTab: AyahActionsSheet.Tab = .actions
+    /// Auto-scroll mode: the strip covers the pager, which comes back on the strip's page.
+    @State private var autoScrolling = false
+    @State private var autoRunning = false
+    @State private var autoStartPage = 1
+    @State private var autoPage = 1
+    /// A page is pinch-zoomed: the pager doesn't turn until it zooms back out.
+    @State private var zoomedPage: Int?
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -56,23 +63,25 @@ struct ReaderView: View {
         // TabView builds all 604 pages' content at launch.) Pages are laid out
         // left to right in reverse order, so page 1 is on the right and the
         // mushaf pages right to left whatever the UI language.
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
-                ForEach(Array(stride(from: riwayah.pageCount, through: 1, by: -1)), id: \.self) { number in
-                    LandscapeFit {
-                        MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
-                                       highlight: highlight(on: number),
-                                       onLongPressAyah: { ayah in select(ayah, page: number) })
-                    }
-                        // Keep the page's last line clear of the mini player.
-                        .padding(.bottom, player.isActive && player.riwayah == riwayah ? 64 : 0)
-                        .containerRelativeFrame([.horizontal, .vertical])
-                        .id(number)
+        // Settings › Reading › Page turning: up and down stacks the pages with page 1 at the top.
+        ScrollView(settings.verticalPages ? .vertical : .horizontal) {
+            if settings.verticalPages {
+                LazyVStack(spacing: 0) {
+                    ForEach(1...riwayah.pageCount, id: \.self) { number in pagerPage(number, riwayah: riwayah) }
                 }
+                .scrollTargetLayout()
+            } else {
+                LazyHStack(spacing: 0) {
+                    ForEach(Array(stride(from: riwayah.pageCount, through: 1, by: -1)), id: \.self) { number in
+                        pagerPage(number, riwayah: riwayah)
+                    }
+                }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
         }
+        .id(settings.verticalPages)
         .scrollTargetBehavior(.paging)
+        .scrollDisabled(zoomedPage != nil)
         // Rotation changes the page width: snap back onto the current page.
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
             let current = page
@@ -84,7 +93,7 @@ struct ReaderView: View {
         .scrollIndicators(.hidden)
         .scrollPosition(id: Binding(get: { page }, set: { if let new = $0 { page = new } }))
         .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { value in
-            if abs(value.translation.width) > abs(value.translation.height) { userDetached = true }
+            if (abs(value.translation.width) > abs(value.translation.height)) != settings.verticalPages { userDetached = true }
         }.onEnded { _ in
             // A drag that ended back on the playing page re-attaches once the pager rests.
             Task {
@@ -99,6 +108,7 @@ struct ReaderView: View {
         .background(pageStyle.background.ignoresSafeArea())
         // Page colours for everything the mushaf draws; a quick crossfade when they change.
         .environment(\.pageStyle, pageStyle)
+        .environment(\.surahBand, settings.surahBand)
         .animation(.easeInOut(duration: 0.25), value: settings.pageTheme.resolved(colorScheme))
         // All edges: the page keeps its size when the tab bar and status bar come and go, and
         // in landscape the pages are as wide as the paging (the notch insets are on the sides;
@@ -109,9 +119,26 @@ struct ReaderView: View {
             guard Date.now.timeIntervalSince(lastLongPress) > 2 else { return }
             withAnimation(chromeAnimation) { showsChrome.toggle() }
         }
+        .overlay {
+            if autoScrolling {
+                AutoScrollReaderView(
+                    startPage: autoStartPage, riwayah: riwayah, running: $autoRunning,
+                    held: selection != nil,
+                    bottomInset: player.isActive && player.riwayah == riwayah ? 72 : 0,
+                    highlight: { number in
+                        if let selection, selection.page == number { return selection.ayah }
+                        return player.riwayah == riwayah ? player.highlightAyah : nil
+                    },
+                    onPageInView: { autoPage = $0; settings.lastPage[riwayah] = $0 },
+                    onLongPressAyah: { number, ayah in selection = AyahSelection(page: number, ayah: ayah) },
+                    onClose: exitAutoScroll)
+                .background(pageStyle.background)
+                .transition(.opacity)
+            }
+        }
         .overlay(alignment: .top) {
             if showsChrome {
-                ReaderTopBar(page: page, riwayah: riwayah)
+                ReaderTopBar(page: page, riwayah: riwayah, onAutoScroll: enterAutoScroll)
                     .transition(chromeTransition(.top))
             }
         }
@@ -136,8 +163,17 @@ struct ReaderView: View {
             }
             .animation(.easeInOut(duration: 0.25), value: player.isActive)
         }
-        .sheet(item: $selection) { selection in
-            AyahActionsSheet(selection: selection, riwayah: riwayah, initialTab: sheetTab)
+        // Settings › Reading › Ayah long-press: a sheet (Card, Study) or a menu beside the ayah (Lift).
+        .sheet(item: Binding(get: { settings.ayahSheetStyle == .lift ? nil : selection },
+                             set: { selection = $0 })) { selection in
+            AyahActionsSheet(selection: selection, riwayah: riwayah, style: settings.ayahSheetStyle, initialTab: sheetTab)
+        }
+        .overlay {
+            if settings.ayahSheetStyle == .lift, let selection {
+                AyahLiftMenu(model: AyahModel(selection: selection, riwayah: riwayah), anchorY: LongPressAnchor.windowY,
+                             startOnTafsir: sheetTab == .tafsir) { self.selection = nil; sheetTab = .actions }
+                    .id(selection.id)
+            }
         }
         .task(id: riwayah) {
             var target = settings.currentPage(for: riwayah)
@@ -158,6 +194,8 @@ struct ReaderView: View {
             followRecitation(player.highlightAyah)
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debug.showChrome") { showsChrome = true }
+            // -debug.autoScroll YES starts auto-scroll on the page shown.
+            if UserDefaults.standard.bool(forKey: "debug.autoScroll") { enterAutoScroll() }
             let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
             if preview > 0 { debugScrubPreview = preview }
             // -debug.tafsir 2:255 opens that ayah's tafsir.
@@ -167,6 +205,18 @@ struct ReaderView: View {
                 if let store = Mushaf.store(for: riwayah), let target = store.page(of: ayah) {
                     page = target
                     sheetTab = .tafsir
+                    selection = AyahSelection(page: target, ayah: ayah)
+                }
+            }
+            // -debug.ayah 2:148 long-presses that ayah (its ayah sheet); -debug.ayahSheet study picks the style.
+            if let style = UserDefaults.standard.string(forKey: "debug.ayahSheet").flatMap(AyahSheetStyle.init(rawValue:)) {
+                settings.ayahSheetStyle = style
+            }
+            if let ref = UserDefaults.standard.string(forKey: "debug.ayah")?.split(separator: ":"),
+               ref.count == 2, let surah = Int(ref[0]), let number = Int(ref[1]) {
+                let ayah = AyahRef(surah: surah, ayah: number)
+                if let store = Mushaf.store(for: riwayah), let target = store.page(of: ayah) {
+                    page = target
                     selection = AyahSelection(page: target, ayah: ayah)
                 }
             }
@@ -193,9 +243,9 @@ struct ReaderView: View {
             lastTouch = .now
             followRecitation(player.highlightAyah)
         }
-        .onDisappear { isVisible = false; updateKeepAwake() }
+        .onDisappear { isVisible = false; if autoScrolling { exitAutoScroll() }; updateKeepAwake() }
         // Keep the screen on while reading (Settings › Reading); re-checked every 30 s for the idle limit.
-        .task(id: "\(isVisible)\(scenePhase)\(settings.keepScreenOn)\(player.isPlaying)") {
+        .task(id: "\(isVisible)\(scenePhase)\(settings.keepScreenOn)\(player.isPlaying)\(autoScrolling && autoRunning)") {
             while !Task.isCancelled {
                 updateKeepAwake()
                 try? await Task.sleep(for: .seconds(30))
@@ -209,11 +259,40 @@ struct ReaderView: View {
         .statusBarHidden(!showsChrome)
     }
 
-    /// Follow the recitation: turn to the page of the ayah being recited.
+    private func pagerPage(_ number: Int, riwayah: Riwayah) -> some View {
+        LandscapeFit {
+            ZoomablePage(isCurrent: number == page,
+                         onZoomChange: { zoomedPage = $0 ? number : (zoomedPage == number ? nil : zoomedPage) }) {
+                MushafPageView(pageNumber: number, riwayah: riwayah, mode: settings.mode,
+                               highlight: highlight(on: number),
+                               onLongPressAyah: { ayah in select(ayah, page: number) })
+            }
+        }
+            // Keep the page's last line clear of the mini player.
+            .padding(.bottom, player.isActive && player.riwayah == riwayah ? 64 : 0)
+            .containerRelativeFrame([.horizontal, .vertical])
+            .id(number)
+    }
+
+    private func enterAutoScroll() {
+        autoStartPage = page
+        autoPage = page
+        autoRunning = true
+        withAnimation(chromeAnimation) { showsChrome = false }
+        withAnimation(.easeInOut(duration: 0.2)) { autoScrolling = true }
+    }
+
+    private func exitAutoScroll() {
+        autoRunning = false
+        autoTurnTarget = autoPage // coming back is not a page turn for the recitation
+        page = autoPage
+        withAnimation(.easeInOut(duration: 0.2)) { autoScrolling = false }
+    }
+
     private func updateKeepAwake() {
         UIApplication.shared.isIdleTimerDisabled = KeepAwake.shouldKeepAwake(
             enabled: settings.keepScreenOn, readerVisible: isVisible, foreground: scenePhase == .active,
-            audioPlaying: player.isPlaying, idleFor: Date.now.timeIntervalSince(lastTouch))
+            audioPlaying: player.isPlaying || (autoScrolling && autoRunning), idleFor: Date.now.timeIntervalSince(lastTouch))
     }
 
     /// Unless the user dragged elsewhere: a user who swiped away is never pulled back.
@@ -297,8 +376,10 @@ struct AyahSelection: Identifiable, Hashable {
 private struct ReaderTopBar: View {
     let page: Int
     let riwayah: Riwayah
+    let onAutoScroll: () -> Void
     @Environment(Router.self) private var router
     @State private var player = RecitationPlayer.shared
+    @Environment(\.locale) private var locale
 
     private var playing: Bool { player.isPlaying && player.riwayah == riwayah }
 
@@ -313,26 +394,38 @@ private struct ReaderTopBar: View {
 
     var body: some View {
         let store = Mushaf.store(for: riwayah)
+        let surah = store?.surah(forPage: page)
         HStack {
-            if let surah = store?.surah(forPage: page) {
-                Text(verbatim: surah.nameArabic)
-                    .font(.headline)
-                    .environment(\.layoutDirection, .rightToLeft)
-            } else {
-                Text(riwayah.localizedName).font(.headline)
+            // Juz (and the English name in the English UI) at the start, the surah name in the
+            // mushaf's calligraphy in the middle, actions at the end.
+            VStack(alignment: .leading, spacing: 0) {
+                if let surah, !locale.isArabicUI {
+                    Text(verbatim: surah.nameSimple).font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
+                if let juz = store?.juz(forPage: page) {
+                    Text("Juz \(juz)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
-            Spacer()
-            if let juz = store?.juz(forPage: page) {
-                Text("Juz \(juz)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            .frame(minWidth: 64, alignment: .leading)
+            Group {
+                if let surah {
+                    SurahCalligraphy(surah: surah.number, name: surah.nameArabic, size: 36)
+                } else {
+                    Text(riwayah.localizedName).font(.headline)
+                }
             }
+            .frame(maxWidth: .infinity)
             Button { playOrPause(store: store) } label: {
                 Image(systemName: playing ? "pause.fill" : "play.fill").font(.body.weight(.medium))
                     .contentTransition(.symbolEffect(.replace))
             }
             .padding(.leading, 8)
             .accessibilityLabel(Text(playing ? "Pause" : "Play"))
+            Button(action: onAutoScroll) {
+                Image(systemName: "chevron.up.2").font(.body.weight(.medium))
+            }
+            .padding(.leading, 8)
+            .accessibilityLabel(Text("Auto-scroll"))
             Button { router.showsSearch = true } label: {
                 Image(systemName: "magnifyingglass").font(.body.weight(.medium))
             }
