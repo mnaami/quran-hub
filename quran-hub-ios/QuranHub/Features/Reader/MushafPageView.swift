@@ -215,6 +215,7 @@ private struct MushafTextPage: View {
 
     private let unitWidths: [[CGFloat]]
     @Environment(\.pageStyle) private var pageStyle
+    @Environment(\.surahBand) private var surahBand
 
     init(layout: PageLayout, fontName: String, basmalah: [String],
          lineGlyph: @escaping (Int) -> (fontName: String, glyph: String)?, surahName: @escaping (Int) -> String,
@@ -363,7 +364,7 @@ private struct MushafTextPage: View {
                                  fontSize: CGFloat, context: inout GraphicsContext) {
         let height = min(rect.height * 0.92, fontSize * 1.6)
         let frame = CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width, height: height)
-        let cartoucheWidth = SurahBand.draw(in: frame, style: pageStyle, context: &context)
+        let cartoucheWidth = SurahBand.draw(surahBand, in: frame, style: pageStyle, context: &context)
 
         if let glyph {
             drawLineGlyph(glyph, in: frame, height: height * 0.78, maxWidth: cartoucheWidth * 0.86, context: &context)

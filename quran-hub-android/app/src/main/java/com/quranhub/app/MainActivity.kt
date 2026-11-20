@@ -132,7 +132,7 @@ fun QuranHubApp() {
             if (state.lockPortrait) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
-    QuranHubTheme(state.theme, state.pageTheme, inReader = state.tab == Tab.Read) {
+    QuranHubTheme(state.theme, state.pageTheme, inReader = state.tab == Tab.Read, surahBand = state.surahBand) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             bottomBar = {

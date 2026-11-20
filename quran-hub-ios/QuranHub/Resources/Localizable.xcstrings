@@ -1959,6 +1959,46 @@
           }
         }
       }
+    },
+    "Surah headers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إطار اسم السورة"
+          }
+        }
+      }
+    },
+    "Stars": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نجوم"
+          }
+        }
+      }
+    },
+    "Lattice": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شبكة"
+          }
+        }
+      }
+    },
+    "Simple": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بسيط"
+          }
+        }
+      }
     }
   }
 }

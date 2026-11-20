@@ -117,6 +117,10 @@ class AppState(context: Context) {
     fun updatePageTheme(choice: PageTheme) { pageTheme = choice; save(KEY_PAGE_THEME, choice.name) }
     fun updateRiwayah(choice: Riwayah) { riwayah = choice; save(KEY_RIWAYAH, choice.name) }
     fun updateProgressStyle(choice: ProgressStyle) { progressStyle = choice; save(KEY_PROGRESS, choice.name) }
+    /** Settings › Appearance › Surah headers. */
+    var surahBand by mutableStateOf(enumPref(KEY_SURAH_BAND, com.quranhub.app.ui.reader.SurahBandStyle.Stars))
+        private set
+    fun updateSurahBand(choice: com.quranhub.app.ui.reader.SurahBandStyle) { surahBand = choice; save(KEY_SURAH_BAND, choice.name) }
     fun updateDigitStyle(choice: DigitStyle) { digitStyle = choice; save(KEY_DIGITS, choice.name) }
 
     /** Switch to the reader and show [page], optionally flashing [highlight]. */
@@ -145,5 +149,6 @@ class AppState(context: Context) {
         const val KEY_LAST_PAGE = "reading.lastPage"
         const val KEY_AUTO_SCROLL_SPEED = "reading.autoScrollSpeed"
         const val KEY_VERTICAL_PAGES = "reading.verticalPages"
+        const val KEY_SURAH_BAND = "settings.surahBand"
     }
 }

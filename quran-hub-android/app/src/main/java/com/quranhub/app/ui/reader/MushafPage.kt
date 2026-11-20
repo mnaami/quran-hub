@@ -114,6 +114,7 @@ private fun TextPage(
     val haptics = LocalHapticFeedback.current
     // Page colours from the page theme (Settings › Appearance › Page).
     val pageStyle = com.quranhub.app.ui.theme.LocalPageStyle.current
+    val surahBand = com.quranhub.app.ui.theme.LocalSurahBand.current
     val ink = pageStyle.ink
     val accent = MaterialTheme.colorScheme.primary
     val secondary = pageStyle.secondary
@@ -187,8 +188,7 @@ private fun TextPage(
                     when (row) {
                         is PageGeometry.Row.SurahHeader -> drawSurahHeader(
                             measurer, density, row.surah, store?.surahName(row.surah).orEmpty(), namesFont,
-                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, pageStyle.ornament,
-                            pageStyle.headerFrame, pageStyle.headerRose, pageStyle.background,
+                            rect.left, rect.width, rect.midY, rect.height, geometry.fontSize, ink, pageStyle, surahBand,
                             packFont?.let { it to packGlyph.glyph }, glyphStroke.width,
                         )
                         PageGeometry.Row.Basmalah -> if (packGlyph != null && packFont != null) {
@@ -250,11 +250,11 @@ private fun DrawScope.drawMarkerFill(paint: Paint, glyph: String, originX: Float
 private fun DrawScope.drawSurahHeader(
     measurer: TextMeasurer, density: Density, surah: Int, name: String, namesFont: FontFamily?,
     left: Float, width: Float, midY: Float, rowHeight: Float, fontSize: Float,
-    ink: Color, fill: Color, frame: Color, rose: Color, paper: Color,
+    ink: Color, page: com.quranhub.app.ui.theme.PageStyle, band: SurahBandStyle,
     packGlyph: Pair<android.graphics.Typeface, String>? = null, strokeWidth: Float = 0f,
 ) {
     val h = minOf(rowHeight * 0.92f, fontSize * 1.6f)
-    val cartoucheWidth = SurahBand.draw(this, left, width, midY, h, fill, frame, rose, paper)
+    val cartoucheWidth = SurahBand.draw(this, band, left, width, midY, h, page)
     if (packGlyph != null) {
         drawLineGlyph(packGlyph.first, packGlyph.second, left + width / 2, midY, h * 0.78f, cartoucheWidth * 0.86f, ink, strokeWidth)
         return

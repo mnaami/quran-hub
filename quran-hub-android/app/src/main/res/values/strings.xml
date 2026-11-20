@@ -197,4 +197,8 @@
     <string name="page_turning_sideways_sub">Swipe left or right, like a printed mushaf</string>
     <string name="page_turning_vertical">Up and down</string>
     <string name="page_turning_vertical_sub">Swipe up for the next page</string>
+    <string name="surah_headers">Surah headers</string>
+    <string name="surah_band_stars">Stars</string>
+    <string name="surah_band_lattice">Lattice</string>
+    <string name="surah_band_simple">Simple</string>
 </resources>

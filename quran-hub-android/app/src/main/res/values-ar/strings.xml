@@ -213,4 +213,8 @@
     <string name="page_turning_sideways_sub">اسحب يمينًا أو يسارًا كالمصحف المطبوع</string>
     <string name="page_turning_vertical">عمودي</string>
     <string name="page_turning_vertical_sub">اسحب للأعلى للصفحة التالية</string>
+    <string name="surah_headers">إطار اسم السورة</string>
+    <string name="surah_band_stars">نجوم</string>
+    <string name="surah_band_lattice">شبكة</string>
+    <string name="surah_band_simple">بسيط</string>
 </resources>

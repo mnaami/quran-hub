@@ -189,6 +189,8 @@ private struct MushafSettingsView: View {
 
 private struct AppearanceSettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
+    private var pageStyle: PageStyle { settings.pageTheme.resolved(colorScheme).style }
 
     var body: some View {
         @Bindable var settings = settings
@@ -203,6 +205,24 @@ private struct AppearanceSettingsView: View {
             Section("Paper") {
                 PageThemePicker(selection: $settings.pageTheme)
                     .padding(.vertical, 6)
+            }
+            Section("Surah headers") {
+                ForEach(SurahBandStyle.allCases) { design in
+                    Button { settings.surahBand = design } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                SurahBandPreview(design: design, style: pageStyle)
+                                Text(design.localizedName).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Image(systemName: "checkmark").font(.body.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .opacity(settings.surahBand == design ? 1 : 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(settings.surahBand == design ? .isSelected : [])
+                }
             }
         }
         .navigationTitle("Appearance")

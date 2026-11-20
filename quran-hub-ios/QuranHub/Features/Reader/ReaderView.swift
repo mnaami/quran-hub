@@ -108,6 +108,7 @@ struct ReaderView: View {
         .background(pageStyle.background.ignoresSafeArea())
         // Page colours for everything the mushaf draws; a quick crossfade when they change.
         .environment(\.pageStyle, pageStyle)
+        .environment(\.surahBand, settings.surahBand)
         .animation(.easeInOut(duration: 0.25), value: settings.pageTheme.resolved(colorScheme))
         // All edges: the page keeps its size when the tab bar and status bar come and go, and
         // in landscape the pages are as wide as the paging (the notch insets are on the sides;
