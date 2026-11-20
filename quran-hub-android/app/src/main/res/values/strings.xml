@@ -186,4 +186,10 @@
     <string name="partly_downloaded_size">Partly downloaded · %1$s</string>
     <string name="downloading_ellipsis">Downloading…</string>
     <string name="downloading_percent">Downloading · %1$s%%</string>
+    <string name="auto_scroll">Auto-scroll</string>
+    <string name="auto_scroll_stop">Stop auto-scroll</string>
+    <string name="auto_scroll_slower">Slower</string>
+    <string name="auto_scroll_faster">Faster</string>
+    <string name="auto_scroll_unit">lines/min</string>
+    <string name="auto_scroll_speed_a11y">%1$d lines a minute</string>
 </resources>

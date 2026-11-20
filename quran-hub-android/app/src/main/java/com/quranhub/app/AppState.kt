@@ -72,6 +72,19 @@ class AppState(context: Context) {
         prefs.edit().putBoolean(KEY_FOLLOW_SWIPES, value).apply()
     }
 
+    /** Auto-scroll reading speed, mushaf lines a minute. */
+    var autoScrollSpeed by mutableIntStateOf(
+        prefs.getInt(KEY_AUTO_SCROLL_SPEED, com.quranhub.app.ui.reader.AutoScroll.DEFAULT_SPEED)
+            .coerceIn(com.quranhub.app.ui.reader.AutoScroll.MIN_SPEED, com.quranhub.app.ui.reader.AutoScroll.MAX_SPEED)
+    )
+        private set
+    fun updateAutoScrollSpeed(value: Int) {
+        autoScrollSpeed = value
+        prefs.edit().putInt(KEY_AUTO_SCROLL_SPEED, value).apply()
+    }
+    /** The reader is in auto-scroll mode (not remembered across launches). */
+    var autoScrolling by mutableStateOf(false)
+
     /** The first-launch download prompt was shown (answered or postponed). */
     var didShowWelcome: Boolean
         get() = prefs.getBoolean(KEY_WELCOME, false)
@@ -123,5 +136,6 @@ class AppState(context: Context) {
         const val KEY_DIGITS = "settings.digitStyle"
         const val KEY_WELCOME = "packs.didShowWelcome"
         const val KEY_LAST_PAGE = "reading.lastPage"
+        const val KEY_AUTO_SCROLL_SPEED = "reading.autoScrollSpeed"
     }
 }

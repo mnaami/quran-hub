@@ -202,4 +202,10 @@
     <string name="partly_downloaded_size">منزّل جزئيًا · %1$s</string>
     <string name="downloading_ellipsis">جارٍ التنزيل…</string>
     <string name="downloading_percent">جارٍ التنزيل · %1$s٪</string>
+    <string name="auto_scroll">التمرير التلقائي</string>
+    <string name="auto_scroll_stop">إيقاف التمرير التلقائي</string>
+    <string name="auto_scroll_slower">أبطأ</string>
+    <string name="auto_scroll_faster">أسرع</string>
+    <string name="auto_scroll_unit">سطر/دقيقة</string>
+    <string name="auto_scroll_speed_a11y">%1$d سطر في الدقيقة</string>
 </resources>

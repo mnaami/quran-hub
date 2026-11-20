@@ -34,6 +34,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -131,6 +132,25 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { state.pageShown(riwayah, it + 1) }
     }
+    // Auto-scroll: the strip opens on the pager's page and the pager comes back on the strip's.
+    var autoStartPage by remember { mutableIntStateOf(1) }
+    var autoPage by remember { mutableIntStateOf(1) }
+    var autoRunning by remember { mutableStateOf(false) }
+    fun enterAutoScroll() {
+        autoStartPage = pagerState.currentPage + 1
+        autoPage = autoStartPage
+        autoRunning = true
+        state.readerChrome = false
+        state.autoScrolling = true
+    }
+    fun exitAutoScroll() {
+        state.autoScrolling = false
+        autoRunning = false
+        scope.launch { pagerState.scrollToPage(autoPage - 1) }
+    }
+    androidx.activity.compose.BackHandler(enabled = state.autoScrolling) { exitAutoScroll() }
+    // Leaving the reader (another tab) ends auto-scroll.
+    DisposableEffect(Unit) { onDispose { state.autoScrolling = false } }
     LaunchedEffect(state.pageRequest?.id) {
         val request = state.pageRequest ?: return@LaunchedEffect
         pagerState.scrollToPage(request.page - 1)
@@ -207,11 +227,11 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { lastTouch = System.currentTimeMillis() } }
     LaunchedEffect(state.readerChrome) { lastTouch = System.currentTimeMillis() }
     val keepOnView = androidx.compose.ui.platform.LocalView.current
-    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick) {
+    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick, state.autoScrolling && autoRunning) {
         while (true) {
             keepOnView.keepScreenOn = KeepAwake.shouldKeepAwake(
                 state.keepScreenOn, readerVisible = true, foreground = true,
-                audioPlaying = RecitationController.isPlaying, idleMs = System.currentTimeMillis() - lastTouch,
+                audioPlaying = RecitationController.isPlaying || (state.autoScrolling && autoRunning), idleMs = System.currentTimeMillis() - lastTouch,
             )
             delay(30_000)
         }
@@ -236,7 +256,20 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     // Theme changes crossfade the paper.
     val paper by androidx.compose.animation.animateColorAsState(LocalPaperColor.current, label = "paper")
     Box(Modifier.fillMaxSize().background(paper)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        if (state.autoScrolling) {
+            AutoScrollReader(
+                startPage = autoStartPage, riwayah = riwayah, pack = pack,
+                speed = state.autoScrollSpeed, running = autoRunning, held = selection != null,
+                bottomInset = bottomInset + if (reciting) 72.dp else 0.dp,
+                highlight = { page -> selection?.takeIf { it.page == page }?.ayah ?: playing },
+                bookmarked = { bookmarkedByPage[it].orEmpty() },
+                onRunningChange = { autoRunning = it; lastTouch = System.currentTimeMillis() },
+                onSpeedChange = state::updateAutoScrollSpeed,
+                onPageInView = { autoPage = it; state.pageShown(riwayah, it) },
+                onLongPressAyah = { page, ayah -> selection = AyahSelection(page, ayah) },
+                onClose = ::exitAutoScroll,
+            )
+        } else CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             HorizontalPager(
                 state = pagerState,
                 reverseLayout = true,
@@ -248,25 +281,31 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah ?: playing
                 // Keep the page's last line clear of the mini player. In landscape the page is
                 // fit to the width and scrolls vertically, so the whole line width stays readable.
+                // Pinch zooms this page; it zooms back out once another page is shown.
+                val zoom = remember { ZoomState() }
+                LaunchedEffect(pagerState.settledPage) { if (pagerState.settledPage != index) zoom.reset() }
                 LandscapeFit(Modifier.fillMaxSize().padding(bottom = if (reciting) 72.dp else 0.dp)) {
-                    MushafPage(
-                        page = page, riwayah = riwayah, pack = pack, highlight = highlight,
-                        bookmarked = bookmarkedByPage[page].orEmpty(),
-                        onTap = { state.readerChrome = !state.readerChrome },
-                        onLongPressAyah = { selection = AyahSelection(page, it) },
-                    )
+                    Box(Modifier.fillMaxSize().pinchZoom(zoom, panVertically = true).zoomed(zoom)) {
+                        MushafPage(
+                            page = page, riwayah = riwayah, pack = pack, highlight = highlight,
+                            bookmarked = bookmarkedByPage[page].orEmpty(),
+                            onTap = { state.readerChrome = !state.readerChrome },
+                            onLongPressAyah = { selection = AyahSelection(page, it) },
+                        )
+                    }
                 }
             }
         }
 
         AnimatedVisibility(
-            visible = state.readerChrome,
+            visible = state.readerChrome && !state.autoScrolling,
             enter = ChromeMotion.enter(fromTop = true),
             exit = ChromeMotion.exit(toTop = true),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1)?.nameArabic,
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
+                onAutoScroll = ::enterAutoScroll,
                 playing = RecitationController.isPlaying && reciting,
                 onPlay = {
                     if (RecitationController.isActive && RecitationController.riwayah == riwayah) RecitationController.togglePlayPause()
@@ -286,7 +325,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             MiniPlayer(store, Modifier.padding(bottom = 8.dp))
         }
         AnimatedVisibility(
-            visible = state.readerChrome,
+            visible = state.readerChrome && !state.autoScrolling,
             enter = ChromeMotion.enter(fromTop = false),
             exit = ChromeMotion.exit(toTop = false),
         ) {
@@ -324,7 +363,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 }
 
 @Composable
-private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
+private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
@@ -348,6 +387,9 @@ private fun TopBar(page: Int, surahName: String?, juz: Int?, onSearch: () -> Uni
             androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     stringResource(if (playing) R.string.pause else R.string.play))
+            }
+            androidx.compose.material3.IconButton(onClick = onAutoScroll, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
+                Icon(Icons.Outlined.KeyboardDoubleArrowUp, stringResource(R.string.auto_scroll))
             }
             androidx.compose.material3.IconButton(onClick = onSearch, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(androidx.compose.material.icons.Icons.Outlined.Search, stringResource(R.string.search))
