@@ -217,4 +217,14 @@
     <string name="surah_band_stars">نجوم</string>
     <string name="surah_band_lattice">شبكة</string>
     <string name="surah_band_simple">بسيط</string>
+    <string name="close">إغلاق</string>
+    <string name="read_full_tafsir">اقرأ التفسير كاملًا</string>
+    <string name="tafsir_not_downloaded">لم يُنزَّل بعد</string>
+    <string name="ayah_sheet">الضغط المطوّل على الآية</string>
+    <string name="ayah_sheet_card">بطاقة الآية</string>
+    <string name="ayah_sheet_card_sub">الآية والتشغيل والإجراءات السريعة مع بداية التفسير</string>
+    <string name="ayah_sheet_study">ورقة الدراسة</string>
+    <string name="ayah_sheet_study_sub">تفتح على التفسير، واسحب للتنقل بين الآيات</string>
+    <string name="ayah_sheet_lift">قائمة بجانب الآية</string>
+    <string name="ayah_sheet_lift_sub">قائمة صغيرة بجانب الآية، والتفسير يفتح وحده</string>
 </resources>

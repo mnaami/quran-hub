@@ -121,6 +121,10 @@ class AppState(context: Context) {
     var surahBand by mutableStateOf(enumPref(KEY_SURAH_BAND, com.quranhub.app.ui.reader.SurahBandStyle.Stars))
         private set
     fun updateSurahBand(choice: com.quranhub.app.ui.reader.SurahBandStyle) { surahBand = choice; save(KEY_SURAH_BAND, choice.name) }
+    /** Settings › Reading › Ayah long-press: Card (default), Study or Lift. */
+    var ayahSheetStyle by mutableStateOf(enumPref(KEY_AYAH_SHEET, com.quranhub.app.ui.reader.AyahSheetStyle.Card))
+        private set
+    fun updateAyahSheetStyle(choice: com.quranhub.app.ui.reader.AyahSheetStyle) { ayahSheetStyle = choice; save(KEY_AYAH_SHEET, choice.name) }
     fun updateDigitStyle(choice: DigitStyle) { digitStyle = choice; save(KEY_DIGITS, choice.name) }
 
     /** Switch to the reader and show [page], optionally flashing [highlight]. */
@@ -150,5 +154,6 @@ class AppState(context: Context) {
         const val KEY_AUTO_SCROLL_SPEED = "reading.autoScrollSpeed"
         const val KEY_VERTICAL_PAGES = "reading.verticalPages"
         const val KEY_SURAH_BAND = "settings.surahBand"
+        const val KEY_AYAH_SHEET = "reading.ayahSheet"
     }
 }

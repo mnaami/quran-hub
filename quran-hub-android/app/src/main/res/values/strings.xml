@@ -201,4 +201,14 @@
     <string name="surah_band_stars">Stars</string>
     <string name="surah_band_lattice">Lattice</string>
     <string name="surah_band_simple">Simple</string>
+    <string name="close">Close</string>
+    <string name="read_full_tafsir">Read full tafsir</string>
+    <string name="tafsir_not_downloaded">Not downloaded yet</string>
+    <string name="ayah_sheet">Ayah long-press</string>
+    <string name="ayah_sheet_card">Ayah card</string>
+    <string name="ayah_sheet_card_sub">The ayah, play and quick actions, with the start of the tafsir</string>
+    <string name="ayah_sheet_study">Study sheet</string>
+    <string name="ayah_sheet_study_sub">Opens on the tafsir; swipe between ayahs</string>
+    <string name="ayah_sheet_lift">Inline menu</string>
+    <string name="ayah_sheet_lift_sub">A small menu beside the ayah; the tafsir opens on its own</string>
 </resources>

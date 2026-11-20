@@ -62,38 +62,61 @@ import com.quranhub.app.data.TafsirEntry
 import com.quranhub.app.data.TafsirStore
 import com.quranhub.app.data.packs.PackManager
 
+/** The tafsir book the reader chose, remembered across launches; every ayah sheet style shares it. */
+class TafsirChoice(private val prefs: android.content.SharedPreferences) {
+    var bookId by mutableStateOf(prefs.getString("book", null))
+        private set
+    val book: TafsirBook get() = TafsirBook.book(bookId)
+    fun select(book: TafsirBook) {
+        bookId = book.id
+        prefs.edit { putString("book", book.id) }
+    }
+}
+
+@Composable
+fun rememberTafsirChoice(): TafsirChoice {
+    val context = LocalContext.current
+    return remember { TafsirChoice(context.getSharedPreferences("tafsir", android.content.Context.MODE_PRIVATE)) }
+}
+
+/** [book]'s entry for [ayah], or null until its pack is installed (re-read once it is). */
+@Composable
+fun rememberTafsirEntry(book: TafsirBook, ayah: AyahRef): TafsirEntry? {
+    val context = LocalContext.current
+    val packs = remember { PackManager.get(context) }
+    val revision = packs.revision
+    return remember(book, ayah, revision) { TafsirStore.entry(book, packs.storage.file(book.fileName, "tafsir"), ayah) }
+}
+
+/** The ayah before or after [entry]'s group (or [ayah]), crossing into the next or previous surah. */
+fun tafsirNext(store: MushafStore?, entry: TafsirEntry?, ayah: AyahRef, direction: Int): AyahRef? {
+    val first = entry?.firstAyah ?: ayah.ayah
+    val last = entry?.lastAyah ?: ayah.ayah
+    val count = { surah: Int -> store?.surahs?.firstOrNull { it.number == surah }?.versesCount ?: 0 }
+    if (direction > 0) {
+        if (last < count(ayah.surah)) return AyahRef(ayah.surah, last + 1)
+        return if (ayah.surah < 114) AyahRef(ayah.surah + 1, 1) else null
+    }
+    if (first > 1) return AyahRef(ayah.surah, first - 1)
+    if (ayah.surah <= 1) return null
+    return AyahRef(ayah.surah - 1, maxOf(count(ayah.surah - 1), 1))
+}
+
 /** The tafsir of [ayah]: book chips, the text, previous / next ayah (which move [ayah]). */
 @Composable
 fun TafsirPanel(ayah: AyahRef, store: MushafStore?, onAyahChange: (AyahRef) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val prefs = remember { context.getSharedPreferences("tafsir", android.content.Context.MODE_PRIVATE) }
-    var bookId by remember { mutableStateOf(prefs.getString("book", null)) }
-    val book = TafsirBook.book(bookId)
+    val choice = rememberTafsirChoice()
+    val book = choice.book
     val packs = remember { PackManager.get(context) }
-    val revision = packs.revision // re-read once a pack is installed
-    val entry = remember(book, ayah, revision) {
-        TafsirStore.entry(book, packs.storage.file(book.fileName, "tafsir"), ayah)
-    }
-
-    fun next(direction: Int): AyahRef? {
-        val first = entry?.firstAyah ?: ayah.ayah
-        val last = entry?.lastAyah ?: ayah.ayah
-        val count = { surah: Int -> store?.surahs?.firstOrNull { it.number == surah }?.versesCount ?: 0 }
-        if (direction > 0) {
-            if (last < count(ayah.surah)) return AyahRef(ayah.surah, last + 1)
-            return if (ayah.surah < 114) AyahRef(ayah.surah + 1, 1) else null
-        }
-        if (first > 1) return AyahRef(ayah.surah, first - 1)
-        if (ayah.surah <= 1) return null
-        return AyahRef(ayah.surah - 1, maxOf(count(ayah.surah - 1), 1))
-    }
+    val entry = rememberTafsirEntry(book, ayah)
+    fun next(direction: Int) = tafsirNext(store, entry, ayah, direction)
 
     Column(modifier) {
         BookChips(book) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            bookId = it.id
-            prefs.edit { putString("book", it.id) }
+            choice.select(it)
         }
         Spacer(Modifier.padding(top = 10.dp))
         HorizontalDivider()
@@ -123,15 +146,21 @@ fun TafsirPanel(ayah: AyahRef, store: MushafStore?, onAyahChange: (AyahRef) -> U
 @Composable
 private fun BookChips(selected: TafsirBook, onSelect: (TafsirBook) -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TafsirBook.all.forEach { book ->
+        // Lazy and scrolled to the chosen book, so one far along the bar is in view when the sheet opens.
+        val chips = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(selected.id) {
+            val i = TafsirBook.all.indexOfFirst { it.id == selected.id }
+            if (i >= 0) chips.animateScrollToItem((i - 1).coerceAtLeast(0))
+        }
+        androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), state = chips, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(TafsirBook.all.size) { bi -> val book = TafsirBook.all[bi]
                 val on = book.id == selected.id
                 Text(
                     book.name,
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
                     color = if (on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
-                        .background(if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
+                        .background(if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), CircleShape)
                         .clickable { onSelect(book) }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
@@ -141,7 +170,7 @@ private fun BookChips(selected: TafsirBook, onSelect: (TafsirBook) -> Unit) {
 }
 
 @Composable
-private fun EntryText(book: TafsirBook, entry: TafsirEntry) {
+internal fun EntryText(book: TafsirBook, entry: TafsirEntry) {
     val quote = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     // Paragraphs in a lazy list: Ibn Kathir runs to 100,000 characters for an ayah.
     val paragraphs = remember(entry, quote) { entry.text.split('\n').map { styled(it, quote) } }
@@ -171,7 +200,7 @@ private fun EntryText(book: TafsirBook, entry: TafsirEntry) {
 }
 
 /** Quran quotes (inside ﴿ ﴾) in [quote] style. */
-private fun styled(text: String, quote: SpanStyle): AnnotatedString = buildAnnotatedString {
+internal fun styled(text: String, quote: SpanStyle): AnnotatedString = buildAnnotatedString {
     var rest = text
     while (true) {
         val open = rest.indexOf('﴿')
@@ -185,7 +214,7 @@ private fun styled(text: String, quote: SpanStyle): AnnotatedString = buildAnnot
 
 /** Shown until the book's pack is installed. */
 @Composable
-private fun TafsirDownload(book: TafsirBook, packs: PackManager) {
+internal fun TafsirDownload(book: TafsirBook, packs: PackManager) {
     val context = LocalContext.current
     val info = packs.packInfo(book.packId)
     LaunchedEffect(book.packId) { if (info == null) packs.loadManifest() }

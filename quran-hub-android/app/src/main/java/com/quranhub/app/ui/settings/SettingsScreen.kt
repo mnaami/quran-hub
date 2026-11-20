@@ -281,6 +281,14 @@ private fun ReadingPage(state: AppState) {
             Triple(true, stringResource(R.string.page_turning_vertical), stringResource(R.string.page_turning_vertical_sub)),
         ), state.verticalPages, state::updateVerticalPages)
     }
+    Header(R.string.ayah_sheet)
+    Group {
+        ChoiceRows(listOf(
+            Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Card, stringResource(R.string.ayah_sheet_card), stringResource(R.string.ayah_sheet_card_sub)),
+            Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Study, stringResource(R.string.ayah_sheet_study), stringResource(R.string.ayah_sheet_study_sub)),
+            Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Lift, stringResource(R.string.ayah_sheet_lift), stringResource(R.string.ayah_sheet_lift_sub)),
+        ), state.ayahSheetStyle, state::updateAyahSheetStyle)
+    }
     Header(R.string.page_progress_style)
     Group {
         ChoiceRows(listOf(

@@ -59,6 +59,9 @@ class MainActivity : ComponentActivity() {
         // Debug: `--es debug.tafsir 2:3` opens that ayah's tafsir.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.tafsir")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) -> com.quranhub.app.ui.reader.debugTafsir = com.quranhub.app.data.AyahRef(s, a) }
+        // Debug: `--es debug.ayah 2:148` opens that ayah's long-press sheet.
+        if (BuildConfig.DEBUG) intent?.getStringExtra("debug.ayah")?.split(":")?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == 2 }?.let { (s, a) -> com.quranhub.app.ui.reader.debugAyah = com.quranhub.app.data.AyahRef(s, a) }
         // Debug: `--es debug.play 2:255` starts recitation there.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.play")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) ->
@@ -95,7 +98,8 @@ fun QuranHubApp() {
             // `--es debug.theme Dark --es debug.pageTheme Night` for theme screenshots.
             if (BuildConfig.DEBUG) {
                 intent?.getStringExtra("debug.theme")?.let { n -> ThemeChoice.entries.firstOrNull { e -> e.name == n }?.let(it::updateTheme) }
-                intent?.getStringExtra("debug.pageTheme")?.let { n -> PageTheme.entries.firstOrNull { e -> e.name == n }?.let(it::updatePageTheme) }
+                intent?.getStringExtra("debug.ayahSheet")?.let { n -> com.quranhub.app.ui.reader.AyahSheetStyle.entries.firstOrNull { it.name == n }?.let(it::updateAyahSheetStyle) }
+        intent?.getStringExtra("debug.pageTheme")?.let { n -> PageTheme.entries.firstOrNull { e -> e.name == n }?.let(it::updatePageTheme) }
                 if (intent?.getBooleanExtra("debug.showChrome", false) == true) it.readerChrome = true
                 // `--ez debug.settings true` opens the Settings tab.
                 if (intent?.hasExtra("debug.settings") == true) it.tab = Tab.Settings
