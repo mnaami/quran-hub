@@ -20,6 +20,26 @@ struct SourcesView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, .rightToLeft)
                 }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "نصوص تفسيري القرطبي والطبري من المكتبة القرآنية الشاملة (qul.tarteel.ai).")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .rightToLeft)
+                    Text(verbatim: "Al-Qurtubi and At-Tabari text from the Quranic Universal Library (qul.tarteel.ai).")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "إعراب الكلمات من «شجرة القرآن النحوية» (The Quranic Treebank، NoorBayan، رخصة MIT)، المبنية على «المدونة القرآنية» للدكتور قيس دوكس رحمه الله (corpus.quran.com).")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .rightToLeft)
+                    Text(verbatim: "Word i'rab from The Quranic Treebank by NoorBayan (MIT licence), built on the Quranic Arabic Corpus by Dr. Kais Dukes (corpus.quran.com).")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
                 Link(destination: URL(string: "https://quranpedia.net")!) {
                     Text("Tafsir text from Quranpedia (quranpedia.net), open data.")
                         .font(.footnote)

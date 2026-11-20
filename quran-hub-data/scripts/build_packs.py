@@ -125,7 +125,8 @@ def main() -> int:
 
     # Tafsir books (build_tafsir.py): one pack each, any riwayah, fetched from the ayah sheet.
     import build_tafsir
-    for book in build_tafsir.BOOKS:
+    words = dict(id="words", name="إعراب الكلمات", nameEn="Word-by-word i'rab")  # build_word_irab.py
+    for book in build_tafsir.BOOKS + [words]:
         db = src / f"tafsir-{book['id']}.db"
         if db.exists():
             specs.append(dict(id=f"tafsir-{book['id']}", riwayah=None, kind="tafsir", title=book["nameEn"],
