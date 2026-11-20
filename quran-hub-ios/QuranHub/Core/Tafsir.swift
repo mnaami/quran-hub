@@ -27,6 +27,10 @@ struct TafsirBook: Identifiable, Hashable {
                    author: "الحسين بن مسعود البغوي", authorEn: "Al-Husayn ibn Mas'ud al-Baghawi"),
         TafsirBook(id: "ibnkathir", name: "ابن كثير", nameEn: "Ibn Kathir",
                    author: "إسماعيل بن عمر بن كثير", authorEn: "Ibn Kathir"),
+        TafsirBook(id: "qurtubi", name: "القرطبي", nameEn: "Al-Qurtubi",
+                   author: "محمد بن أحمد القرطبي", authorEn: "Muhammad ibn Ahmad al-Qurtubi"),
+        TafsirBook(id: "tabari", name: "الطبري", nameEn: "At-Tabari",
+                   author: "محمد بن جرير الطبري", authorEn: "Muhammad ibn Jarir at-Tabari"),
     ]
 
     static func book(_ id: String) -> TafsirBook { all.first { $0.id == id } ?? all[0] }

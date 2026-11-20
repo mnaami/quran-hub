@@ -47,6 +47,11 @@ BOOKS = [
          author="إسماعيل بن عمر بن كثير", authorEn="Ibn Kathir"),
     dict(id="baghawi", book=2, split="headings", name="تفسير البغوي", nameEn="Al-Baghawi",
          author="الحسين بن مسعود البغوي", authorEn="Al-Husayn ibn Mas'ud al-Baghawi"),
+    # From QUL (Quranic Universal Library, Tarteel), via the spa5k/tafsir_api mirror.
+    dict(id="qurtubi", qul="ar-tafseer-al-qurtubi", name="تفسير القرطبي", nameEn="Al-Qurtubi",
+         author="محمد بن أحمد القرطبي", authorEn="Muhammad ibn Ahmad al-Qurtubi"),
+    dict(id="tabari", qul="ar-tafsir-al-tabari", name="تفسير الطبري", nameEn="At-Tabari",
+         author="محمد بن جرير الطبري", authorEn="Muhammad ibn Jarir at-Tabari"),
     dict(id="jalalayn", book=272, name="تفسير الجلالين", nameEn="Al-Jalalayn",
          author="جلال الدين المحلي وجلال الدين السيوطي", authorEn="Al-Mahalli and Al-Suyuti"),
 ]
@@ -177,9 +182,34 @@ def load_by_headings(path: Path) -> dict[tuple[int, int], str]:
     return texts
 
 
+SPA5K = "https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/"
+
+
+def load_qul(slug: str, cache: Path) -> dict[tuple[int, int], str]:
+    """A QUL (qul.tarteel.ai) tafsir, already split per ayah, through spa5k/tafsir_api's
+    static JSON mirror: tafsir/<slug>/<surah>.json = [{"surah", "ayah", "text"}]."""
+    folder = cache / slug
+    folder.mkdir(parents=True, exist_ok=True)
+    texts: dict[tuple[int, int], str] = {}
+    for surah in range(1, 115):
+        path = folder / f"{surah}.json"
+        if not path.exists():
+            request = urllib.request.Request(f"{SPA5K}{slug}/{surah}.json", headers={"User-Agent": "Mozilla/5.0"})
+            path.write_bytes(urllib.request.urlopen(request, timeout=120).read())
+        data = json.loads(path.read_text())
+        for row in data["ayahs"] if isinstance(data, dict) else data:
+            text = clean(row.get("text") or "")
+            if text:
+                texts[(int(row.get("surah", surah)), int(row["ayah"]))] = text
+    return texts
+
+
 def build(book: dict, dump: Path, out: Path, version: str) -> None:
-    texts = load_dump(dump)
-    if book.get("split") == "headings":
+    if "qul" in book:
+        texts = load_qul(book["qul"], dump)
+    else:
+        texts = load_dump(dump)
+    if book.get("split") == "headings" and "qul" not in book:
         split = load_by_headings(dump)
         # surahs where no heading was found keep Quranpedia's own (page-based) mapping
         done = {surah for surah, _ in split}
@@ -217,7 +247,9 @@ def build(book: dict, dump: Path, out: Path, version: str) -> None:
         rows += [(surah, a, i) for a in range(first, last + 1)]
     con.executemany("INSERT INTO ayahs VALUES (?,?,?)", rows)
     meta = dict(id=book["id"], name=book["name"], nameEn=book["nameEn"], author=book["author"],
-                authorEn=book["authorEn"], source="https://quranpedia.net", sourceBook=str(book["book"]),
+                authorEn=book["authorEn"],
+                source="https://qul.tarteel.ai" if "qul" in book else "https://quranpedia.net",
+                sourceBook=str(book.get("book", book.get("qul"))),
                 dumpVersion=version)
     con.executemany("INSERT INTO meta VALUES (?,?)", meta.items())
     con.commit()
@@ -239,6 +271,9 @@ def main() -> int:
         urllib.request.urlretrieve(DUMPS + "manifest.json", manifest)
     version = json.loads(manifest.read_text())["version"]
     for book in BOOKS:
+        if "qul" in book:
+            build(book, dumps.parent / "qul", out, version)
+            continue
         path = dumps / f"tafsir-book-{book['book']}.json.gz"
         if not path.exists():
             print(f"downloading {path.name}", file=sys.stderr)
