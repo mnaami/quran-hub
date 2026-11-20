@@ -236,6 +236,13 @@ private fun ReadingPage(state: AppState) {
         SwitchRow(R.string.lock_portrait, state.lockPortrait, state::updateLockPortrait)
     }
     Footer(stringResource(R.string.keep_screen_on_footer))
+    Header(R.string.page_turning)
+    Group {
+        ChoiceRows(listOf(
+            Triple(false, stringResource(R.string.page_turning_sideways), stringResource(R.string.page_turning_sideways_sub)),
+            Triple(true, stringResource(R.string.page_turning_vertical), stringResource(R.string.page_turning_vertical_sub)),
+        ), state.verticalPages, state::updateVerticalPages)
+    }
     Header(R.string.page_progress_style)
     Group {
         ChoiceRows(listOf(

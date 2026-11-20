@@ -208,4 +208,9 @@
     <string name="auto_scroll_faster">أسرع</string>
     <string name="auto_scroll_unit">سطر/دقيقة</string>
     <string name="auto_scroll_speed_a11y">%1$d سطر في الدقيقة</string>
+    <string name="page_turning">تقليب الصفحات</string>
+    <string name="page_turning_sideways">أفقي</string>
+    <string name="page_turning_sideways_sub">اسحب يمينًا أو يسارًا كالمصحف المطبوع</string>
+    <string name="page_turning_vertical">عمودي</string>
+    <string name="page_turning_vertical_sub">اسحب للأعلى للصفحة التالية</string>
 </resources>

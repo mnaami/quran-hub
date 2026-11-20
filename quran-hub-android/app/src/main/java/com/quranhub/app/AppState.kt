@@ -72,6 +72,13 @@ class AppState(context: Context) {
         prefs.edit().putBoolean(KEY_FOLLOW_SWIPES, value).apply()
     }
 
+    /** Pages turn up and down (swipe up for the next page) instead of sideways. */
+    var verticalPages by mutableStateOf(prefs.getBoolean(KEY_VERTICAL_PAGES, false))
+        private set
+    fun updateVerticalPages(value: Boolean) {
+        verticalPages = value
+        prefs.edit().putBoolean(KEY_VERTICAL_PAGES, value).apply()
+    }
     /** Auto-scroll reading speed, mushaf lines a minute. */
     var autoScrollSpeed by mutableIntStateOf(
         prefs.getInt(KEY_AUTO_SCROLL_SPEED, com.quranhub.app.ui.reader.AutoScroll.DEFAULT_SPEED)
@@ -137,5 +144,6 @@ class AppState(context: Context) {
         const val KEY_WELCOME = "packs.didShowWelcome"
         const val KEY_LAST_PAGE = "reading.lastPage"
         const val KEY_AUTO_SCROLL_SPEED = "reading.autoScrollSpeed"
+        const val KEY_VERTICAL_PAGES = "reading.verticalPages"
     }
 }

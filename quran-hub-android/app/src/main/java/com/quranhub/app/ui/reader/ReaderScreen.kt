@@ -271,13 +271,9 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 onClose = ::exitAutoScroll,
             )
         } else CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            HorizontalPager(
-                state = pagerState,
-                reverseLayout = true,
-                beyondViewportPageCount = 1,
-                key = { it },
-                modifier = Modifier.fillMaxSize(),
-            ) { index ->
+            // Settings › Reading › Page turning: sideways (page 1 on the right, like a printed
+            // mushaf) or up and down (page 1 at the top, swipe up for the next).
+            val pageContent: @Composable androidx.compose.foundation.pager.PagerScope.(Int) -> Unit = { index ->
                 val page = index + 1
                 val highlight = selection?.takeIf { it.page == page }?.ayah ?: flash?.takeIf { it.page == page }?.ayah ?: playing
                 // Keep the page's last line clear of the mini player. In landscape the page is
@@ -296,6 +292,13 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                     }
                 }
             }
+            if (state.verticalPages) androidx.compose.foundation.pager.VerticalPager(
+                state = pagerState, beyondViewportPageCount = 1, key = { it }, modifier = Modifier.fillMaxSize(),
+                pageContent = pageContent,
+            ) else HorizontalPager(
+                state = pagerState, reverseLayout = true, beyondViewportPageCount = 1, key = { it },
+                modifier = Modifier.fillMaxSize(), pageContent = pageContent,
+            )
         }
 
         AnimatedVisibility(
