@@ -320,6 +320,7 @@ object RecitationController {
     // Queue
 
     private fun load(start: PlaybackPosition) {
+        error = null
         timings?.let { return loadSurahFile(start, SurahFilePlayback.startMs(start, it)) }
         val exo = exo()
         queued.clear()
@@ -416,6 +417,8 @@ object RecitationController {
             loadedSurah = surah
         } else {
             exo.seekTo(ms)
+            // After an error the player is idle: a seek alone wouldn't load anything.
+            if (exo.playbackState == Player.STATE_IDLE) exo.prepare()
         }
     }
 
