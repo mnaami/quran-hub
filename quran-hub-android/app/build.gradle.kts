@@ -15,8 +15,11 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
-        // Dev pack server. 127.0.0.1 works on a phone or emulator after `adb reverse tcp:8080 tcp:8080`.
-        buildConfigField("String", "DEFAULT_MANIFEST_URL", "\"http://127.0.0.1:8080/manifest.json\"")
+        // The one place for the pack manifest URL; override with -PquranHubManifestUrl=https://... .
+        // Dev default: 127.0.0.1 works on a phone or emulator after `adb reverse tcp:8080 tcp:8080`.
+        // A release build needs an HTTPS/CDN host (see README).
+        val manifestUrl = providers.gradleProperty("quranHubManifestUrl").getOrElse("http://127.0.0.1:8080/manifest.json")
+        buildConfigField("String", "DEFAULT_MANIFEST_URL", "\"$manifestUrl\"")
     }
 
     buildTypes {
