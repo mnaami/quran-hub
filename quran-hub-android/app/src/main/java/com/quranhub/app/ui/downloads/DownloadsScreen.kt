@@ -2,6 +2,9 @@ package com.quranhub.app.ui.downloads
 
 import com.quranhub.app.audio.AudioDownloads
 import com.quranhub.app.audio.AudioFiles
+import com.quranhub.app.audio.NetworkMonitor
+import com.quranhub.app.audio.StorageCheck
+import com.quranhub.app.data.DownloadSettings
 import com.quranhub.app.audio.Reciters
 import com.quranhub.app.data.DevPack
 import com.quranhub.app.ui.displayName
@@ -107,8 +110,8 @@ private sealed interface DlRoute {
 /** Settings › Downloads: two short groups, the Mushaf (Hafs, Warsh) and Recitations (downloaded reciters,
  *  then "All reciters"); each opens its own page. Drawn like the iOS app (grouped lists). */
 @Composable
-fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    var route by remember { mutableStateOf<DlRoute>(DlRoute.Root) }
+fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier = Modifier, openReciter: String? = null) {
+    var route by remember(openReciter) { mutableStateOf(openReciter?.let { DlRoute.Reciter(it, fromList = false) } ?: DlRoute.Root) }
     val back: () -> Unit = {
         route = when (val r = route) {
             DlRoute.Root -> { onBack(); DlRoute.Root }
@@ -192,6 +195,21 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
                 })
             }
         }
+        Spacer(Modifier.height(16.dp))
+        Group {
+            NavRow(stringResource(R.string.wifi_only), onClick = {
+                DownloadSettings.change(context, !DownloadSettings.wifiOnly)
+                AudioDownloads.applyNetworkSetting(context)
+                packs.applyNetworkSetting()
+            }, trailing = {
+                androidx.compose.material3.Switch(checked = DownloadSettings.wifiOnly, onCheckedChange = {
+                    DownloadSettings.change(context, it)
+                    AudioDownloads.applyNetworkSetting(context)
+                    packs.applyNetworkSetting()
+                })
+            })
+        }
+        Footer(stringResource(R.string.wifi_only_footer))
         Header(R.string.recitations)
         Group {
             val all = Reciters.all(context)
@@ -314,13 +332,23 @@ private fun AllReciters(onOpen: (String) -> Unit) {
 private fun GroupScope.ReciterItem(reciter: com.quranhub.app.audio.Reciter, onClick: () -> Unit) {
     val context = LocalContext.current
     val job = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
+    val failure = AudioDownloads.failures[AudioDownloads.key(reciter, null)]
     val used = AudioFiles.bytesUsed(context, reciter)
     val sub = when {
+        job?.waiting == true -> stringResource(waitingLabel())
         job != null -> stringResource(R.string.downloading_percent, (job.fraction * 100).toInt().localized())
+        failure != null -> stringResource(R.string.n_of_m_failed, failure.done.localized(), failure.total.localized(), failure.failed.localized())
         used > 0 -> bytes(used)
         else -> null
     }
     NavRow(reciter.name(LocalConfiguration.current.locales[0]), sub, onClick = onClick)
+}
+
+/** What a queued download is waiting for. */
+private fun waitingLabel() = when {
+    !NetworkMonitor.isOnline -> R.string.waiting_for_internet
+    DownloadSettings.wifiOnly && NetworkMonitor.isExpensive -> R.string.waiting_for_wifi
+    else -> R.string.waiting
 }
 
 /** Downloads › one reciter: download all or single surahs, delete, space used. */
@@ -329,6 +357,9 @@ private fun ReciterPage(id: String) {
     val context = LocalContext.current
     val reciter = Reciters.all(context).firstOrNull { it.id == id } ?: return
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmAll by remember { mutableStateOf(false) }
+    var noSpace by remember { mutableStateOf<Long?>(null) }
+    AudioDownloads.revision
     val surahs = DevPack.get(context).store(reciter.riwayah)?.surahs?.sortedBy { it.number }.orEmpty()
     val counts = surahs.map { it.number to it.versesCount }
     val all = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
@@ -337,15 +368,24 @@ private fun ReciterPage(id: String) {
         Spacer(Modifier.height(8.dp))
         Group {
             if (all != null) {
-                NavRow(stringResource(R.string.downloading_all_surahs), stringResource(R.string.n_of_m_ayat, all.done, all.total), trailing = {
-                    TextButton(onClick = { AudioDownloads.cancel(reciter, null) }) { Text(stringResource(R.string.cancel)) }
+                NavRow(stringResource(R.string.downloading_all_surahs),
+                    if (all.waiting) stringResource(waitingLabel()) else stringResource(R.string.n_of_m_ayat, all.done, all.total), trailing = {
+                    TextButton(onClick = { AudioDownloads.cancel(context, reciter, null) }) { Text(stringResource(R.string.cancel)) }
                 })
                 LinearProgressIndicator(progress = { all.fraction }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp))
             } else {
                 NavRow(stringResource(R.string.download_all_surahs), titleColor = MaterialTheme.colorScheme.primary,
-                    onClick = { AudioDownloads.download(context, reciter, counts, null) }, trailing = {
+                    onClick = {
+                        val need = AudioDownloads.remainingBytes(context, reciter) ?: 0L
+                        if (StorageCheck.hasRoom(need, AudioDownloads.freeBytes(context))) confirmAll = true else noSpace = need
+                    }, trailing = {
                         Icon(Icons.Outlined.Download, null, tint = MaterialTheme.colorScheme.primary)
                     })
+                AudioDownloads.failures[AudioDownloads.key(reciter, null)]?.let { failure ->
+                    NavRow(stringResource(R.string.n_of_m_failed, failure.done.localized(), failure.total.localized(), failure.failed.localized()), trailing = {
+                        TextButton(onClick = { AudioDownloads.download(context, reciter, counts, null) }) { Text(stringResource(R.string.retry)) }
+                    })
+                }
             }
             NavRow(stringResource(R.string.used), value = bytes(used), trailing = {})
             if (used > 0) NavRow(stringResource(R.string.delete_audio), titleColor = MaterialTheme.colorScheme.error,
@@ -360,11 +400,15 @@ private fun ReciterPage(id: String) {
             surahs.forEach { surah ->
                 val job = AudioDownloads.jobs[AudioDownloads.key(reciter, surah.number)]
                 val done = AudioDownloads.isDownloaded(context, reciter, surah.number, surah.versesCount)
-                NavRow("${surah.number.localized()}. ${surah.displayName()}", trailing = {
+                val failure = AudioDownloads.failures[AudioDownloads.key(reciter, surah.number)].takeIf { job == null && !done }
+                NavRow("${surah.number.localized()}. ${surah.displayName()}",
+                    failure?.let { stringResource(R.string.n_of_m_failed, it.done.localized(), it.total.localized(), it.failed.localized()) }
+                        ?: if (job?.waiting == true) stringResource(waitingLabel()) else null,
+                    trailing = {
                     when {
                         job != null -> {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)
-                                .clickable { AudioDownloads.cancel(reciter, surah.number) }) {
+                                .clickable { AudioDownloads.cancel(context, reciter, surah.number) }) {
                                 CircularProgressIndicator(progress = { job.fraction.coerceAtLeast(0.02f) }, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
                                 Icon(Icons.Filled.Close, stringResource(R.string.cancel), Modifier.size(12.dp))
                             }
@@ -373,12 +417,43 @@ private fun ReciterPage(id: String) {
                             Icon(Icons.Filled.CheckCircle, stringResource(R.string.delete), tint = Color(0xFF2E9E5B))
                         }
                         else -> IconButton(onClick = { AudioDownloads.download(context, reciter, listOf(surah.number to surah.versesCount), surah.number) }) {
-                            Icon(Icons.Outlined.Download, stringResource(R.string.download), tint = MaterialTheme.colorScheme.primary)
+                            Icon(if (failure != null) Icons.Outlined.Refresh else Icons.Outlined.Download,
+                                stringResource(if (failure != null) R.string.retry else R.string.download), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 })
             }
         }
+    }
+    if (confirmAll) {
+        val need = AudioDownloads.remainingBytes(context, reciter)
+        AlertDialog(
+            onDismissRequest = { confirmAll = false },
+            title = { Text(stringResource(R.string.download_all_title)) },
+            text = {
+                Text(buildString {
+                    if (need != null) append(stringResource(R.string.download_all_size_body, bytes(need)))
+                    if (DownloadSettings.wifiOnly) {
+                        if (isNotEmpty()) append(' ')
+                        append(stringResource(R.string.download_all_wifi_note))
+                    }
+                })
+            },
+            confirmButton = {
+                TextButton(onClick = { AudioDownloads.download(context, reciter, counts, null); confirmAll = false }) {
+                    Text(stringResource(R.string.download))
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    noSpace?.let { need ->
+        AlertDialog(
+            onDismissRequest = { noSpace = null },
+            title = { Text(stringResource(R.string.not_enough_space)) },
+            text = { Text(stringResource(R.string.not_enough_space_body, bytes(need), bytes(AudioDownloads.freeBytes(context)))) },
+            confirmButton = { TextButton(onClick = { noSpace = null }) { Text(stringResource(R.string.ok)) } },
+        )
     }
     if (confirmDelete) {
         AlertDialog(
@@ -402,7 +477,8 @@ private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager) {
     val size = bytes(pack.size)
     val sub = when (state) {
         PackManager.State.NotInstalled -> size
-        PackManager.State.Queued -> stringResource(R.string.waiting)
+        PackManager.State.Queued -> stringResource(if (NetworkMonitor.isOnline) R.string.waiting else R.string.waiting_for_internet)
+        PackManager.State.Retrying -> stringResource(R.string.retrying)
         is PackManager.State.Downloading -> stringResource(R.string.percent_of, (state.fraction * 100).toInt().localized(), size)
         is PackManager.State.Installed -> stringResource(R.string.downloaded)
         is PackManager.State.UpdateAvailable -> stringResource(R.string.update_available, size)
@@ -421,7 +497,7 @@ private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.St
         is PackManager.State.UpdateAvailable -> IconButton(onClick = { packs.download(pack.id) }) {
             Icon(Icons.Outlined.Sync, stringResource(R.string.update), tint = MaterialTheme.colorScheme.primary)
         }
-        PackManager.State.Queued, is PackManager.State.Downloading -> {
+        PackManager.State.Queued, PackManager.State.Retrying, is PackManager.State.Downloading -> {
             val target = (state as? PackManager.State.Downloading)?.fraction ?: 0f
             val progress by animateFloatAsState(target.coerceAtLeast(0.02f), label = "pack")
             IconButton(onClick = { packs.cancel(pack.id) }) {
@@ -495,7 +571,7 @@ fun WelcomeSheet(packs: PackManager, current: Riwayah, onChoose: (Riwayah) -> Un
 @Composable
 fun MissingPage(page: Int, riwayah: Riwayah, packs: PackManager, modifier: Modifier = Modifier) {
     var refreshed by remember(riwayah) { mutableStateOf(false) }
-    LaunchedEffect(page, riwayah, packs.manifest) {
+    LaunchedEffect(page, riwayah, packs.manifest, NetworkMonitor.isOnline) {
         // The page is missing but the cached manifest has nothing left to fetch for it
         // (e.g. it predates the Warsh layout packs): refresh it once.
         val nothingToFetch = packs.requiredPacks(page, riwayah).all { packs.isInstalled(it.id) }
@@ -519,13 +595,21 @@ fun MissingPage(page: Int, riwayah: Riwayah, packs: PackManager, modifier: Modif
             Icon(if (failed) Icons.Outlined.ErrorOutline else Icons.Outlined.CloudDownload, null,
                 tint = if (failed) Color(0xFFE08A00) else MaterialTheme.colorScheme.primary)
         }
-        if (packs.packs.isEmpty()) {
+        if (packs.packs.isEmpty() && !NetworkMonitor.isOnline) {
+            Text(stringResource(R.string.waiting_for_internet), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        } else if (packs.packs.isEmpty()) {
             Text(stringResource(R.string.not_downloaded_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.not_downloaded_body), textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Text(stringResource(if (failed) R.string.download_failed else R.string.downloading_page), style = MaterialTheme.typography.titleMedium)
-            if (failed) Button(onClick = { needed.forEach { packs.download(it.id, priority = true) } }) { Text(stringResource(R.string.try_again)) }
+            val retrying = needed.any { packs.state(it.id) == PackManager.State.Retrying }
+            Text(stringResource(when {
+                !NetworkMonitor.isOnline -> R.string.waiting_for_internet
+                failed -> R.string.download_failed
+                retrying -> R.string.retrying
+                else -> R.string.downloading_page
+            }), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            if (failed && NetworkMonitor.isOnline) Button(onClick = { needed.forEach { packs.download(it.id, priority = true) } }) { Text(stringResource(R.string.try_again)) }
         }
         Text(page.localized(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

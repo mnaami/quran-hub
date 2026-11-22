@@ -224,7 +224,16 @@ internal fun TafsirDownload(book: TafsirBook, packs: PackManager) {
         Text(book.name, style = MaterialTheme.typography.titleMedium)
         Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when (val state = packs.state(book.packId)) {
-            PackManager.State.Queued -> CircularProgressIndicator(Modifier.size(28.dp))
+            PackManager.State.Queued, PackManager.State.Retrying -> {
+                if (!com.quranhub.app.audio.NetworkMonitor.isOnline) {
+                    Text(stringResource(R.string.waiting_for_internet), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                } else {
+                    CircularProgressIndicator(Modifier.size(28.dp))
+                    if (state == PackManager.State.Retrying) Text(stringResource(R.string.retrying),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             is PackManager.State.Downloading -> LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.width(160.dp))
             else -> {
                 if (state is PackManager.State.Failed) {

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -15,6 +16,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.quranhub.app.BuildConfig
+import com.quranhub.app.data.DownloadSettings
 import com.quranhub.app.data.Riwayah
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.TimeUnit
 
 /**
  * Manifest, pack states and download control (WorkManager), observable from
@@ -33,6 +36,8 @@ class PackManager private constructor(private val context: Context) {
     sealed interface State {
         data object NotInstalled : State
         data object Queued : State
+        /** The last attempt failed; WorkManager tries again by itself. */
+        data object Retrying : State
         data class Downloading(val fraction: Float) : State
         data class Installed(val version: Int) : State
         data class UpdateAvailable(val installed: Int) : State
@@ -111,7 +116,7 @@ class PackManager private constructor(private val context: Context) {
 
     fun isInstalled(id: String) = storage.installed.containsKey(id)
 
-    fun isBusy(id: String) = when (state(id)) { State.Queued, is State.Downloading -> true; else -> false }
+    fun isBusy(id: String) = when (state(id)) { State.Queued, State.Retrying, is State.Downloading -> true; else -> false }
 
     fun needsDownload(id: String) = when (state(id)) {
         State.NotInstalled, is State.UpdateAvailable, is State.Failed -> true
@@ -128,7 +133,8 @@ class PackManager private constructor(private val context: Context) {
         for (info in infos) {
             val id = info.tags.firstOrNull { it.startsWith("pack:") }?.removePrefix("pack:") ?: continue
             when (info.state) {
-                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> next[id] = State.Queued
+                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED ->
+                    next[id] = if (info.runAttemptCount > 0) State.Retrying else State.Queued
                 WorkInfo.State.RUNNING -> {
                     // Running but waiting for a download slot: no progress reported yet.
                     if (!info.progress.keyValueMap.containsKey(PackDownloadWorker.KEY_TOTAL)) {
@@ -157,18 +163,42 @@ class PackManager private constructor(private val context: Context) {
     fun download(id: String, priority: Boolean = false) {
         val info = packInfo(id) ?: return
         if (isBusy(id) && !priority) return
+        // Queued for Wi-Fi but the reader needs it now on mobile data: requeue it without that rule.
+        val heldForWifi = priority && state(id) == State.Queued && DownloadSettings.wifiOnly &&
+            com.quranhub.app.audio.NetworkMonitor.isExpensive
         val request = OneTimeWorkRequestBuilder<PackDownloadWorker>()
             .setInputData(workDataOf(PackDownloadWorker.KEY_ID to id))
             .addTag(PackDownloadWorker.TAG)
             .addTag("pack:$id")
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            // Wi-Fi only applies to bulk downloads: a page or tafsir the reader has open still loads on mobile data.
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(
+                if (priority) NetworkType.CONNECTED else DownloadSettings.networkType(context)).build())
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
             .apply { if (priority) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
             .build()
         workStates[id] = State.Queued
         // KEEP: a running download continues; REPLACE only for a newer version.
         val policy = if (state(id) is State.UpdateAvailable || storage.installed[id]?.version?.let { it < info.version } == true)
             ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-        work.enqueueUniqueWork("pack-$id", if (priority) ExistingWorkPolicy.KEEP else policy, request)
+        work.enqueueUniqueWork("pack-$id", when {
+            heldForWifi -> ExistingWorkPolicy.REPLACE
+            priority -> ExistingWorkPolicy.KEEP
+            else -> policy
+        }, request)
+    }
+
+    /** The Wi-Fi setting changed: downloads waiting or running continue under the new rule. */
+    fun applyNetworkSetting() {
+        packs.filter { isBusy(it.id) }.forEach { pack ->
+            val request = OneTimeWorkRequestBuilder<PackDownloadWorker>()
+                .setInputData(workDataOf(PackDownloadWorker.KEY_ID to pack.id))
+                .addTag(PackDownloadWorker.TAG)
+                .addTag("pack:${pack.id}")
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(DownloadSettings.networkType(context)).build())
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
+                .build()
+            work.enqueueUniqueWork("pack-${pack.id}", ExistingWorkPolicy.REPLACE, request)
+        }
     }
 
     fun downloadAll(packs: List<PackInfo>) = packs.filter { needsDownload(it.id) }.forEach { download(it.id) }
@@ -181,7 +211,7 @@ class PackManager private constructor(private val context: Context) {
 
     /** Downloads what [page] needs ahead of the rest (expedited work). */
     fun ensure(page: Int, riwayah: Riwayah) {
-        requiredPacks(page, riwayah).filter { needsDownload(it.id) }.forEach { download(it.id, priority = true) }
+        requiredPacks(page, riwayah).filter { needsDownload(it.id) || state(it.id) == State.Queued }.forEach { download(it.id, priority = true) }
     }
 
     fun cancel(id: String) {

@@ -7,12 +7,12 @@ import android.content.Context
 import android.os.Build
 import com.quranhub.app.R
 
-/** Notification shown when WorkManager runs a pack download in the foreground. */
+/** Notification shown when WorkManager runs a pack or recitation download in the foreground. */
 object PackNotifications {
     const val ID = 4201
     private const val CHANNEL = "downloads"
 
-    fun progress(context: Context): Notification {
+    fun progress(context: Context, title: Int = R.string.downloading_mushaf): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
@@ -24,7 +24,7 @@ object PackNotifications {
         else Notification.Builder(context)
         return builder
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(context.getString(R.string.downloading_mushaf))
+            .setContentTitle(context.getString(title))
             .setOngoing(true)
             .build()
     }
