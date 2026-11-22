@@ -247,4 +247,12 @@
     <string name="not_enough_space_body">يحتاج هذا إلى نحو %1$s والمتاح %2$s.</string>
     <string name="downloading_recitation">جارٍ تنزيل التلاوة</string>
     <string name="ok">حسنًا</string>
+    <!-- Settings › About -->
+    <string name="about">حول التطبيق</string>
+    <string name="about_version">الإصدار %1$s (%2$s)</string>
+    <string name="about_tagline">تطبيق مجاني للقرآن الكريم برواية حفص وورش، بلا إعلانات ولا حساب.</string>
+    <string name="about_sources">المصادر والحقوق</string>
+    <string name="about_sources_footer">نصوص المصحف وخطوطه، وكتب التفسير، والتلاوات، ومصدر كل منها.</string>
+    <string name="about_privacy">الخصوصية</string>
+    <string name="about_privacy_text">لا يحتوي Quran Hub على حسابات ولا إعلانات ولا تتبّع. تبقى العلامات وموضع القراءة والإعدادات على هذا الجهاز، ولا تُنزَّل حزم المصاحف والتلاوات إلا عندما تطلبها.</string>
 </resources>
