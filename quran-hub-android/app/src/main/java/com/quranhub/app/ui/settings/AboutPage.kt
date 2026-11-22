@@ -56,8 +56,6 @@ internal fun AboutPage(onSources: () -> Unit) {
     }
 }
 
-@Composable
-
 /** versionName and versionCode of the installed app. */
 internal fun appVersion(context: Context): Pair<String, String> = try {
     val info = context.packageManager.getPackageInfo(context.packageName, 0)
