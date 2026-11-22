@@ -64,3 +64,10 @@ app/src/main/java/com/quranhub/app/
 app/src/test/       unit tests on the committed samples (SQLite JDBC): layout, geometry,
                     progress, bookmarks, Warsh
 ```
+
+## Manifest URL for release
+
+The pack manifest URL is set in one place: the `quranHubManifestUrl` Gradle property
+(`./gradlew assembleRelease -PquranHubManifestUrl=https://cdn.example.com/manifest.json`).
+The default is the local dev server. **A release build needs an HTTPS/CDN host**: phones on
+the road can't reach localhost, and cleartext is only allowed for 127.0.0.1 and localhost.

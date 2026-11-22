@@ -22,6 +22,7 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        QHManifestURL: $(QURANHUB_MANIFEST_URL)
         # Dev pack server on the Mac / LAN (http). Release builds will use an HTTPS CDN.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -30,6 +31,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.quranhub.app
+        # The one place for the pack manifest URL. Dev default; a release build needs an HTTPS/CDN host (see README).
+        QURANHUB_MANIFEST_URL: "http://localhost:8080/manifest.json"
         INFOPLIST_KEY_CFBundleDisplayName: Quran Hub
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

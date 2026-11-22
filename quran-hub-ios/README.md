@@ -61,3 +61,10 @@ QuranHubTests/ Unit tests
 Hafs text mode renders pages from the dev pack (QPC V2 per-page fonts).
 Image mode and Warsh are still placeholders. The dev pack is not licensed
 for release.
+
+## Manifest URL for release
+
+The pack manifest URL is set in one place: the `QURANHUB_MANIFEST_URL` build setting in
+`project.yml` (read through the `QHManifestURL` Info.plist key). The default is the local dev
+server. **A release build needs an HTTPS/CDN host**: phones on the road can't reach localhost,
+and App Transport Security only allows plain http on the local network.
