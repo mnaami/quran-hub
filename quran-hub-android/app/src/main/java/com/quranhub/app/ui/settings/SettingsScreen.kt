@@ -87,10 +87,19 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val packs = remember { PackManager.get(context) }
     var topic by rememberSaveable { mutableStateOf<Topic?>(null) }
+    var openReciter by remember { mutableStateOf<String?>(null) }
+    // The mini player's "download this surah" hint lands on that reciter's page.
+    com.quranhub.app.audio.AudioDownloads.pendingReciter?.let { id ->
+        androidx.compose.runtime.LaunchedEffect(id) {
+            openReciter = id
+            topic = Topic.Downloads
+            com.quranhub.app.audio.AudioDownloads.pendingReciter = null
+        }
+    }
     val colors = groupedColors()
     when (topic) {
         null -> SettingsRoot(state, onOpen = { topic = it }, modifier = modifier.background(colors.background))
-        Topic.Downloads -> DownloadsScreen(packs, onBack = { topic = null }, modifier = modifier)
+        Topic.Downloads -> DownloadsScreen(packs, onBack = { topic = null; openReciter = null }, modifier = modifier, openReciter = openReciter)
         Topic.Sources -> SourcesScreen(onBack = { topic = null }, modifier = modifier)
         else -> {
             val current = topic!!

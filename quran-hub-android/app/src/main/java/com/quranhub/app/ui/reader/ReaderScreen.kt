@@ -357,7 +357,10 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {
-            MiniPlayer(store, Modifier.padding(bottom = 8.dp))
+            MiniPlayer(store, Modifier.padding(bottom = 8.dp), onOpenDownloads = { id ->
+                com.quranhub.app.audio.AudioDownloads.pendingReciter = id
+                state.tab = com.quranhub.app.Tab.Settings
+            })
         }
         AnimatedVisibility(
             visible = state.readerChrome && !state.autoScrolling,

@@ -25,6 +25,8 @@ data class Reciter(
     val fileMap: Map<String, String> = emptyMap(),
     /** One file per surah (SSS.mp3), ayat played by seeking with [SurahTimings]. */
     val surahFiles: Boolean = false,
+    /** Same files at a lower bitrate, used for streaming on a metered network (`low_bitrate_url`). None yet. */
+    val lowBitrateUrl: String? = null,
 ) {
     fun name(locale: Locale) = if (locale.language == "ar") nameAr else nameEn
 
@@ -64,6 +66,8 @@ object Reciters {
                 else if (o.has("basmala_file")) null else "001001.mp3",
                 fileMap = o.optJSONObject("file_map")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } }.orEmpty(),
                 surahFiles = o.optString("mode") == "surah",
+                lowBitrateUrl = o.optString("low_bitrate_url").takeIf { it.isNotEmpty() }
+                    ?.let { if (it.endsWith("/")) it else "$it/" },
             )
         }
     }
@@ -115,11 +119,15 @@ object AudioFiles {
     fun folder(context: Context, reciter: Reciter) = File(context.filesDir, "audio/${reciter.id}")
 
     /** Local file when downloaded, otherwise the stream URL. */
-    fun uri(context: Context, reciter: Reciter, item: RecitationItem): String {
-        val name = reciter.fileName(item)
+    fun uri(context: Context, reciter: Reciter, item: RecitationItem): String = uri(context, reciter, reciter.fileName(item))
+
+    fun uri(context: Context, reciter: Reciter, name: String): String {
         val local = File(folder(context, reciter), name)
-        return if (local.exists()) local.toURI().toString() else reciter.baseUrl + name
+        return if (local.exists()) local.toURI().toString() else streamBase(reciter, NetworkMonitor.isExpensive) + name
     }
+
+    /** Where to stream from: the reciter's lower-bitrate source on a metered network, if it has one. */
+    fun streamBase(reciter: Reciter, expensive: Boolean) = if (expensive) reciter.lowBitrateUrl ?: reciter.baseUrl else reciter.baseUrl
 
     fun bytesUsed(context: Context, reciter: Reciter): Long =
         folder(context, reciter).listFiles()?.sumOf { it.length() } ?: 0L

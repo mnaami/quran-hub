@@ -12,11 +12,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.quranhub.app.data.DownloadSettings
 import com.quranhub.app.data.AyahRef
 import com.quranhub.app.data.MushafStore
 import com.quranhub.app.data.Riwayah
@@ -36,6 +38,7 @@ import java.util.Locale
  * publishes [sessionPlayer] in a MediaSession for the notification and lock screen.
  * State is Compose state, read directly by the UI.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 object RecitationController {
     var reciter by mutableStateOf<Reciter?>(null); private set
     private var positionState = mutableStateOf<PlaybackPosition?>(null)
@@ -51,7 +54,12 @@ object RecitationController {
         }
     var isPlaying by mutableStateOf(false); private set
     var isBuffering by mutableStateOf(false); private set
-    var lastError by mutableStateOf<String?>(null); private set
+    /** Why playback stopped, until it plays again. */
+    var error by mutableStateOf<PlaybackError?>(null); private set
+    /** Buffering for more than [SLOW_AFTER_MS]. */
+    var isSlow by mutableStateOf(false); private set
+    /** The reader wants sound: stays true while buffering or waiting for the network, false after a pause. */
+    var wantsToPlay by mutableStateOf(false); private set
     var options by mutableStateOf(RepeatOptions()); private set
     var speed by mutableStateOf(1f); private set
     /** When the sleep timer stops playback (epoch millis), or null. */
@@ -76,6 +84,13 @@ object RecitationController {
     private var timings by mutableStateOf<SurahTimings?>(null)
     private var loadedSurah: Int? = null
     private var tickJob: Job? = null
+    private var slowJob: Job? = null
+    private var retryJob: Job? = null
+    /** Automatic retries since audio last played (the network is up but the server isn't answering). */
+    private var retries = 0
+    private var networkWatch: Job? = null
+    /** Surah whose successor was already asked for. */
+    private var prefetchedAfter: Int? = null
 
     /** The player wrapped so the notification's next / previous follow the recitation plan. */
     val sessionPlayer: Player by lazy {
@@ -96,12 +111,21 @@ object RecitationController {
     fun init(context: Context) {
         if (!::appContext.isInitialized) appContext = context.applicationContext
         speed = appContext.getSharedPreferences("audio", Context.MODE_PRIVATE).getFloat("speed", 1f)
+        NetworkMonitor.start(appContext)
+        DownloadSettings.load(appContext)
+        if (networkWatch == null) networkWatch = scope.launch {
+            NetworkMonitor.online.collect { online -> if (online) onBackOnline() }
+        }
     }
 
     private fun exo(): ExoPlayer = player ?: ExoPlayer.Builder(appContext)
         // Surah files are CBR MP3s without a Xing/VBRI seek table: without this they can't seek.
         .setMediaSourceFactory(
-            DefaultMediaSourceFactory(appContext, DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true))
+            // Streams go through AudioCache, so a repeat never fetches a file twice.
+            DefaultMediaSourceFactory(
+                AudioCache.dataSourceFactory(appContext),
+                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
+            )
         )
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
@@ -113,16 +137,37 @@ object RecitationController {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) advance()
                 }
-                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onIsPlayingChanged(playing: Boolean) {
+                    isPlaying = playing
+                    if (playing) { error = null; retries = 0 }
+                }
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    wantsToPlay = playWhenReady
+                    if (!playWhenReady) retryJob?.cancel()
+                    watchSlow()
+                }
                 override fun onPlaybackStateChanged(state: Int) {
                     isBuffering = state == Player.STATE_BUFFERING
+                    watchSlow()
                     if (state == Player.STATE_ENDED) {
                         if (timings != null) surahStep(fileEnded = true) else stop()
                     }
                 }
                 override fun onPlayerError(error: PlaybackException) {
-                    lastError = error.errorCodeName
+                    val kind = PlaybackErrors.kind(error.errorCode, NetworkMonitor.isOnline)
+                    this@RecitationController.error = kind
                     isPlaying = false
+                    isBuffering = false
+                    watchSlow()
+                    // Online but the server didn't answer: try again a few times. Offline: onBackOnline.
+                    if (kind == PlaybackError.ServerUnreachable && retries < MAX_AUTO_RETRIES) {
+                        retries++
+                        retryJob?.cancel()
+                        retryJob = scope.launch {
+                            delay(RETRY_DELAY_MS * retries)
+                            if (wantsToPlay && this@RecitationController.error != null) retry()
+                        }
+                    }
                 }
             })
             player = exo
@@ -141,27 +186,69 @@ object RecitationController {
             wholeSurahs = if (reciter.surahFiles) timings?.untimedSurahs ?: (1..114).toSet() else emptySet(),
         )
         startTicks()
-        lastError = null
+        error = null
+        retries = 0
+        prefetchedAfter = null
         connectSession()
         load(plan!!.start(from))
         resume()
+        prefetchRange()
     }
 
     fun resume() {
         if (position == null) return
+        error = null
+        wantsToPlay = true
         exo().apply { setPlaybackSpeed(speed); prepare(); play() }
     }
 
-    fun pause() { player?.pause() }
+    /** After an error: prepare again at the same item and position, and play. */
+    fun retry() {
+        retryJob?.cancel()
+        resume()
+    }
 
-    fun togglePlayPause() = if (isPlaying) pause() else resume()
+    fun pause() {
+        wantsToPlay = false
+        retryJob?.cancel()
+        player?.pause()
+    }
+
+    fun togglePlayPause() = if (wantsToPlay) pause() else resume()
+
+    private fun onBackOnline() {
+        if (position != null && wantsToPlay && PlaybackErrors.isNetwork(error)) {
+            retries = 0
+            retry()
+        }
+    }
+
+    /** Says "slow connection" once audio has been loading for a while. */
+    private fun watchSlow() {
+        val waiting = isBuffering && wantsToPlay
+        if (!waiting) {
+            slowJob?.cancel()
+            slowJob = null
+            isSlow = false
+        } else if (slowJob == null) {
+            slowJob = scope.launch {
+                delay(SLOW_AFTER_MS)
+                isSlow = true
+            }
+        }
+    }
 
     fun stop() {
-        player?.run { stop(); clearMediaItems() }
+        player?.run { pause(); stop(); clearMediaItems() }
         queued.clear()
         loadedSurah = null
         position = null
         isPlaying = false
+        wantsToPlay = false
+        error = null
+        retryJob?.cancel()
+        watchSlow()
+        AudioCache.cancelPrefetch()
         cancelSleepTimer()
         controller?.release()
         controller = null
@@ -208,7 +295,9 @@ object RecitationController {
     fun changeOptions(value: RepeatOptions) {
         options = value
         plan = plan?.copy(options = value)
+        prefetchedAfter = null
         refill()
+        prefetchRange()
     }
 
     fun setSleepTimer(minutes: Int?) {
@@ -259,6 +348,47 @@ object RecitationController {
             queued += it
             exo.addMediaItem(mediaItem(it))
         }
+        prefetchAhead(current)
+    }
+
+    // Fetching ahead (into AudioCache)
+
+    /** Per-ayah reciters: the next few ayat. */
+    private fun prefetchAhead(current: PlaybackPosition) {
+        val plan = plan ?: return
+        val reciter = reciter ?: return
+        if (repeatRangeCovered(plan)) return
+        val files = Prefetch.aheadFiles(plan, current) { reciter.fileName(it) }
+        AudioCache.prefetch(appContext, files.map { AudioFiles.uri(appContext, reciter, it) })
+    }
+
+    /** Surah files: start on the next surah near the end of this one, if the plan goes there. */
+    private fun prefetchNextSurah(current: PlaybackPosition) {
+        val exo = player ?: return
+        val plan = plan ?: return
+        val reciter = reciter ?: return
+        val surah = current.item.ayah.surah
+        // A repeat range is already being fetched whole: don't replace that request.
+        if (prefetchedAfter == surah || exo.duration <= 0 || repeatRangeCovered(plan)) return
+        val next = Prefetch.nextSurah(plan, current, exo.currentPosition.toDouble() / exo.duration) ?: return
+        prefetchedAfter = surah
+        val name = reciter.fileName(RecitationItem(com.quranhub.app.data.AyahRef(next, 1)))
+        AudioCache.prefetch(appContext, listOf(AudioFiles.uri(appContext, reciter, name)))
+    }
+
+    /** A repeat range is fetched whole, so its repeats never need the network. */
+    private fun repeatRangeCovered(plan: PlaybackPlan): Boolean =
+        plan.options.range != null && !(DownloadSettings.wifiOnly && NetworkMonitor.isExpensive)
+
+    private fun prefetchRange() {
+        val plan = plan ?: return
+        val reciter = reciter ?: return
+        val range = plan.options.range ?: return
+        if (!repeatRangeCovered(plan)) return
+        // Surah files are large: only the first few of a long range.
+        val limit = if (reciter.surahFiles) 3 else Prefetch.RANGE_FILE_LIMIT
+        val files = Prefetch.rangeFiles(plan, range, limit) { reciter.fileName(it) }
+        AudioCache.prefetch(appContext, files.map { AudioFiles.uri(appContext, reciter, it) })
     }
 
     /** The player moved on to the queued item by itself. */
@@ -294,7 +424,10 @@ object RecitationController {
         tickJob = scope.launch {
             while (true) {
                 delay(40)
-                if (timings != null && position != null && isPlaying) surahStep(fileEnded = false)
+                if (timings != null && position != null && isPlaying) {
+                    surahStep(fileEnded = false)
+                    position?.let { prefetchNextSurah(it) }
+                }
             }
         }
     }
@@ -351,6 +484,10 @@ object RecitationController {
             )
             .build()
     }
+
+    private const val SLOW_AFTER_MS = 8_000L
+    private const val RETRY_DELAY_MS = 4_000L
+    private const val MAX_AUTO_RETRIES = 3
 
     /** Binding a controller starts [PlaybackService], which shows the media notification. */
     private fun connectSession() {

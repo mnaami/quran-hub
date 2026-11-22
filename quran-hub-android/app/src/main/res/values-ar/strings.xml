@@ -228,4 +228,23 @@
     <string name="ayah_sheet_lift">قائمة بجانب الآية</string>
     <string name="ayah_sheet_lift_sub">قائمة صغيرة بجانب الآية، والتفسير يفتح وحده</string>
     <string name="open_page">افتح ص %1$s</string>
+    <string name="audio_no_internet">لا يوجد اتصال بالإنترنت</string>
+    <string name="audio_server_unreachable">تعذّر الوصول إلى خادم الصوت</string>
+    <string name="audio_cant_play">تعذّر تشغيل هذه التلاوة</string>
+    <string name="audio_slow">الاتصال بطيء، جارٍ التحميل…</string>
+    <string name="audio_download_hint">نزّل هذه السورة للاستماع دون إنترنت</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="retrying">جارٍ إعادة المحاولة…</string>
+    <string name="waiting_for_internet">في انتظار الإنترنت. سيبدأ التنزيل تلقائيًا.</string>
+    <string name="waiting_for_wifi">في انتظار شبكة Wi-Fi</string>
+    <string name="wifi_only">التنزيل عبر Wi-Fi فقط</string>
+    <string name="wifi_only_footer">ينطبق على القرّاء وحزم المصحف. أما الصفحة أو التفسير المفتوح أمامك فيُحمَّل عبر بيانات الجوال أيضًا.</string>
+    <string name="n_of_m_failed">تم تنزيل %1$s من %2$s، وتعذّر %3$s</string>
+    <string name="download_all_title">تنزيل كل السور؟</string>
+    <string name="download_all_size_body">نحو %1$s.</string>
+    <string name="download_all_wifi_note">سينتظر التنزيل شبكة Wi-Fi.</string>
+    <string name="not_enough_space">لا توجد مساحة كافية</string>
+    <string name="not_enough_space_body">يحتاج هذا إلى نحو %1$s والمتاح %2$s.</string>
+    <string name="downloading_recitation">جارٍ تنزيل التلاوة</string>
+    <string name="ok">حسنًا</string>
 </resources>

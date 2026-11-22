@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quranhub.app.R
+import com.quranhub.app.audio.PlaybackError
 import com.quranhub.app.audio.RecitationController
 import com.quranhub.app.audio.Reciters
 import com.quranhub.app.audio.RepeatOptions
@@ -120,7 +121,7 @@ var debugOpenOptions = false
 
 /** Floating player: what is playing, previous / play-pause / next, stop; tap for options. */
 @Composable
-fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
+fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier, onOpenDownloads: ((String) -> Unit)? = null) {
     val ayah = RecitationController.currentAyah ?: return
     val reciter = RecitationController.reciter ?: return
     val locale = LocalConfiguration.current.locales[0]
@@ -132,7 +133,8 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
         shadowElevation = 6.dp,
         modifier = modifier.padding(horizontal = 12.dp).fillMaxWidth(),
     ) {
-        run {
+        Column {
+            PlaybackNotice(onDownloads = onOpenDownloads?.let { open -> { open(reciter.id) } })
             Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.weight(1f).clickable { showsOptions = true }.padding(vertical = 6.dp),
@@ -170,12 +172,12 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
                 // Media controls keep their usual left-to-right order.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { RecitationController.togglePlayPause() }) {
-                    if (RecitationController.isBuffering && RecitationController.isPlaying) {
+                    if (RecitationController.isBuffering && RecitationController.wantsToPlay) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     } else {
                         Icon(
-                            if (RecitationController.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            stringResource(if (RecitationController.isPlaying) R.string.pause else R.string.play),
+                            if (RecitationController.wantsToPlay) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            stringResource(if (RecitationController.wantsToPlay) R.string.pause else R.string.play),
                             Modifier.size(30.dp),
                         )
                     }
@@ -188,6 +190,32 @@ fun MiniPlayer(store: MushafStore?, modifier: Modifier = Modifier) {
         }
     }
     if (showsOptions) RecitationOptionsSheet(store, onDismiss = { showsOptions = false })
+}
+
+/** Above the controls: no internet / server unreachable / slow connection, with Retry and the offline hint. */
+@Composable
+private fun PlaybackNotice(onDownloads: (() -> Unit)?) {
+    val error = RecitationController.error
+    val message = when {
+        error == PlaybackError.Offline -> R.string.audio_no_internet
+        error == PlaybackError.ServerUnreachable -> R.string.audio_server_unreachable
+        error == PlaybackError.Other -> R.string.audio_cant_play
+        RecitationController.isSlow -> R.string.audio_slow
+        else -> return
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(message), style = MaterialTheme.typography.bodySmall,
+                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f))
+            if (error != null) TextButton(onClick = { RecitationController.retry() }) { Text(stringResource(R.string.retry)) }
+        }
+        if (error == PlaybackError.Offline && onDownloads != null) {
+            Text(stringResource(R.string.audio_download_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onDownloads).padding(vertical = 4.dp))
+        }
+    }
 }
 
 /** Same yellow as the iOS system star. */

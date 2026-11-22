@@ -212,4 +212,23 @@
     <string name="ayah_sheet_lift">Inline menu</string>
     <string name="ayah_sheet_lift_sub">A small menu beside the ayah; the tafsir opens on its own</string>
     <string name="open_page">Open p. %1$s</string>
+    <string name="audio_no_internet">No internet connection</string>
+    <string name="audio_server_unreachable">Can\'t reach the audio server</string>
+    <string name="audio_cant_play">Couldn\'t play this recitation</string>
+    <string name="audio_slow">Slow connection, buffering…</string>
+    <string name="audio_download_hint">Download this surah to listen offline</string>
+    <string name="retry">Retry</string>
+    <string name="retrying">Retrying…</string>
+    <string name="waiting_for_internet">Waiting for internet. Will download automatically.</string>
+    <string name="waiting_for_wifi">Waiting for Wi-Fi</string>
+    <string name="wifi_only">Download over Wi-Fi only</string>
+    <string name="wifi_only_footer">Applies to reciters and mushaf packs. A page or tafsir you have open still loads on mobile data.</string>
+    <string name="n_of_m_failed">%1$s of %2$s downloaded, %3$s failed</string>
+    <string name="download_all_title">Download all surahs?</string>
+    <string name="download_all_size_body">About %1$s.</string>
+    <string name="download_all_wifi_note">It will wait for Wi-Fi.</string>
+    <string name="not_enough_space">Not enough space</string>
+    <string name="not_enough_space_body">This needs about %1$s and %2$s is free.</string>
+    <string name="downloading_recitation">Downloading recitation</string>
+    <string name="ok">OK</string>
 </resources>
