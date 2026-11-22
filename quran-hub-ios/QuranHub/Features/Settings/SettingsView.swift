@@ -157,6 +157,9 @@ private struct MushafSettingsView: View {
         @Bindable var settings = settings
         Form {
             Section {
+                MushafPreview()
+            }
+            Section {
                 Picker("Riwayah", selection: $settings.riwayah) {
                     ForEach(Riwayah.allCases) { riwayah in
                         VStack(alignment: .leading, spacing: 2) {
@@ -237,53 +240,104 @@ private struct ReadingSettingsView: View {
         @Bindable var settings = settings
         Form {
             Section {
-                Toggle("Keep screen on while reading", isOn: $settings.keepScreenOn)
-                Toggle("Lock portrait", isOn: $settings.lockPortrait)
+                ReadingPreview()
+            }
+            Section {
+                Toggle(isOn: $settings.keepScreenOn) {
+                    HStack(spacing: 12) {
+                        ReadingToggleIcon(systemName: "sun.max")
+                        Text("Keep screen on while reading")
+                    }
+                }
+                Toggle(isOn: $settings.lockPortrait) {
+                    HStack(spacing: 12) {
+                        ReadingToggleIcon(systemName: "lock.rotation")
+                        Text("Lock portrait")
+                    }
+                }
             } footer: {
                 Text("The screen stays on in the reader. After 20 minutes without a touch it may sleep again, unless a recitation is playing.")
             }
             Section("Page turning") {
-                Picker("Page turning", selection: $settings.verticalPages) {
-                    VStack(alignment: .leading) {
-                        Text("Sideways")
-                        Text("Swipe left or right, like a printed mushaf").font(.footnote).foregroundStyle(.secondary)
-                    }.tag(false)
-                    VStack(alignment: .leading) {
-                        Text("Up and down")
-                        Text("Swipe up for the next page").font(.footnote).foregroundStyle(.secondary)
-                    }.tag(true)
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
+                ThumbRow("Sideways", "Swipe left or right, like a printed mushaf", selected: !settings.verticalPages) {
+                    settings.verticalPages = false
+                } thumb: { PageTurnThumb(vertical: false, selected: !settings.verticalPages) }
+                ThumbRow("Up and down", "Swipe up for the next page", selected: settings.verticalPages) {
+                    settings.verticalPages = true
+                } thumb: { PageTurnThumb(vertical: true, selected: settings.verticalPages) }
             }
             Section("Ayah long-press") {
-                Picker("Ayah long-press", selection: $settings.ayahSheetStyle) {
-                    VStack(alignment: .leading) {
-                        Text("Ayah card")
-                        Text("The ayah, play and quick actions, with the start of the tafsir").font(.footnote).foregroundStyle(.secondary)
-                    }.tag(AyahSheetStyle.card)
-                    VStack(alignment: .leading) {
-                        Text("Study sheet")
-                        Text("Opens on the tafsir; swipe between ayahs").font(.footnote).foregroundStyle(.secondary)
-                    }.tag(AyahSheetStyle.study)
-                    VStack(alignment: .leading) {
-                        Text("Inline menu")
-                        Text("A small menu beside the ayah; the tafsir opens on its own").font(.footnote).foregroundStyle(.secondary)
-                    }.tag(AyahSheetStyle.lift)
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
+                ThumbRow("Ayah card", "The ayah, play and quick actions, with the start of the tafsir",
+                         selected: settings.ayahSheetStyle == .card) {
+                    settings.ayahSheetStyle = .card
+                } thumb: { AyahSheetThumb(style: .card) }
+                ThumbRow("Study sheet", "Opens on the tafsir; swipe between ayahs",
+                         selected: settings.ayahSheetStyle == .study) {
+                    settings.ayahSheetStyle = .study
+                } thumb: { AyahSheetThumb(style: .study) }
+                ThumbRow("Inline menu", "A small menu beside the ayah; the tafsir opens on its own",
+                         selected: settings.ayahSheetStyle == .lift) {
+                    settings.ayahSheetStyle = .lift
+                } thumb: { AyahSheetThumb(style: .lift) }
             }
             Section("Page progress style") {
-                Picker("Page progress style", selection: $settings.progressStyle) {
-                    ForEach(PageProgressStyle.allCases) { Text($0.localizedName).tag($0) }
+                ForEach(PageProgressStyle.allCases) { style in
+                    Button { settings.progressStyle = style } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ProgressStrip(style: style)
+                                Text(style.localizedName).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Image(systemName: "checkmark").font(.body.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .opacity(settings.progressStyle == style ? 1 : 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(settings.progressStyle == style ? .isSelected : [])
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
             }
         }
         .navigationTitle("Reading")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// A choice with a small drawing of the option at the start.
+private struct ThumbRow<Thumb: View>: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+    let selected: Bool
+    let action: () -> Void
+    @ViewBuilder let thumb: Thumb
+
+    init(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, selected: Bool,
+         action: @escaping () -> Void, @ViewBuilder thumb: () -> Thumb) {
+        self.title = title
+        self.subtitle = subtitle
+        self.selected = selected
+        self.action = action
+        self.thumb = thumb()
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                thumb
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "checkmark").font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .opacity(selected ? 1 : 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -293,6 +347,9 @@ private struct RecitationSettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         Form {
+            Section {
+                RecitationPreview()
+            }
             Section {
                 Toggle("Follow page when I swipe", isOn: $settings.audioFollowsSwipes)
             } footer: {
@@ -310,6 +367,9 @@ private struct NumbersSettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         Form {
+            Section {
+                NumbersPreview()
+            }
             Section {
                 Picker("Numbers", selection: $settings.digitStyle) {
                     ForEach(DigitStyle.allCases) { style in

@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.quranhub.app.AppState
 import com.quranhub.app.R
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -216,6 +218,8 @@ private fun <T> GroupScope.ChoiceRows(options: List<Triple<T, String, String?>>,
 
 @Composable
 private fun MushafPage(state: AppState) {
+    Spacer(Modifier.height(8.dp))
+    Group { MushafPreview(state) }
     Header(R.string.riwayah)
     Group {
         ChoiceRows(listOf(
@@ -278,39 +282,88 @@ private fun SurahBandOption(style: com.quranhub.app.ui.reader.SurahBandStyle, se
 @Composable
 private fun ReadingPage(state: AppState) {
     Spacer(Modifier.height(8.dp))
+    Group { ReadingPreview(state) }
+    Spacer(Modifier.height(28.dp))
     Group {
-        SwitchRow(R.string.keep_screen_on, state.keepScreenOn, state::updateKeepScreenOn)
-        SwitchRow(R.string.lock_portrait, state.lockPortrait, state::updateLockPortrait)
+        SwitchRow(R.string.keep_screen_on, state.keepScreenOn, state::updateKeepScreenOn,
+            icon = Icons.Outlined.LightMode)
+        SwitchRow(R.string.lock_portrait, state.lockPortrait, state::updateLockPortrait,
+            icon = Icons.Outlined.ScreenLockPortrait)
     }
     Footer(stringResource(R.string.keep_screen_on_footer))
     Header(R.string.page_turning)
     Group {
-        ChoiceRows(listOf(
+        ThumbRows(listOf(
             Triple(false, stringResource(R.string.page_turning_sideways), stringResource(R.string.page_turning_sideways_sub)),
             Triple(true, stringResource(R.string.page_turning_vertical), stringResource(R.string.page_turning_vertical_sub)),
-        ), state.verticalPages, state::updateVerticalPages)
+        ), state.verticalPages, state::updateVerticalPages) { PageTurnThumb(it, selected = it == state.verticalPages) }
     }
     Header(R.string.ayah_sheet)
     Group {
-        ChoiceRows(listOf(
+        ThumbRows(listOf(
             Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Card, stringResource(R.string.ayah_sheet_card), stringResource(R.string.ayah_sheet_card_sub)),
             Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Study, stringResource(R.string.ayah_sheet_study), stringResource(R.string.ayah_sheet_study_sub)),
             Triple(com.quranhub.app.ui.reader.AyahSheetStyle.Lift, stringResource(R.string.ayah_sheet_lift), stringResource(R.string.ayah_sheet_lift_sub)),
-        ), state.ayahSheetStyle, state::updateAyahSheetStyle)
+        ), state.ayahSheetStyle, state::updateAyahSheetStyle) { AyahSheetThumb(it) }
     }
     Header(R.string.page_progress_style)
     Group {
-        ChoiceRows(listOf(
-            Triple(ProgressStyle.Books, stringResource(R.string.style_books), null),
-            Triple(ProgressStyle.MushafMap, stringResource(R.string.style_map), null),
-            Triple(ProgressStyle.Filmstrip, stringResource(R.string.style_filmstrip), null),
-        ), state.progressStyle, state::updateProgressStyle)
+        listOf(
+            ProgressStyle.Books to R.string.style_books,
+            ProgressStyle.MushafMap to R.string.style_map,
+            ProgressStyle.Filmstrip to R.string.style_filmstrip,
+        ).forEach { (style, label) ->
+            Separator(16.dp)
+            val selected = state.progressStyle == style
+            Row(
+                Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { state.updateProgressStyle(style) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    ProgressStrip(style)
+                    Text(stringResource(label), fontSize = 15.sp, color = colors.secondary, modifier = Modifier.padding(top = 6.dp))
+                }
+                Box(Modifier.padding(start = 12.dp).size(22.dp)) {
+                    if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+/** Choice rows with a small drawing of each option at the start. */
+@Composable
+private fun <T> GroupScope.ThumbRows(
+    options: List<Triple<T, String, String?>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    thumb: @Composable (T) -> Unit,
+) {
+    options.forEach { (value, label, sub) ->
+        Separator(84.dp)
+        Row(
+            Modifier.fillMaxWidth().selectable(selected == value, role = Role.RadioButton) { onSelect(value) }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            thumb(value)
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(label, fontSize = 17.sp)
+                if (sub != null) Text(sub, fontSize = 13.sp, color = colors.secondary)
+            }
+            Box(Modifier.padding(start = 12.dp).size(22.dp)) {
+                if (selected == value) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 }
 
 @Composable
 private fun RecitationPage(state: AppState) {
     Spacer(Modifier.height(8.dp))
+    Group { RecitationPreview(state) }
+    Spacer(Modifier.height(28.dp))
     Group { SwitchRow(R.string.follow_page_swipe, state.audioFollowsSwipes, state::updateAudioFollowsSwipes) }
     Footer(stringResource(R.string.follow_page_swipe_footer))
 }
@@ -318,6 +371,8 @@ private fun RecitationPage(state: AppState) {
 @Composable
 private fun NumbersPage(state: AppState) {
     Spacer(Modifier.height(8.dp))
+    Group { NumbersPreview(state) }
+    Spacer(Modifier.height(28.dp))
     Group {
         ChoiceRows(listOf(
             Triple(DigitStyle.Automatic, stringResource(R.string.digits_automatic), stringResource(R.string.settings_follows_language)),
