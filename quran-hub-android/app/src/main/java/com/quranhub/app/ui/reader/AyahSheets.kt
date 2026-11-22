@@ -406,7 +406,7 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
     val expandOnSwipeUp = Modifier.onSwipeUp(enabled = !expanded) { expanded = true; scope.launch { sheetState.expand() } }
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = { Box(expandOnSwipeUp) { androidx.compose.material3.BottomSheetDefaults.DragHandle() } },
+        modifier = expandOnSwipeUp, // the handle too; the content below watches for itself
     ) {
         if (!expanded) {
             Column(Modifier.fillMaxWidth().then(expandOnSwipeUp).animateContentSize().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
