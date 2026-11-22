@@ -107,6 +107,10 @@ fun PageProgressBar(
     onScrubbing: (Boolean) -> Unit,
     /** Debug/screenshot only: show the preview as if scrubbing to this page. */
     previewPage: Int? = null,
+    /** The page under the finger while scrubbing the slider, null once released. */
+    onScrubPage: (Int?) -> Unit = {},
+    /** The small surah bubble above the thumb; off when the quick index follows the slider. */
+    showsBubble: Boolean = true,
 ) {
     val pageLabel = stringResource(R.string.page_of, page, progress.pageCount)
     val nextLabel = stringResource(R.string.next_page)
@@ -133,8 +137,8 @@ fun PageProgressBar(
     ) {
         Box(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
             when (style) {
-                ProgressStyle.Books -> BooksProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage)
-                ProgressStyle.MushafMap -> MushafMapProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage)
+                ProgressStyle.Books -> BooksProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage, onScrubPage, showsBubble)
+                ProgressStyle.MushafMap -> MushafMapProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage, onScrubPage, showsBubble)
                 ProgressStyle.Filmstrip -> FilmstripProgress(page, progress, pack, riwayah, onPageChange, onScrubbing)
             }
         }
@@ -233,6 +237,7 @@ private fun BooksProgress(
     page: Int, progress: PageProgress, pack: DevPack,
     onPageChange: (Int) -> Unit, onScrubbing: (Boolean) -> Unit,
     store: com.quranhub.app.data.MushafStore? = null, previewPage: Int? = null,
+    onScrubPage: (Int?) -> Unit = {}, showsBubble: Boolean = true,
 ) {
     var scrubPage by remember { mutableStateOf<Int?>(null) }
     // The bubble stays a moment after scrubbing so its neighbours can be tapped.
@@ -262,9 +267,11 @@ private fun BooksProgress(
                 Canvas(Modifier.fillMaxSize().scrub({ widthPx }, progress, changed = {
                     if (scrubPage == null) onScrubbing(true)
                     scrubPage = it
+                    onScrubPage(it)
                 }, ended = {
-                    scrubPage?.let { onPageChange(it); lingerPage = it }
+                    scrubPage?.let { onPageChange(it); if (showsBubble) lingerPage = it }
                     scrubPage = null
+                    onScrubPage(null)
                     onScrubbing(false)
                 })) {
                     val cy = size.height / 2
@@ -274,7 +281,7 @@ private fun BooksProgress(
                     drawCircle(Color.Black.copy(alpha = 0.18f), r + 1.5f, Offset(x, cy + 1.5f))
                     drawCircle(Color.White, r, Offset(x, cy))
                 }
-                if (isScrubbing) ScrubBubbleRow(shown, x, widthPx, 70.dp, progress, pack, showsHizb = false, store = store, uiDirection = uiDirection) {
+                if (isScrubbing && showsBubble) ScrubBubbleRow(shown, x, widthPx, 70.dp, progress, pack, showsHizb = false, store = store, uiDirection = uiDirection) {
                     lingerPage = null
                     onPageChange(it)
                 }
@@ -293,6 +300,7 @@ private fun MushafMapProgress(
     page: Int, progress: PageProgress, pack: DevPack,
     onPageChange: (Int) -> Unit, onScrubbing: (Boolean) -> Unit,
     store: com.quranhub.app.data.MushafStore? = null, previewPage: Int? = null,
+    onScrubPage: (Int?) -> Unit = {}, showsBubble: Boolean = true,
 ) {
     var scrubPage by remember { mutableStateOf<Int?>(null) }
     // The bubble stays a moment after scrubbing so its neighbours can be tapped.
@@ -326,10 +334,12 @@ private fun MushafMapProgress(
                     changed = {
                         if (scrubPage == null) onScrubbing(true)
                         scrubPage = it
+                        onScrubPage(it)
                     },
                     ended = {
-                        scrubPage?.let { onPageChange(it); lingerPage = it }
+                        scrubPage?.let { onPageChange(it); if (showsBubble) lingerPage = it }
                         scrubPage = null
+                        onScrubPage(null)
                         onScrubbing(false)
                     })) {
                     val barTop = 10f
@@ -349,7 +359,7 @@ private fun MushafMapProgress(
                     }
                     drawRoundRect(ink, Offset(x - 2.5f, barTop - 8f), Size(5f, barHeight + 16f), CornerRadius(2.5f))
                 }
-                if (isScrubbing) ScrubBubbleRow(shown, x, widthPx, 72.dp, progress, pack, showsHizb = true, store = store, uiDirection = uiDirection) {
+                if (isScrubbing && showsBubble) ScrubBubbleRow(shown, x, widthPx, 72.dp, progress, pack, showsHizb = true, store = store, uiDirection = uiDirection) {
                     lingerPage = null
                     onPageChange(it)
                 }
