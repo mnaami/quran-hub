@@ -28,7 +28,12 @@ final class RecitationPlayer {
     private(set) var isPlaying = false
     /// The player is waiting for audio (streaming).
     private(set) var isBuffering = false
-    private(set) var lastError: String?
+    /// Why playback stopped, until it plays again.
+    private(set) var error: PlaybackError?
+    /// Buffering for more than `slowAfter` seconds.
+    private(set) var isSlow = false
+    /// The reader wants sound: stays true while buffering or waiting for the network, false after a pause.
+    private(set) var wantsToPlay = false
     var rate: Float = UserDefaults.standard.object(forKey: "audio.rate") as? Float ?? 1 {
         didSet {
             UserDefaults.standard.set(rate, forKey: "audio.rate")
@@ -37,7 +42,14 @@ final class RecitationPlayer {
             updateNowPlaying()
         }
     }
-    var options = RepeatOptions() { didSet { plan?.options = options; refillQueue() } }
+    var options = RepeatOptions() {
+        didSet {
+            plan?.options = options
+            prefetchedAfter = nil
+            refillQueue()
+            prefetchRange()
+        }
+    }
     /// When the sleep timer stops playback.
     private(set) var sleepDate: Date?
 
@@ -66,13 +78,28 @@ final class RecitationPlayer {
     private var seeking = false
     private var timeObserver: Any?
     private var itemStatusObservation: NSKeyValueObservation?
+    /// Every player item's status, so a failed load is noticed (the end-of-item notice isn't sent for it).
+    private var failureObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
+    private var slowTask: Task<Void, Never>?
+    private var retryTask: Task<Void, Never>?
+    /// Automatic retries since audio last played (the network is up but the server isn't answering).
+    private var retries = 0
+    /// Surah files: where playback last was, to continue after a failure.
+    private var lastMs: Int?
+    /// Surah files: the item of the loaded surah (a failed item can leave the player's queue).
+    private var surahItem: AVPlayerItem?
+    /// Surah whose successor was already asked for.
+    private var prefetchedAfter: Int?
+    private static let slowAfter = 8
+    private static let retryDelay = 4
+    private static let maxAutoRetries = 3
 
     private init() {
         player.automaticallyWaitsToMinimizeStalling = true
         player.defaultRate = rate
         statusObservation = player.observe(\.timeControlStatus) { [weak self] player, _ in
             let status = player.timeControlStatus
-            Task { @MainActor in self?.isBuffering = status == .waitingToPlayAtSpecifiedRate }
+            Task { @MainActor in self?.timeControlChanged(status) }
         }
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] note in
@@ -80,11 +107,9 @@ final class RecitationPlayer {
             MainActor.assumeIsolated { self?.itemFinished(item) }
         })
         observers.append(center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] note in
-            let error = (note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)?.localizedDescription
-            MainActor.assumeIsolated {
-                self?.lastError = error
-                self?.pause()
-            }
+            let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            let item = note.object as? AVPlayerItem
+            MainActor.assumeIsolated { self?.itemFailed(item, error: error) }
         })
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let info = note.userInfo
@@ -96,6 +121,7 @@ final class RecitationPlayer {
             if reason == .oldDeviceUnavailable { MainActor.assumeIsolated { self?.pause() } }
         })
         setUpRemoteCommands()
+        NetworkMonitor.shared.onReconnect { [weak self] in self?.backOnline() }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 25), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.timeTick(time) }
         }
@@ -115,35 +141,68 @@ final class RecitationPlayer {
         if reciter.mode == .surah { plan.wholeSurahs = timings?.untimedSurahs ?? Set(1...114) }
         loadedSurah = nil
         self.plan = plan
-        lastError = nil
+        error = nil
+        retries = 0
+        prefetchedAfter = nil
+        lastMs = nil
         activateSession()
         load(plan.start(at: ayah))
         resume()
+        prefetchRange()
     }
 
     func resume() {
         guard position != nil else { return }
+        // After a failure the item is dead: load it again at the same place.
+        if error != nil { return retry() }
         activateSession()
         player.playImmediately(atRate: rate)
         isPlaying = true
+        wantsToPlay = true
         updateNowPlaying()
+    }
+
+    /// After an error: load the same ayah (surah files: the same time) again and play.
+    func retry() {
+        retryTask?.cancel()
+        guard let position else { return }
+        error = nil
+        if let timings, let reciter {
+            loadedSurah = nil
+            loadSurahFile(position, ms: lastMs ?? SurahFilePlayback.startMs(position, timings: timings), reciter: reciter)
+        } else {
+            load(position)
+        }
+        resume()
     }
 
     func pause() {
+        retryTask?.cancel()
         player.pause()
         isPlaying = false
+        wantsToPlay = false
+        watchSlow()
         updateNowPlaying()
     }
 
-    func togglePlayPause() { isPlaying ? pause() : resume() }
+    func togglePlayPause() { wantsToPlay ? pause() : resume() }
 
     func stop() {
+        retryTask?.cancel()
         player.pause()
         player.removeAllItems()
+        failureObservations = [:]
+        surahItem = nil
+        AudioStreamCache.shared.cancelAll()
         queued = []
         loadedSurah = nil
         position = nil
         isPlaying = false
+        wantsToPlay = false
+        error = nil
+        lastMs = nil
+        isBuffering = false
+        watchSlow()
         cancelSleepTimer()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -152,7 +211,7 @@ final class RecitationPlayer {
     func next() {
         guard let plan, let position, let next = plan.next(after: skippingRepeats(position)) else { return }
         load(next)
-        if isPlaying { player.playImmediately(atRate: rate) }
+        if wantsToPlay { player.playImmediately(atRate: rate) }
     }
 
     func previous() {
@@ -165,7 +224,7 @@ final class RecitationPlayer {
         }
         guard let previous = plan.previous(before: position) else { return seek(ms: start) }
         load(previous)
-        if isPlaying { player.playImmediately(atRate: rate) }
+        if wantsToPlay { player.playImmediately(atRate: rate) }
     }
 
     /// Jump to `ayah` keeping the reciter, speed and repeats; a range that doesn't
@@ -174,9 +233,121 @@ final class RecitationPlayer {
         guard plan != nil else { return }
         if let range = options.range, !range.contains(ayah) { options.range = nil }
         guard let plan else { return }
-        let wasPlaying = isPlaying
+        let wasPlaying = wantsToPlay
         load(plan.start(at: ayah))
         if wasPlaying { resume() }
+    }
+
+    // MARK: Network
+
+    private func timeControlChanged(_ status: AVPlayer.TimeControlStatus) {
+        isBuffering = status == .waitingToPlayAtSpecifiedRate && error == nil
+        if status == .playing {
+            error = nil
+            retries = 0
+        }
+        watchSlow()
+    }
+
+    /// Says "slow connection" once audio has been loading for a while.
+    private func watchSlow() {
+        guard isBuffering, wantsToPlay else {
+            slowTask?.cancel()
+            slowTask = nil
+            isSlow = false
+            return
+        }
+        guard slowTask == nil else { return }
+        slowTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.slowAfter))
+            guard !Task.isCancelled else { return }
+            self?.isSlow = true
+        }
+    }
+
+    private func watchFailure(of item: AVPlayerItem) {
+        let live = Set(player.items().map(ObjectIdentifier.init))
+        failureObservations = failureObservations.filter { live.contains($0.key) }
+        failureObservations[ObjectIdentifier(item)] = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            let error = item.error
+            Task { @MainActor in self?.itemFailed(item, error: error) }
+        }
+    }
+
+    private func itemFailed(_ item: AVPlayerItem?, error failure: Error?) {
+        guard let item else { return }
+        // A failed item can already be out of the player's queue, so go by our own records.
+        let isCurrent = item === player.currentItem || item === queued.first?.item || item === surahItem
+        guard isCurrent else {
+            // The queued next ayah failed early: drop it, `itemFinished` loads it again at its turn.
+            if queued.contains(where: { $0.item === item }) {
+                player.remove(item)
+                queued.removeAll { $0.item === item }
+            }
+            return
+        }
+        let kind = PlaybackErrors.kind(failure, isOnline: NetworkMonitor.shared.isOnline)
+        error = kind
+        player.pause()
+        isPlaying = false
+        isBuffering = false
+        watchSlow()
+        updateNowPlaying()
+        // Online but the server didn't answer: try again a few times. Offline: `backOnline`.
+        guard kind == .serverUnreachable, retries < Self.maxAutoRetries else { return }
+        retries += 1
+        let wait = Self.retryDelay * retries
+        retryTask?.cancel()
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self, self.wantsToPlay, self.error != nil else { return }
+            self.retry()
+        }
+    }
+
+    private func backOnline() {
+        guard position != nil, wantsToPlay, error?.isNetwork == true else { return }
+        retries = 0
+        retry()
+    }
+
+    // MARK: Fetching ahead (into AudioStreamCache)
+
+    /// A repeat range is fetched whole, so its repeats never need the network.
+    private var repeatRangeCovered: Bool {
+        plan?.options.range != nil && !(DownloadSettings.wifiOnly && NetworkMonitor.shared.isExpensive)
+    }
+
+    private func prefetchRange() {
+        guard let plan, let reciter, let range = plan.options.range, repeatRangeCovered else { return }
+        // Surah files are large: only the first few of a long range.
+        let limit = reciter.mode == .surah ? 3 : Prefetch.rangeFileLimit
+        AudioStreamCache.shared.request(reciter, files: Prefetch.rangeFiles(plan: plan, range: range, limit: limit) { reciter.fileName($0) })
+    }
+
+    /// Per-ayah reciters: this ayah and the next few.
+    private func prefetchAhead(_ current: PlaybackPosition) {
+        guard let plan, let reciter, !repeatRangeCovered else { return }
+        let ahead = Prefetch.aheadFiles(plan: plan, from: current) { reciter.fileName($0) }
+        AudioStreamCache.shared.request(reciter, files: (keepsCurrentFile ? [reciter.fileName(current.item)] : []) + ahead)
+    }
+
+    /// Surah files: keep this file when it will be heard again or data is free, and start on the
+    /// next surah near the end of this one, if the plan goes there.
+    private func prefetchSurahFiles(_ current: PlaybackPosition, fraction: Double) {
+        guard let plan, let reciter, !repeatRangeCovered else { return }
+        let surah = current.item.ayah.surah
+        guard prefetchedAfter != surah, let next = Prefetch.nextSurah(plan: plan, position: current, fraction: fraction) else { return }
+        prefetchedAfter = surah
+        var files = [reciter.fileName(.ayah(AyahRef(surah: next, ayah: 1)))]
+        if keepsCurrentFile { files.insert(reciter.fileName(current.item), at: 0) }
+        AudioStreamCache.shared.request(reciter, files: files)
+    }
+
+    /// Fetching the file being streamed costs its size twice: on a costly network only for repeats.
+    private var keepsCurrentFile: Bool {
+        !NetworkMonitor.shared.isExpensive || options.ayahTimes > 1 || options.range != nil
     }
 
     // MARK: Sleep timer
@@ -210,6 +381,7 @@ final class RecitationPlayer {
     }
 
     private func load(_ position: PlaybackPosition) {
+        error = nil
         if let timings, let reciter {
             loadSurahFile(position, ms: SurahFilePlayback.startMs(position, timings: timings), reciter: reciter)
             return
@@ -233,6 +405,18 @@ final class RecitationPlayer {
             next = plan.next(after: n)
         }
         if let next { enqueue(next) }
+        prefetchAhead(current.position)
+    }
+
+    /// What follows `position` in the queue's terms (two of our ayat in one file play once).
+    private func nextQueued(after position: PlaybackPosition) -> PlaybackPosition? {
+        guard let plan, let reciter else { return nil }
+        var next = plan.next(after: position)
+        while let n = next, n.ayahPlay == 1, !n.item.isBasmala, !position.item.isBasmala,
+              reciter.fileName(n.item) == reciter.fileName(position.item) {
+            next = plan.next(after: n)
+        }
+        return next
     }
 
     private func enqueue(_ position: PlaybackPosition) {
@@ -241,6 +425,7 @@ final class RecitationPlayer {
         item.audioTimePitchAlgorithm = .timeDomain // speech: keep pitch at other speeds
         item.preferredForwardBufferDuration = 10
         player.insert(item, after: nil)
+        watchFailure(of: item)
         queued.append((item, position))
     }
 
@@ -250,11 +435,16 @@ final class RecitationPlayer {
             return
         }
         guard let item, let index = queued.firstIndex(where: { $0.item === item }) else { return }
+        let finished = queued[index].position
         queued.removeFirst(index + 1)
         if let next = queued.first {
             position = next.position
             refillQueue()
             updateNowPlaying()
+        } else if let next = nextQueued(after: finished) {
+            // The queued item had failed and was dropped: load it now.
+            load(next)
+            if wantsToPlay { player.playImmediately(atRate: rate) }
         } else {
             // End of the plan.
             stop()
@@ -266,15 +456,21 @@ final class RecitationPlayer {
     /// Play `position` from `ms` in its surah's file, opening the file if another one is loaded.
     private func loadSurahFile(_ position: PlaybackPosition, ms: Int, reciter: Reciter) {
         self.position = position
+        error = nil
         let surah = position.item.ayah.surah
-        if loadedSurah != surah || player.currentItem == nil {
+        if loadedSurah != surah || player.currentItem == nil || player.currentItem?.status == .failed {
             player.removeAllItems()
             queued = []
             let item = AVPlayerItem(url: AudioFiles.url(reciter, item: position.item))
             item.audioTimePitchAlgorithm = .timeDomain
             item.preferredForwardBufferDuration = 30
             player.insert(item, after: nil)
+            watchFailure(of: item)
+            surahItem = item
             loadedSurah = surah
+            lastMs = ms
+            // Repeats replay this file: keep a copy from the first pass.
+            if keepsCurrentFile, !repeatRangeCovered, !item.isLocalFile { AudioStreamCache.shared.request(reciter, files: [reciter.fileName(position.item)]) }
             if ms > 0 {
                 // A new item can't seek until it is ready to play.
                 seeking = true
@@ -311,7 +507,21 @@ final class RecitationPlayer {
 
     private func timeTick(_ time: CMTime) {
         guard timings != nil, position != nil, !seeking, time.isNumeric else { return }
+        if player.timeControlStatus == .playing, time.seconds.isFinite { lastMs = Int(time.seconds * 1000) }
         surahStep(fileEnded: false)
+        if let position, let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 {
+            prefetchSurahFiles(position, fraction: time.seconds / duration)
+        }
+    }
+
+    /// A repeat inside a streamed file: move to the kept copy once it is there, instead of fetching again.
+    private func movedToCachedCopy(_ position: PlaybackPosition, ms: Int, reciter: Reciter) -> Bool {
+        guard player.currentItem?.isLocalFile == false,
+              AudioStreamCache.cachedURL(reciterID: reciter.id, file: reciter.fileName(position.item)) != nil else { return false }
+        loadedSurah = nil
+        loadSurahFile(position, ms: ms, reciter: reciter)
+        if wantsToPlay { player.playImmediately(atRate: rate) }
+        return true
     }
 
     /// Move the position on as the file plays (several ayat at once after a stall).
@@ -329,13 +539,13 @@ final class RecitationPlayer {
                 updateNowPlaying()
             case .seek(let next, let ms):
                 self.position = next
-                seek(ms: ms)
+                if !movedToCachedCopy(next, ms: ms, reciter: reciter) { seek(ms: ms) }
                 updateNowPlaying()
                 return
             case .load(let next, let ms):
                 if fileEnded { loadedSurah = nil }
                 loadSurahFile(next, ms: ms, reciter: reciter)
-                if isPlaying { player.playImmediately(atRate: rate) }
+                if wantsToPlay { player.playImmediately(atRate: rate) }
                 return
             case .end:
                 stop()
@@ -359,6 +569,8 @@ final class RecitationPlayer {
         switch type {
         case .began:
             isPlaying = false
+            wantsToPlay = false
+            watchSlow()
             updateNowPlaying()
         case .ended:
             let options = (info?[AVAudioSessionInterruptionOptionKey] as? UInt).map(AVAudioSession.InterruptionOptions.init)
@@ -405,4 +617,9 @@ final class RecitationPlayer {
         ]
         MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
     }
+}
+
+private extension AVPlayerItem {
+    /// Plays from disk (a download or the stream cache).
+    var isLocalFile: Bool { (asset as? AVURLAsset)?.url.isFileURL == true }
 }

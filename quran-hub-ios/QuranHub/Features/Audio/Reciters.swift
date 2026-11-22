@@ -22,11 +22,14 @@ struct Reciter: Identifiable, Hashable, Decodable {
     /// "SSSAAA" -> "SSSAAA" where our ayah is in another file (the reciter's files split some surahs differently).
     let fileMap: [String: String]?
     let mode: Mode
+    /// Same files at a lower bitrate, used for streaming on a costly network (`low_bitrate_url`). None yet.
+    let lowBitrateURL: URL?
 
     enum CodingKeys: String, CodingKey {
         case id, riwayah, mode
         case nameEn = "name_en", nameAr = "name_ar", baseURL = "base_url"
         case bitrateKbps = "bitrate_kbps", basmalaFile = "basmala_file", fileMap = "file_map"
+        case lowBitrateURL = "low_bitrate_url"
     }
 
     init(from decoder: Decoder) throws {
@@ -40,6 +43,7 @@ struct Reciter: Identifiable, Hashable, Decodable {
         basmalaFile = try c.decodeIfPresent(String.self, forKey: .basmalaFile)
         fileMap = try c.decodeIfPresent([String: String].self, forKey: .fileMap)
         mode = try c.decodeIfPresent(Mode.self, forKey: .mode) ?? .ayah
+        lowBitrateURL = try c.decodeIfPresent(URL.self, forKey: .lowBitrateURL)
     }
 
     func name(_ locale: Locale) -> String { locale.isArabicUI ? nameAr : nameEn }
@@ -95,11 +99,19 @@ enum AudioFiles {
 
     static func localURL(_ reciter: Reciter, file: String) -> URL { folder(reciter).appending(path: file) }
 
-    /// Local file when downloaded, otherwise the stream URL.
+    /// Downloaded file, else the copy kept from streaming, else the stream URL.
+    @MainActor
     static func url(_ reciter: Reciter, item: RecitationItem) -> URL {
         let file = reciter.fileName(item)
         let local = localURL(reciter, file: file)
-        return FileManager.default.fileExists(atPath: local.path) ? local : reciter.baseURL.appending(path: file)
+        if FileManager.default.fileExists(atPath: local.path) { return local }
+        if let cached = AudioStreamCache.cachedURL(reciterID: reciter.id, file: file) { return cached }
+        return streamBase(reciter, expensive: NetworkMonitor.shared.isExpensive).appending(path: file)
+    }
+
+    /// Where to stream from: the reciter's lower-bitrate source on a costly network, if it has one.
+    static func streamBase(_ reciter: Reciter, expensive: Bool) -> URL {
+        expensive ? reciter.lowBitrateURL ?? reciter.baseURL : reciter.baseURL
     }
 
     static func bytesUsed(_ reciter: Reciter) -> Int64 {

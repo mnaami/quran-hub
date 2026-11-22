@@ -83,11 +83,15 @@ struct MiniPlayerView: View {
     @State private var player = RecitationPlayer.shared
     /// `-debug.recitationOptions YES` opens the options sheet (screenshots).
     @State private var showsOptions = UserDefaults.standard.bool(forKey: "debug.recitationOptions")
+    /// The offline hint opens this reciter's downloads.
+    @State private var downloadsFor: Reciter?
     @Environment(\.locale) private var locale
 
     var body: some View {
         if let ayah = player.currentAyah, let reciter = player.reciter {
             let store = Mushaf.store(for: reciter.riwayah)
+            VStack(alignment: .leading, spacing: 2) {
+            notice(reciter)
             HStack(spacing: 4) {
                 Button { showsOptions = true } label: {
                     HStack(spacing: 10) {
@@ -128,27 +132,28 @@ struct MiniPlayerView: View {
                 HStack(spacing: 4) {
                 Button { player.togglePlayPause() } label: {
                     ZStack {
-                        if player.isBuffering && player.isPlaying {
+                        if player.isBuffering && player.wantsToPlay {
                             ProgressView()
                         } else {
-                            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                            Image(systemName: player.wantsToPlay ? "pause.fill" : "play.fill")
                                 .font(.title3)
                                 .contentTransition(.symbolEffect(.replace))
                         }
                     }
                     .frame(width: 40, height: 40)
                 }
-                .accessibilityLabel(Text(player.isPlaying ? "Pause" : "Play"))
+                .accessibilityLabel(Text(player.wantsToPlay ? "Pause" : "Play"))
                 control("xmark", label: "Stop") { withAnimation { player.stop() } }
                     .foregroundStyle(.secondary)
                 }
                 .environment(\.layoutDirection, .leftToRight)
             }
+            }
             .foregroundStyle(.primary)
             .padding(.leading, 14)
             .padding(.trailing, 6)
             .padding(.vertical, 6)
-            .background(.regularMaterial, in: Capsule())
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: player.error != nil || player.isSlow ? 22 : 32, style: .continuous))
             .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
             .padding(.horizontal, 12)
             .sheet(isPresented: $showsOptions) {
@@ -156,6 +161,44 @@ struct MiniPlayerView: View {
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
+            .sheet(item: $downloadsFor) { reciter in
+                NavigationStack {
+                    ReciterDownloadsView(reciter: reciter)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Done") { downloadsFor = nil } }
+                        }
+                }
+            }
+        }
+    }
+
+    /// Above the controls: no internet / server unreachable / slow connection, with Retry and the offline hint.
+    @ViewBuilder private func notice(_ reciter: Reciter) -> some View {
+        let message: LocalizedStringKey? = switch player.error {
+        case .offline: "No internet connection"
+        case .serverUnreachable: "Can't reach the audio server"
+        case .other: "Couldn't play this recitation"
+        case nil: player.isSlow ? "Slow connection, buffering…" : nil
+        }
+        if let message {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(player.error != nil ? Color.red : Color.secondary)
+                    Spacer(minLength: 4)
+                    if player.error != nil {
+                        Button("Retry") { player.retry() }
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+                if player.error == .offline {
+                    Button("Download this surah to listen offline") { downloadsFor = reciter }
+                        .font(.caption)
+                }
+            }
+            .padding(.top, 4)
+            .padding(.trailing, 8)
         }
     }
 
