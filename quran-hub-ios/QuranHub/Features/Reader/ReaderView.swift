@@ -57,6 +57,11 @@ struct ReaderView: View {
     @State private var zoomedPage: Int?
     /// The quick surah index under the top bar is open.
     @State private var quickIndex = false
+    /// Touching the page slider opens the quick index, which then follows the finger.
+    @State private var sliderPage: Int?
+    @State private var sliderDragging = false
+    /// After the finger lifts, the index stays a moment, then closes unless it was touched.
+    @State private var indexLinger: Task<Void, Never>?
 
     var body: some View {
         let riwayah = settings.riwayah
@@ -141,7 +146,7 @@ struct ReaderView: View {
         .overlay(alignment: .top) {
             if showsChrome {
                 ReaderTopBar(page: page, riwayah: riwayah, onAutoScroll: enterAutoScroll,
-                             onSurahTap: { withAnimation(.easeOut(duration: 0.2)) { quickIndex = true } })
+                             onSurahTap: { sliderPage = nil; withAnimation(.easeOut(duration: 0.2)) { quickIndex = true } })
                     .transition(chromeTransition(.top))
             }
         }
@@ -157,7 +162,9 @@ struct ReaderView: View {
                     PageProgressBar(style: settings.progressStyle, riwayah: riwayah, page: $page,
                                     pageCount: riwayah.pageCount,
                                     onScrubbing: scrubbingChanged,
-                                    previewPage: debugScrubPreview)
+                                    previewPage: debugScrubPreview,
+                                    onScrubPage: sliderPageChanged,
+                                    showsBubble: Mushaf.store(for: riwayah) == nil)
                         .swipeDownToDismiss(isLocked: isScrubbing) {
                             autoHide?.cancel()
                             withAnimation(chromeAnimation) { showsChrome = false }
@@ -201,7 +208,7 @@ struct ReaderView: View {
             // -debug.autoScroll YES starts auto-scroll on the page shown.
             if UserDefaults.standard.bool(forKey: "debug.autoScroll") { enterAutoScroll() }
             let preview = UserDefaults.standard.integer(forKey: "debug.scrubPreview")
-            if preview > 0 { debugScrubPreview = preview }
+            if preview > 0 { debugScrubPreview = preview; sliderPage = preview; sliderDragging = true; quickIndex = true }
             // -debug.tafsir 2:255 opens that ayah's tafsir.
             if let ref = UserDefaults.standard.string(forKey: "debug.tafsir")?.split(separator: ":"),
                ref.count == 2, let surah = Int(ref[0]), let number = Int(ref[1]) {
@@ -297,10 +304,12 @@ struct ReaderView: View {
             SurahQuickIndex(riwayah: settings.riwayah,
                             currentSurah: Mushaf.store(for: settings.riwayah)?.surah(forPage: page)?.number ?? 1,
                             onOpen: { target in
-                                withAnimation(.easeOut(duration: 0.2)) { quickIndex = false }
+                                closeQuickIndex()
                                 page = target
                             },
-                            onDismiss: { withAnimation(.easeOut(duration: 0.2)) { quickIndex = false } })
+                            onDismiss: closeQuickIndex,
+                            followPage: sliderPage, dragging: sliderDragging,
+                            onTouch: { indexLinger?.cancel() })
                 .transition(.opacity)
         }
     }
@@ -352,6 +361,32 @@ struct ReaderView: View {
         userDetached = false
     }
 
+    private func closeQuickIndex() {
+        indexLinger?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { quickIndex = false }
+        sliderPage = nil
+        sliderDragging = false
+    }
+
+    /// The slider is touched: the quick index opens and follows the finger. Once released it
+    /// shows the page the reader landed on, and closes after a moment unless it was touched.
+    private func sliderPageChanged(_ scrubbed: Int?) {
+        indexLinger?.cancel()
+        if let scrubbed {
+            sliderPage = scrubbed
+            sliderDragging = true
+            if !quickIndex { withAnimation(.easeOut(duration: 0.18)) { quickIndex = true } }
+        } else {
+            sliderPage = page
+            sliderDragging = false
+            indexLinger = Task {
+                try? await Task.sleep(for: .seconds(2.2))
+                guard !Task.isCancelled else { return }
+                closeQuickIndex()
+            }
+        }
+    }
+
     /// Keep the chrome open while scrubbing; close it 2.5 s after release.
     private func scrubbingChanged(_ scrubbing: Bool) {
         isScrubbing = scrubbing
@@ -359,7 +394,7 @@ struct ReaderView: View {
         guard !scrubbing else { return }
         autoHide = Task {
             try? await Task.sleep(for: .seconds(2.5))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !quickIndex else { return }
             withAnimation(chromeAnimation) { showsChrome = false }
         }
     }

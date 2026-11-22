@@ -41,6 +41,10 @@ struct PageProgressBar: View {
     var onScrubbing: (Bool) -> Void = { _ in }
     /// Debug/screenshot only: show the scrub bubble as if dragging to this page.
     var previewPage: Int?
+    /// The page under the finger while scrubbing the slider, nil once released.
+    var onScrubPage: (Int?) -> Void = { _ in }
+    /// The small surah bubble above the thumb; off when the quick index follows the slider.
+    var showsBubble = true
 
     var body: some View {
         let store = Mushaf.store(for: riwayah)
@@ -49,9 +53,11 @@ struct PageProgressBar: View {
         Group {
             switch style {
             case .books:
-                BooksProgress(page: $page, progress: progress, onScrubbing: onScrubbing, previewPage: previewPage)
+                BooksProgress(page: $page, progress: progress, onScrubbing: onScrubbing, previewPage: previewPage,
+                              onScrubPage: onScrubPage, showsBubble: showsBubble)
             case .mushafMap:
-                MushafMapProgress(page: $page, progress: progress, onScrubbing: onScrubbing, previewPage: previewPage)
+                MushafMapProgress(page: $page, progress: progress, onScrubbing: onScrubbing, previewPage: previewPage,
+                                  onScrubPage: onScrubPage, showsBubble: showsBubble)
             case .filmstrip:
                 FilmstripProgress(page: $page, progress: progress, riwayah: riwayah, onScrubbing: onScrubbing)
             }
@@ -232,6 +238,8 @@ private struct BooksProgress: View {
     let progress: PageProgress
     let onScrubbing: (Bool) -> Void
     let previewPage: Int?
+    var onScrubPage: (Int?) -> Void = { _ in }
+    var showsBubble = true
 
     @State private var scrubPage: Int?
     /// The bubble stays a moment after scrubbing so its neighbours can be tapped.
@@ -279,7 +287,7 @@ private struct BooksProgress: View {
                 }
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .topLeading) {
-                    if isScrubbing {
+                    if isScrubbing && showsBubble {
                         FittedScrubBubble(x: x, width: width, y: -36) {
                             ScrubBubble(page: shown, progress: progress, onJump: jump)
                                 .environment(\.layoutDirection, uiDirection)
@@ -291,10 +299,12 @@ private struct BooksProgress: View {
                 .gesture(ScrubGesture.make(width: width, progress: progress, changed: { new in
                     if scrubPage == nil { onScrubbing(true) }
                     withAnimation(reduceMotion ? nil : .interactiveSpring) { scrubPage = new }
+                    onScrubPage(new)
                 }, ended: { new, _ in
                     page = new
-                    linger(new)
+                    if showsBubble { linger(new) }
                     withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { scrubPage = nil }
+                    onScrubPage(nil)
                     onScrubbing(false)
                 }))
             }
@@ -315,6 +325,8 @@ private struct MushafMapProgress: View {
     let progress: PageProgress
     let onScrubbing: (Bool) -> Void
     let previewPage: Int?
+    var onScrubPage: (Int?) -> Void = { _ in }
+    var showsBubble = true
 
     @State private var scrubPage: Int?
     /// The bubble stays a moment after scrubbing so its neighbours can be tapped.
@@ -372,7 +384,7 @@ private struct MushafMapProgress: View {
                     context.fill(Path(roundedRect: needle, cornerRadius: 1.25), with: .color(.primary))
                 }
                 .overlay(alignment: .topLeading) {
-                    if isScrubbing {
+                    if isScrubbing && showsBubble {
                         FittedScrubBubble(x: x, width: width, y: -38) {
                             ScrubBubble(page: shown, progress: progress, showsHizb: true, onJump: jump)
                                 .environment(\.layoutDirection, uiDirection)
@@ -386,15 +398,17 @@ private struct MushafMapProgress: View {
                 }, changed: { new in
                     if scrubPage == nil { onScrubbing(true) }
                     withAnimation(reduceMotion ? nil : .interactiveSpring) { scrubPage = new }
+                    onScrubPage(new)
                 }, ended: { new, isTap in
                     // A tap jumps to the start of the juz under the finger.
                     if isTap, let juz = progress.juz(forPage: new) {
                         page = progress.juzStarts[juz - 1]
                     } else {
                         page = new
-                        linger(new)
+                        if showsBubble { linger(new) }
                     }
                     withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { scrubPage = nil }
+                    onScrubPage(nil)
                     onScrubbing(false)
                 }))
             }

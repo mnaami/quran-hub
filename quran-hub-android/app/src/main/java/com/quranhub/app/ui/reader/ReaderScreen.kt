@@ -239,6 +239,16 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     var scrubbing by remember { mutableStateOf(false) }
     /** The quick surah index under the top bar is open. */
     var quickIndex by remember { mutableStateOf(false) }
+    /** Touching the page slider opens the quick index, which then follows the finger. */
+    var sliderPage by remember { mutableStateOf<Int?>(null) }
+    var sliderDragging by remember { mutableStateOf(false) }
+    /** After the finger lifts, the index stays a moment, then closes unless it was touched. */
+    var indexLinger by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun closeQuickIndex() { indexLinger?.cancel(); quickIndex = false; sliderPage = null }
+    // Debug/screenshot: `--ei debug.scrubPreview N` shows the index as if dragging to page N.
+    LaunchedEffect(state.debugScrubPreview) {
+        state.debugScrubPreview?.let { sliderPage = it; sliderDragging = true; quickIndex = true }
+    }
     val recitingNow = RecitationController.isPlaying && RecitationController.riwayah == riwayah
     LaunchedEffect(recitingNow, state.readerChrome, scrubbing, selection, quickIndex) {
         if (recitingNow && state.readerChrome && !scrubbing && selection == null && !quickIndex) {
@@ -340,12 +350,22 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1),
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
                 onAutoScroll = ::enterAutoScroll,
-                onSurahTap = { quickIndex = true },
+                onSurahTap = { sliderPage = null; quickIndex = true },
                 playing = RecitationController.isPlaying && reciting,
                 onPlay = {
                     if (RecitationController.isActive && RecitationController.riwayah == riwayah) RecitationController.togglePlayPause()
                     else store?.let { s -> firstAyah(pagerState.currentPage + 1, s)?.let { playFrom(context, it, riwayah, s) } }
                 })
+        }
+        // Under the bottom bar, so the slider stays usable (and undimmed) while the index is open.
+        AnimatedVisibility(quickIndex && store != null, enter = fadeIn(), exit = fadeOut()) {
+            store?.let { s ->
+                SurahQuickIndex(s, pack, riwayah, s.surahForPage(pagerState.currentPage + 1)?.number ?: 1,
+                    onOpen = { page -> closeQuickIndex(); scope.launch { pagerState.scrollToPage(page - 1) } },
+                    onDismiss = ::closeQuickIndex,
+                    followPage = sliderPage, dragging = sliderDragging,
+                    onTouch = { indexLinger?.cancel() })
+            }
         }
         Column(
             // Narrower on wide screens (landscape), centred.
@@ -379,21 +399,27 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 onScrubbing = { isScrubbing ->
                     scrubbing = isScrubbing
                     autoHide?.cancel()
-                    if (!isScrubbing) autoHide = scope.launch { delay(2500); state.readerChrome = false }
+                    // The chrome stays while the quick index is open.
+                    if (!isScrubbing) autoHide = scope.launch { delay(2500); if (!quickIndex) state.readerChrome = false }
+                },
+                showsBubble = store == null,
+                onScrubPage = { p ->
+                    if (p != null) {
+                        indexLinger?.cancel()
+                        sliderPage = p
+                        sliderDragging = true
+                        quickIndex = true
+                    } else {
+                        sliderDragging = false
+                        indexLinger = scope.launch { delay(2200); closeQuickIndex() }
+                    }
                 },
             )
             }
         }
         }
 
-    AnimatedVisibility(quickIndex && store != null, enter = fadeIn(), exit = fadeOut()) {
-        store?.let { s ->
-            SurahQuickIndex(s, pack, riwayah, s.surahForPage(pagerState.currentPage + 1)?.number ?: 1,
-                onOpen = { page -> quickIndex = false; scope.launch { pagerState.scrollToPage(page - 1) } },
-                onDismiss = { quickIndex = false })
-        }
-    }
-    androidx.activity.compose.BackHandler(enabled = quickIndex) { quickIndex = false }
+    androidx.activity.compose.BackHandler(enabled = quickIndex) { closeQuickIndex() }
     LaunchedEffect(store) {
         val tafsir = debugTafsir
         val ayah = tafsir ?: debugAyah ?: return@LaunchedEffect
