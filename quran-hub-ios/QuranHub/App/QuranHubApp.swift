@@ -22,15 +22,25 @@ struct QuranHubApp: App {
 
 /// Lets pack downloads finish while the app is in the background.
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // Reattach to recitation downloads that kept running while the app was closed.
+        MainActor.assumeIsolated { _ = AudioDownloads.shared }
+        return true
+    }
+
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         OrientationLock.mask
     }
 
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
-        guard identifier == PackManager.sessionIdentifier else { return completionHandler() }
         MainActor.assumeIsolated {
-            PackManager.shared.backgroundCompletion = completionHandler
+            switch identifier {
+            case PackManager.sessionIdentifier: PackManager.shared.backgroundCompletion = completionHandler
+            case AudioDownloads.sessionIdentifier: AudioDownloads.shared.backgroundCompletion = completionHandler
+            default: completionHandler()
+            }
         }
     }
 }

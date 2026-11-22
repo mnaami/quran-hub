@@ -171,6 +171,7 @@ private struct BookChips: View {
 struct TafsirDownload: View {
     let book: TafsirBook
     @State private var packs = PackManager.shared
+    @State private var network = NetworkMonitor.shared
 
     var body: some View {
         VStack(spacing: 12) {
@@ -183,6 +184,11 @@ struct TafsirDownload: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             switch packs.state(of: book.packID) {
+            case .queued where !network.isOnline, .downloading where !network.isOnline:
+                Text("Waiting for internet. Will download automatically.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             case .queued, .installing:
                 ProgressView()
             case .downloading(let progress):

@@ -106,6 +106,7 @@ private struct MissingPageView: View {
     let page: Int
     let riwayah: Riwayah
     @Environment(PackManager.self) private var packs
+    @State private var network = NetworkMonitor.shared
 
     var body: some View {
         let needed = packs.requiredPacks(page: page, riwayah: riwayah).filter { !packs.isInstalled($0.id) }
@@ -125,7 +126,11 @@ private struct MissingPageView: View {
                     .foregroundStyle(failed ? Color.orange : Color.accentColor)
             }
             .frame(width: 64, height: 64)
-            if packs.packs.isEmpty {
+            if !network.isOnline {
+                Text("Waiting for internet. Will download automatically.")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+            } else if packs.packs.isEmpty {
                 Text("Mushaf data not downloaded")
                     .font(.headline)
                 Text("Connect to the internet and open Settings › Downloads.")
@@ -144,7 +149,7 @@ private struct MissingPageView: View {
             PageNumber(page: page)
         }
         .padding(.horizontal, 32)
-        .task(id: packs.packs.count) {
+        .task(id: "\(packs.packs.count)-\(network.isOnline)") {
             // The page is missing but the cached manifest has nothing left to fetch for it
             // (e.g. it predates the Warsh layout packs): refresh it.
             if packs.manifest == nil || packs.requiredPacks(page: page, riwayah: riwayah).allSatisfy({ packs.isInstalled($0.id) }) {

@@ -43,6 +43,8 @@ final class PackManager {
     let storage: PackStorage
     private var queue: [String] = []
     private var active: [String: URLSessionDownloadTask] = [:]
+    /// Wanted right now by an open page or tafsir: allowed on mobile data even with "Wi-Fi only".
+    private var urgent: Set<String> = []
     private var downloader: PackDownloader!
     private var session: URLSession!
     /// Called by the app delegate when background events for our session finish.
@@ -65,8 +67,11 @@ final class PackManager {
         reattachRunningTasks()
     }
 
-    /// Dev server on the Mac (simulator) by default; set in Settings › Downloads.
-    static var defaultManifestURL: String { "http://localhost:8080/manifest.json" }
+    /// From the QURANHUB_MANIFEST_URL build setting (project.yml), the one place for it. Dev default:
+    /// the server on the Mac (simulator); a release build needs an HTTPS/CDN host (see README).
+    static var defaultManifestURL: String {
+        Bundle.main.object(forInfoDictionaryKey: "QHManifestURL") as? String ?? "http://localhost:8080/manifest.json"
+    }
 
     // MARK: Manifest
 
@@ -140,6 +145,7 @@ final class PackManager {
             return
         }
         states[id] = .queued
+        if priority { urgent.insert(id) } else { urgent.remove(id) }
         if priority { queue.insert(id, at: 0) } else { queue.append(id) }
         pump()
     }
@@ -213,7 +219,33 @@ final class PackManager {
             queue.remove(at: i)
             queue.insert(id, at: 0)
         }
+        // Started under "Wi-Fi only" but the reader needs it now on mobile data: restart it without that rule.
+        if !urgent.contains(id), DownloadSettings.wifiOnly, NetworkMonitor.shared.isExpensive {
+            urgent.insert(id)
+            if let task = active[id] {
+                task.cancel()
+                active[id] = nil
+                try? FileManager.default.removeItem(at: resumeURL(id))
+                states[id] = .queued
+                queue.insert(id, at: 0)
+                pump()
+                return
+            }
+        }
         active[id]?.priority = URLSessionTask.highPriority
+    }
+
+    /// The Wi-Fi setting changed: running bulk downloads restart under the new rule
+    /// (a task's rule can't change, and resume data would bring the old one back).
+    func applyNetworkSetting() {
+        for (id, task) in active where !urgent.contains(id) {
+            task.cancel()
+            active[id] = nil
+            try? FileManager.default.removeItem(at: resumeURL(id))
+            states[id] = .queued
+            queue.append(id)
+        }
+        pump()
     }
 
     private func pump() {
@@ -225,11 +257,16 @@ final class PackManager {
                 continue
             }
             let task: URLSessionDownloadTask
-            if let resume = try? Data(contentsOf: resumeURL(id)) {
+            let wifiOnly = DownloadSettings.wifiOnly && !urgent.contains(id)
+            // Resume data carries its original network rule: only reuse it when that can't block the reader.
+            if !urgent.contains(id) || !NetworkMonitor.shared.isExpensive, let resume = try? Data(contentsOf: resumeURL(id)) {
                 task = session.downloadTask(withResumeData: resume)
                 try? FileManager.default.removeItem(at: resumeURL(id))
             } else {
-                task = session.downloadTask(with: url.absoluteURL)
+                var request = URLRequest(url: url.absoluteURL)
+                request.allowsCellularAccess = !wifiOnly
+                request.allowsExpensiveNetworkAccess = !wifiOnly
+                task = session.downloadTask(with: request)
             }
             task.taskDescription = id
             task.countOfBytesClientExpectsToReceive = Int64(pack.size)
@@ -290,7 +327,10 @@ final class PackManager {
         }
     }
 
-    fileprivate func failed(_ id: String, error: Error) {
+    fileprivate func failed(_ id: String, error: Error, task: URLSessionTask? = nil) {
+        // A task we replaced (network rule changed) reporting its cancellation.
+        if let task, let current = active[id], current !== task { return }
+        if task != nil, active[id] == nil, (error as NSError).code == NSURLErrorCancelled, queue.contains(id) { return }
         active[id] = nil
         let nsError = error as NSError
         if let data = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
@@ -362,7 +402,7 @@ private final class PackDownloader: NSObject, URLSessionDownloadDelegate {
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let error, let id = task.taskDescription else { return }
-        MainActor.assumeIsolated { manager?.failed(id, error: error) }
+        MainActor.assumeIsolated { manager?.failed(id, error: error, task: task) }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

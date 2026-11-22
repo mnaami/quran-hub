@@ -6,6 +6,7 @@ struct DownloadsView: View {
     @Environment(PackManager.self) private var packs
     @Environment(\.locale) private var locale
     @State private var downloads = AudioDownloads.shared
+    @AppStorage(DownloadSettings.wifiOnlyKey) private var wifiOnly = true
 
     var body: some View {
         @Bindable var packs = packs
@@ -32,6 +33,17 @@ struct DownloadsView: View {
                               systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
+            }
+
+            Section {
+                Toggle("Download over Wi-Fi only", isOn: $wifiOnly)
+                    .onChange(of: wifiOnly) { _, value in
+                        DownloadSettings.wifiOnly = value
+                        AudioDownloads.shared.applyNetworkSetting()
+                        packs.applyNetworkSetting()
+                    }
+            } footer: {
+                Text("Applies to reciters and mushaf packs. A page or tafsir you have open still loads on mobile data.")
             }
 
             Section("Mushaf") {
