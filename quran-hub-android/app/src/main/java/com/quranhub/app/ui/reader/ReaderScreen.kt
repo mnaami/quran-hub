@@ -192,14 +192,15 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     }
     /** Asked for the microphone; the answer is read when the reader resumes (see below). */
     var micAsked by remember { mutableStateOf(false) }
+    val hostActivity = androidx.activity.compose.LocalActivity.current
     fun micGranted() = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
         android.content.pm.PackageManager.PERMISSION_GRANTED
     fun recite() {
         recitePage = pagerState.currentPage + 1
         if (!com.quranhub.app.recite.ReciteDownloads.get(context).let { it.enabled && it.ready }) { reciteNeedsModel = true; return }
         if (micGranted()) { beginRecite(recitePage); return }
-        val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
-            .firstOrNull { it is android.app.Activity } as? android.app.Activity ?: return
+        // LocalContext is the app's language/number context, not the Activity: use LocalActivity.
+        val activity = hostActivity ?: run { reciteNeedsMic = true; return }
         micAsked = true
         androidx.core.app.ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
     }

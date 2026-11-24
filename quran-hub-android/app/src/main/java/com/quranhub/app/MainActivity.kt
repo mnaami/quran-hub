@@ -141,7 +141,10 @@ fun QuranHubApp() {
         config.setLocales(LocaleList(state.digitStyle.locale(baseConfig.locales[0])))
         context.createConfigurationContext(config) to config
     }
+    // The numbered context isn't the Activity, so keep LocalActivity pointing at it (permission prompts need it).
+    val activity = androidx.activity.compose.LocalActivity.current
     CompositionLocalProvider(
+        androidx.activity.compose.LocalActivity provides activity,
         LocalContext provides numberedContext.first,
         LocalConfiguration provides numberedContext.second,
         LocalResources provides numberedContext.first.resources,
