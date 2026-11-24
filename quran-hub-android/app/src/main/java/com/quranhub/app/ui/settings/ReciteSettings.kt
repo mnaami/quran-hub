@@ -34,9 +34,9 @@ internal fun RecitePage(state: AppState) {
     val needed = d.files.sumOf { it.bytes }
 
     Group {
-        SwitchRow(R.string.recite_check, d.enabled) { on ->
+        SwitchRow(R.string.recite_check, d.enabled, onChange = { on ->
             if (!on) d.disable() else if (d.ready) d.enable() else confirm = true
-        }
+        })
     }
     Footer(stringResource(R.string.recite_footer))
     if (state.riwayah == Riwayah.Warsh) Footer(stringResource(R.string.recite_hafs_only))
