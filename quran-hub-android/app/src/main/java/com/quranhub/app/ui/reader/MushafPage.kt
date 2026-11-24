@@ -80,6 +80,8 @@ fun MushafPage(
     onTap: () -> Unit,
     onLongPressAyah: (AyahRef) -> Unit,
     modifier: Modifier = Modifier,
+    /** Recite and check: the word being recited and the mistakes found. */
+    wordMarks: Map<WordKey, WordMark> = emptyMap(),
 ) {
     val label = stringResource(R.string.page_n, page)
     val packs = remember { PackManager.get(pack.context) }
@@ -92,7 +94,7 @@ fun MushafPage(
         if (layout == null || typeface == null) {
             MissingPage(page, riwayah, packs, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
         } else {
-            TextPage(layout, riwayah, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah)
+            TextPage(layout, riwayah, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah, wordMarks)
         }
     }
 }
@@ -107,6 +109,7 @@ private fun TextPage(
     bookmarked: Set<AyahRef>,
     onTap: () -> Unit,
     onLongPressAyah: (AyahRef) -> Unit,
+    wordMarks: Map<WordKey, WordMark>,
 ) {
     val font = remember(typeface) { FontFamily(typeface) }
     val measurer = rememberTextMeasurer(cacheSize = 256)
@@ -172,15 +175,34 @@ private fun TextPage(
                     }
                 }
                 val glyphStroke = Stroke(geometry.fontSize * pageStyle.glyphStroke, join = StrokeJoin.Round)
+                if (wordMarks.isNotEmpty()) geometry.placedWords.forEach { placed ->
+                    val w = placed.word
+                    if (w.isMarker) return@forEach
+                    val mark = wordMarks[WordKey(w.surah, w.ayah, w.wordIndex)] ?: return@forEach
+                    val r = placed.frame
+                    val padY = geometry.lineHeight * 0.08f
+                    when (mark) {
+                        WordMark.Current -> drawRoundRect(ReciteColors.current, Offset(r.left - 4f, r.top + padY),
+                            Size(r.width + 8f, r.height - 2 * padY), CornerRadius(14f))
+                        WordMark.Suspected, WordMark.Mistake -> {
+                            val c = if (mark == WordMark.Mistake) ReciteColors.mistake else ReciteColors.suspected
+                            drawRoundRect(c.copy(alpha = 0.16f), Offset(r.left - 4f, r.top + padY),
+                                Size(r.width + 8f, r.height - 2 * padY), CornerRadius(14f))
+                            drawLine(c, Offset(r.left, r.bottom - padY), Offset(r.right, r.bottom - padY), strokeWidth = 4f)
+                        }
+                    }
+                }
                 wordLayouts.forEach { (placed, text) ->
                     val topLeft = Offset(placed.frame.midX - text.size.width / 2f, placed.frame.midY - text.size.height / 2f)
                     if (placed.word.isMarker) {
                         drawMarkerFill(markerInk, placed.word.glyph, topLeft.x, topLeft.y + text.firstBaseline, pageStyle.markerFill)
                     }
+                    val wordInk = if (wordMarks.isNotEmpty() && !placed.word.isMarker &&
+                        wordMarks[WordKey(placed.word.surah, placed.word.ayah, placed.word.wordIndex)] == WordMark.Mistake) ReciteColors.mistake else ink
                     // drawStyle sticks to the cached layout, so set Fill explicitly.
-                    drawText(text, color = ink, topLeft = topLeft, drawStyle = Fill)
+                    drawText(text, color = wordInk, topLeft = topLeft, drawStyle = Fill)
                     // Ayah markers keep their fine line work.
-                    if (!placed.word.isMarker) drawText(text, color = ink, topLeft = topLeft, drawStyle = glyphStroke)
+                    if (!placed.word.isMarker) drawText(text, color = wordInk, topLeft = topLeft, drawStyle = glyphStroke)
                 }
                 geometry.rowRects.zip(geometry.rows).forEachIndexed { index, (rect, row) ->
                     val packGlyph = store?.lineGlyph(layout.page, index + 1)

@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -78,7 +79,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 
 /** Settings › topics. Null is the root list. */
-private enum class Topic { Mushaf, Appearance, Reading, Recitation, Numbers, Downloads, Sources }
+private enum class Topic { Mushaf, Appearance, Reading, Recitation, Recite, Numbers, Downloads, Sources }
 
 /** Settings: a short index of topics, each showing its current value; details are one level down.
  *  Drawn like iOS grouped lists (same look as the iPhone app), not Material lists. */
@@ -94,6 +95,12 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
             openReciter = id
             topic = Topic.Downloads
             com.quranhub.app.audio.AudioDownloads.pendingReciter = null
+        }
+    }
+    state.settingsTopic?.let { t ->
+        androidx.compose.runtime.LaunchedEffect(t) {
+            if (t == "recite") topic = Topic.Recite
+            state.settingsTopic = null
         }
     }
     val colors = groupedColors()
@@ -112,6 +119,7 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
                         Topic.Appearance -> AppearancePage(state)
                         Topic.Reading -> ReadingPage(state)
                         Topic.Recitation -> RecitationPage(state)
+                        Topic.Recite -> RecitePage(state)
                         Topic.Numbers -> NumbersPage(state)
                         Topic.Downloads, Topic.Sources -> Unit
                     }
@@ -126,6 +134,7 @@ private val Topic.title: Int get() = when (this) {
     Topic.Appearance -> R.string.settings_appearance
     Topic.Reading -> R.string.reading
     Topic.Recitation -> R.string.recitation
+    Topic.Recite -> R.string.recite_check
     Topic.Numbers -> R.string.numbers
     Topic.Downloads -> R.string.downloads
     Topic.Sources -> R.string.sources
@@ -146,6 +155,9 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
                 stringResource(if (state.keepScreenOn) R.string.settings_on else R.string.off)) { onOpen(Topic.Reading) }
             TopicRow(Icons.Outlined.GraphicEq, Tint.Recitation, R.string.recitation,
                 stringResource(if (state.audioFollowsSwipes) R.string.settings_follows_swipes else R.string.off)) { onOpen(Topic.Recitation) }
+            val recite = remember { com.quranhub.app.recite.ReciteDownloads.get(context) }
+            TopicRow(Icons.Outlined.Mic, Tint.Recite, R.string.recite_check,
+                stringResource(if (recite.enabled) R.string.settings_on else R.string.off)) { onOpen(Topic.Recite) }
             TopicRow(Icons.Outlined.Tag, Tint.Numbers, R.string.numbers, when (state.digitStyle) {
                 DigitStyle.Automatic -> stringResource(R.string.digits_automatic)
                 DigitStyle.ArabicIndic -> "١٢٣"
@@ -169,6 +181,7 @@ private object Tint {
     val Appearance = Color(0xFF6E5A3C)
     val Reading = Color(0xFF3E6E8C)
     val Recitation = Color(0xFF8A4F5E)
+    val Recite = Color(0xFF7A6A2E)
     val Numbers = Color(0xFF55605B)
     val Downloads = Color(0xFF2F7F66)
     val Language = Color(0xFF4B5F8A)
@@ -195,7 +208,7 @@ private fun GroupScope.TopicRow(icon: ImageVector, tint: Color, title: Int, valu
 }
 
 @Composable
-private fun <T> GroupScope.ChoiceRows(options: List<Triple<T, String, String?>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> GroupScope.ChoiceRows(options: List<Triple<T, String, String?>>, selected: T, onSelect: (T) -> Unit) {
     options.forEach { (value, label, sub) ->
         Separator(16.dp)
         Row(

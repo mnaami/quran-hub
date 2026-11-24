@@ -31,6 +31,8 @@ class AppState(context: Context) {
     private val prefs = context.getSharedPreferences("quranhub", Context.MODE_PRIVATE)
 
     var tab by mutableStateOf(Tab.Read)
+    /** A Settings topic to open next (e.g. "recite" from the reader). */
+    var settingsTopic by mutableStateOf<String?>(null)
 
     /** The search screen is shown (from the index or the reader chrome). */
     var showsSearch by mutableStateOf(false)

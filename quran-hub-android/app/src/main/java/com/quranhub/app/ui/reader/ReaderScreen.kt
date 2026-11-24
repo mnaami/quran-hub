@@ -35,6 +35,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,6 +112,9 @@ var debugTafsir: AyahRef? = null
 /** Debug: `--es debug.ayah 2:148` long-presses that ayah once (opens its ayah sheet). */
 var debugAyah: AyahRef? = null
 
+/** Debug: `--es debug.recite 1:1-7` starts Recite and check on that passage; `--es debug.reciteWav f.wav` feeds a WAV instead of the mic. */
+var debugRecite: Pair<Triple<Int, Int, Int>, java.io.File?>? = null
+
 /**
  * Full-screen mushaf reader. Pages turn right to left like a printed mushaf
  * whatever the UI language (left-to-right pager with reverseLayout, so page 1
@@ -171,6 +175,52 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     }
 
     val context = LocalContext.current
+    // Recite and check (Hafs only): the panel is open from Start until Close.
+    var reciteOpen by remember { mutableStateOf(false) }
+    var reciteNeedsModel by remember { mutableStateOf(false) }
+    var reciteNeedsMic by remember { mutableStateOf(false) }
+    var recitePage by remember { mutableIntStateOf(1) }
+    fun beginRecite(page: Int) {
+        val s = store ?: return
+        val first = firstAyah(page, s) ?: return
+        val last = s.surahs.firstOrNull { it.number == first.surah }?.versesCount ?: return
+        RecitationController.stop()
+        state.readerChrome = false
+        reciteOpen = true
+        // From the page's first ayah to the end of its surah; the reader follows as the reciter goes on.
+        com.quranhub.app.recite.ReciteController.start(context, Triple(first.surah, first.ayah, last))
+    }
+    /** Asked for the microphone; the answer is read when the reader resumes (see below). */
+    var micAsked by remember { mutableStateOf(false) }
+    fun micGranted() = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    fun recite() {
+        recitePage = pagerState.currentPage + 1
+        if (!com.quranhub.app.recite.ReciteDownloads.get(context).let { it.enabled && it.ready }) { reciteNeedsModel = true; return }
+        if (micGranted()) { beginRecite(recitePage); return }
+        val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .firstOrNull { it is android.app.Activity } as? android.app.Activity ?: return
+        micAsked = true
+        androidx.core.app.ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
+    }
+    fun closeRecite() { com.quranhub.app.recite.ReciteController.stop(discard = true); reciteOpen = false }
+    DisposableEffect(Unit) { onDispose { com.quranhub.app.recite.ReciteController.stop(discard = true) } }
+    androidx.activity.compose.BackHandler(enabled = reciteOpen) { closeRecite() }
+    // Follow the reciter onto the next page.
+    LaunchedEffect(com.quranhub.app.recite.ReciteController.current) {
+        val word = com.quranhub.app.recite.ReciteController.current ?: return@LaunchedEffect
+        val page = store?.pageOf(word.ayahRef) ?: return@LaunchedEffect
+        if (reciteOpen && page != pagerState.currentPage + 1 && !pagerState.isScrollInProgress) pagerState.animateScrollToPage(page - 1)
+    }
+    LaunchedEffect(store) {
+        val (passage, wav) = debugRecite ?: return@LaunchedEffect
+        val s = store ?: return@LaunchedEffect
+        debugRecite = null
+        s.pageOf(AyahRef(passage.first, passage.second))?.let { pagerState.scrollToPage(it - 1) }
+        state.readerChrome = false
+        reciteOpen = true
+        com.quranhub.app.recite.ReciteController.start(context, passage, wav)
+    }
     /** Recitation of this riwayah is on (mini player shown). */
     val reciting = RecitationController.currentAyah != null && RecitationController.riwayah == riwayah
     /** The ayah to highlight and follow; null while a surah without ayah timings plays. */
@@ -197,6 +247,12 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Back from the microphone permission prompt.
+    LaunchedEffect(resumeTick) {
+        if (!micAsked || resumeTick == 0) return@LaunchedEffect
+        micAsked = false
+        if (micGranted()) beginRecite(recitePage) else reciteNeedsMic = true
     }
     // Follow the recitation: turn to the page of the ayah being recited unless the user
     // dragged elsewhere. Explicit, so a page turn interrupted by the screen going off can't
@@ -257,11 +313,12 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
     }
     val keepOnView = androidx.compose.ui.platform.LocalView.current
-    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick, state.autoScrolling && autoRunning) {
+    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick, state.autoScrolling && autoRunning, com.quranhub.app.recite.ReciteController.active) {
         while (true) {
             keepOnView.keepScreenOn = KeepAwake.shouldKeepAwake(
                 state.keepScreenOn, readerVisible = true, foreground = true,
-                audioPlaying = RecitationController.isPlaying || (state.autoScrolling && autoRunning), idleMs = System.currentTimeMillis() - lastTouch,
+                audioPlaying = RecitationController.isPlaying || (state.autoScrolling && autoRunning) || com.quranhub.app.recite.ReciteController.active,
+                idleMs = System.currentTimeMillis() - lastTouch,
             )
             delay(30_000)
         }
@@ -328,6 +385,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                             bookmarked = bookmarkedByPage[page].orEmpty(),
                             onTap = { state.readerChrome = !state.readerChrome },
                             onLongPressAyah = { selection = AyahSelection(page, it, pressY[0]) },
+                            wordMarks = if (reciteOpen) reciteMarks(store) else emptyMap(),
                         )
                     }
                 }
@@ -350,6 +408,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1),
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
                 onAutoScroll = ::enterAutoScroll,
+                onRecite = if (riwayah == Riwayah.Hafs) ::recite else null,
                 onSurahTap = { sliderPage = null; quickIndex = true },
                 playing = RecitationController.isPlaying && reciting,
                 onPlay = {
@@ -373,7 +432,17 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
         AnimatedVisibility(
-            visible = reciting,
+            visible = reciteOpen,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+        ) {
+            RecitePanel(store, modifier = Modifier.padding(bottom = 8.dp).navigationBarsPaddingIf(bottomInset == 0.dp),
+                onJump = { ayah -> store?.pageOf(ayah)?.let { scope.launch { pagerState.animateScrollToPage(it - 1) } } },
+                onAgain = { beginRecite(pagerState.currentPage + 1) },
+                onClose = ::closeRecite)
+        }
+        AnimatedVisibility(
+            visible = reciting && !reciteOpen,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {
@@ -430,6 +499,17 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         sheetOpensTafsir = tafsir != null
         selection = AyahSelection(page, ayah)
     }
+    if (reciteNeedsModel || reciteNeedsMic) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { reciteNeedsModel = false; reciteNeedsMic = false },
+        title = { Text(stringResource(R.string.recite_check)) },
+        text = { Text(stringResource(if (reciteNeedsModel) R.string.recite_need_model else R.string.recite_need_mic)) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                if (reciteNeedsModel) { state.settingsTopic = "recite"; state.tab = com.quranhub.app.Tab.Settings }
+                reciteNeedsModel = false; reciteNeedsMic = false
+            }) { Text(stringResource(if (reciteNeedsModel) R.string.recite_open_settings else R.string.ok)) }
+        },
+    )
     selection?.let { sel ->
         AyahSheet(sel, riwayah, pack, state.ayahSheetStyle, startOnTafsir = sheetOpensTafsir,
             onDismiss = { selection = null; sheetOpensTafsir = false })
@@ -438,7 +518,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
 }
 
 @Composable
-private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, onSurahTap: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
+private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, onRecite: (() -> Unit)?, onSurahTap: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
@@ -474,6 +554,9 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
             androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     stringResource(if (playing) R.string.pause else R.string.play))
+            }
+            if (onRecite != null) androidx.compose.material3.IconButton(onClick = onRecite, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Mic, stringResource(R.string.recite_start))
             }
             androidx.compose.material3.IconButton(onClick = onAutoScroll, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(Icons.Outlined.KeyboardDoubleArrowUp, stringResource(R.string.auto_scroll))

@@ -60,6 +60,19 @@ class MainActivity : ComponentActivity() {
         // Debug: `--es debug.tafsir 2:3` opens that ayah's tafsir.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.tafsir")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) -> com.quranhub.app.ui.reader.debugTafsir = com.quranhub.app.data.AyahRef(s, a) }
+        // Debug: `--ez debug.reciteEnable true [--es debug.reciteTier lite]` turns Recite and check on (starts the download).
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("debug.reciteEnable", false) == true) {
+            val recite = com.quranhub.app.recite.ReciteDownloads.get(this)
+            intent?.getStringExtra("debug.reciteTier")?.let(recite::chooseTier)
+            recite.enable()
+        }
+        // Debug: `--es debug.recite 1:1-7 [--es debug.reciteWav take.wav]` starts Recite and check on that passage,
+        // from the WAV (16 kHz mono, in the app's external files folder) instead of the microphone.
+        if (BuildConfig.DEBUG) intent?.getStringExtra("debug.recite")?.split(":", "-")?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == 3 }?.let { (s, a, b) ->
+                val wav = intent?.getStringExtra("debug.reciteWav")?.let { java.io.File(getExternalFilesDir(null), it) }
+                com.quranhub.app.ui.reader.debugRecite = Triple(s, a, b) to wav
+            }
         // Debug: `--es debug.ayah 2:148` opens that ayah's long-press sheet.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.ayah")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) -> com.quranhub.app.ui.reader.debugAyah = com.quranhub.app.data.AyahRef(s, a) }
@@ -104,6 +117,8 @@ fun QuranHubApp() {
                 if (intent?.getBooleanExtra("debug.showChrome", false) == true) it.readerChrome = true
                 // `--ez debug.settings true` opens the Settings tab.
                 if (intent?.hasExtra("debug.settings") == true) it.tab = Tab.Settings
+                // `--es debug.settingsTopic recite` opens that topic.
+                intent?.getStringExtra("debug.settingsTopic")?.let { t -> it.tab = Tab.Settings; it.settingsTopic = t }
                 if (intent?.hasExtra("debug.index") == true) it.tab = Tab.Index
             }
             if (BuildConfig.DEBUG && intent?.hasExtra("debug.scrubPreview") == true) {
