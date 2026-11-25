@@ -307,7 +307,7 @@
     <string name="test_me_from_here">اختبر حفظي من هنا</string>
     <string name="tm_hint">تلميح</string>
     <string name="tm_next">التالية</string>
-    <string name="tm_touch_status">المس لإظهار الكلمة التالية</string>
+    <string name="tm_touch_status">المس للإظهار</string>
     <string name="tm_touch_sub">اضغط مطولًا على كلمة أخطأت فيها</string>
     <string name="tm_progress">%1$s من %2$s كلمة</string>
     <string name="tm_hints_count">تلميحات: %1$s</string>

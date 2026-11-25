@@ -212,11 +212,10 @@ internal fun TestMePanel(onHint: () -> Unit, onNext: () -> Unit, onStop: () -> U
                     if (TestMe.hints > 0) add(stringResource(R.string.tm_hints_count, TestMe.hints.localized()))
                 }
                 Text(if (touch && TestMe.revealed == 0) stringResource(R.string.tm_touch_sub) else parts.joinToString(" · "),
-                    fontSize = 13.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    fontSize = 13.sp, maxLines = 2, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onHint, enabled = !TestMe.complete) {
-                Icon(Icons.Outlined.Lightbulb, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.tm_hint), Modifier.padding(start = 4.dp))
+            androidx.compose.material3.IconButton(onClick = onHint, enabled = !TestMe.complete) {
+                Icon(Icons.Outlined.Lightbulb, stringResource(R.string.tm_hint), tint = MaterialTheme.colorScheme.primary)
             }
             if (touch) TextButton(onClick = onNext, enabled = !TestMe.complete) { Text(stringResource(R.string.tm_next)) }
             if (status != Status.Finishing || touch) FilledTonalButton(onClick = onStop, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
