@@ -329,4 +329,7 @@
     <string name="reveal_blank">فراغ</string>
     <string name="reveal_blank_sub">تظهر علامات الآيات فقط</string>
     <string name="hifz_footer">يُخفي «اختبر حفظي» المقطع ويُظهر كل كلمة عند تلاوتها. من دون نموذج الاستماع، أو في رواية ورش، يعمل باللمس.</string>
+    <string name="hifz_model_title">نموذج الاستماع (%1$s)</string>
+    <string name="hifz_model_footer">يستخدمه «اختبر حفظي» و«التسميع والتصحيح» لمتابعة تلاوتك على الهاتف. غيّر الحجم من الإعدادات › الحفظ.</string>
+    <string name="hifz_model_delete_body">سيعمل «اختبر حفظي» باللمس حتى تنزّله مرة أخرى.</string>
 </resources>

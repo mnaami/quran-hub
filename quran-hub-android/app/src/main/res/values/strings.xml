@@ -313,4 +313,7 @@
     <string name="reveal_blank">Blank</string>
     <string name="reveal_blank_sub">Only the ayah markers show</string>
     <string name="hifz_footer">Test me hides the passage and shows each word as you recite it. Without the listening model, or in Warsh, it works by touch.</string>
+    <string name="hifz_model_title">Listening model (%1$s)</string>
+    <string name="hifz_model_footer">Used by Test me and Recite and check to follow your recitation on the phone. Change the size in Settings › Hifz.</string>
+    <string name="hifz_model_delete_body">Test me will work by touch until you download it again.</string>
 </resources>
