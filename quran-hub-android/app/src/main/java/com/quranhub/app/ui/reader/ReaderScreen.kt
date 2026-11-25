@@ -367,7 +367,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 SurahQuickIndex(s, pack, riwayah, s.surahForPage(pagerState.currentPage + 1)?.number ?: 1,
                     onOpen = { page -> closeQuickIndex(); scope.launch { pagerState.scrollToPage(page - 1) } },
                     onDismiss = ::closeQuickIndex,
-                    followPage = sliderPage, dragging = sliderDragging,
+                    followPage = sliderPage, dragging = sliderDragging, currentPage = pagerState.currentPage + 1,
                     onTouch = { indexLinger?.cancel() },
                     footer = {
                         // The page slider lives here now: dragging turns the pages and the list follows.
