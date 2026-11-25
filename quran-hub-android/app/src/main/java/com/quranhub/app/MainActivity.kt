@@ -73,6 +73,12 @@ class MainActivity : ComponentActivity() {
                 val wav = intent?.getStringExtra("debug.reciteWav")?.let { java.io.File(getExternalFilesDir(null), it) }
                 com.quranhub.app.ui.reader.debugRecite = Triple(s, a, b) to wav
             }
+        // Debug: `--es debug.testMe 1:1-7 [--ez debug.testMeTouch true] [--es debug.reciteWav take.wav]` starts Test me.
+        if (BuildConfig.DEBUG) intent?.getStringExtra("debug.testMe")?.split(":", "-")?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == 3 }?.let { (s, a, b) ->
+                val wav = intent?.getStringExtra("debug.reciteWav")?.let { java.io.File(getExternalFilesDir(null), it) }
+                com.quranhub.app.ui.reader.debugTestMe = Triple(Triple(s, a, b), intent?.getBooleanExtra("debug.testMeTouch", false) == true, wav)
+            }
         // Debug: `--es debug.ayah 2:148` opens that ayah's long-press sheet.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.ayah")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) -> com.quranhub.app.ui.reader.debugAyah = com.quranhub.app.data.AyahRef(s, a) }
