@@ -231,4 +231,9 @@
     <string name="not_enough_space_body">This needs about %1$s and %2$s is free.</string>
     <string name="downloading_recitation">Downloading recitation</string>
     <string name="ok">OK</string>
+    <string name="page_juz_line">Page %1$s · Juz %2$s</string>
+    <string name="page_line">Page %1$s</string>
+    <string name="go_to_page">Go to page</string>
+    <string name="go_to_page_hint">%1$s (%3$s–%2$s)</string>
+    <string name="go">Go</string>
 </resources>

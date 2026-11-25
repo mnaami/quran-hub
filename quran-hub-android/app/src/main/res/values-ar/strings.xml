@@ -247,4 +247,9 @@
     <string name="not_enough_space_body">يحتاج هذا إلى نحو %1$s والمتاح %2$s.</string>
     <string name="downloading_recitation">جارٍ تنزيل التلاوة</string>
     <string name="ok">حسنًا</string>
+    <string name="page_juz_line">صفحة %1$s · الجزء %2$s</string>
+    <string name="page_line">صفحة %1$s</string>
+    <string name="go_to_page">انتقل إلى صفحة</string>
+    <string name="go_to_page_hint">%1$s (%3$s–%2$s)</string>
+    <string name="go">انتقل</string>
 </resources>

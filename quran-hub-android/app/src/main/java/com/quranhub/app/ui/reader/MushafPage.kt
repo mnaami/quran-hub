@@ -3,6 +3,8 @@ package com.quranhub.app.ui.reader
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,6 +82,8 @@ fun MushafPage(
     onTap: () -> Unit,
     onLongPressAyah: (AyahRef) -> Unit,
     modifier: Modifier = Modifier,
+    /** A tap on the page number at the foot of the page (the reader's Go to page). */
+    onPageNumberTap: (() -> Unit)? = null,
 ) {
     val label = stringResource(R.string.page_n, page)
     val packs = remember { PackManager.get(pack.context) }
@@ -92,7 +96,7 @@ fun MushafPage(
         if (layout == null || typeface == null) {
             MissingPage(page, riwayah, packs, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
         } else {
-            TextPage(layout, riwayah, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah)
+            TextPage(layout, riwayah, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah, onPageNumberTap)
         }
     }
 }
@@ -107,6 +111,7 @@ private fun TextPage(
     bookmarked: Set<AyahRef>,
     onTap: () -> Unit,
     onLongPressAyah: (AyahRef) -> Unit,
+    onPageNumberTap: (() -> Unit)?,
 ) {
     val font = remember(typeface) { FontFamily(typeface) }
     val measurer = rememberTextMeasurer(cacheSize = 256)
@@ -212,6 +217,7 @@ private fun TextPage(
             style = MaterialTheme.typography.labelMedium,
             color = ink.copy(alpha = 0.78f),
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)
+                .then(if (onPageNumberTap != null) Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onPageNumberTap) else Modifier)
                 .border(1.dp, secondary.copy(alpha = 0.55f), RoundedCornerShape(50))
                 .padding(horizontal = 18.dp, vertical = 2.dp),
         )

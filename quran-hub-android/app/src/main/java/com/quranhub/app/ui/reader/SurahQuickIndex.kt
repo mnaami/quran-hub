@@ -64,7 +64,8 @@ import com.quranhub.app.ui.localized
 import com.quranhub.app.ui.theme.LocalPageStyle
 
 /**
- * Quick surah index under the reader's top bar (tap the surah name, or touch the page slider):
+ * Quick surah index under the reader's top bar (tap the surah name and page line), with the page slider along its
+ * bottom edge:
  * the surah list opened at the current surah, and a live preview of the chosen surah's first
  * page; "Open" jumps there. Tapping outside closes it.
  *
@@ -81,6 +82,8 @@ fun SurahQuickIndex(
     dragging: Boolean = false,
     /** Any touch on the card (so a lingering card stays open). */
     onTouch: () -> Unit = {},
+    /** Along the card's bottom edge: the page slider. */
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val surahs = store.surahs
     val startSurah = followPage?.let { store.surahForPage(it)?.number } ?: currentSurah
@@ -128,7 +131,7 @@ fun SurahQuickIndex(
             modifier = Modifier.align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(top = 72.dp, start = 12.dp, end = 12.dp).widthIn(max = 520.dp).fillMaxWidth()
-                .heightIn(max = 380.dp)
+                .heightIn(max = if (footer != null) 470.dp else 380.dp)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
@@ -137,8 +140,9 @@ fun SurahQuickIndex(
                     }
                 },
         ) {
+            Column {
             Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LazyColumn(state = list, modifier = Modifier.weight(1f).height(360.dp)) {
+                LazyColumn(state = list, modifier = Modifier.weight(1f).height(if (footer != null) 320.dp else 360.dp)) {
                     items(surahs, key = { it.number }) { surah ->
                         val selected = surah.number == chosen
                         val rowColor by animateColorAsState(
@@ -198,6 +202,12 @@ fun SurahQuickIndex(
                         Text(stringResource(R.string.open_page, (startPage ?: 1).localized()), maxLines = 1)
                     }
                 }
+            }
+            if (footer != null) {
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Box(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp)) { footer() }
+            }
             }
         }
     }
