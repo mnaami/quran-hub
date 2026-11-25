@@ -247,4 +247,10 @@
     <string name="not_enough_space_body">يحتاج هذا إلى نحو %1$s والمتاح %2$s.</string>
     <string name="downloading_recitation">جارٍ تنزيل التلاوة</string>
     <string name="ok">حسنًا</string>
+    <string name="used_on_phone">المساحة المستخدمة على الهاتف</string>
+    <string name="tafsir_and_irab">التفسير والإعراب</string>
+    <string name="not_on_server">غير متاح بعد</string>
+    <string name="tafsir_downloads_footer">يُنزَّل كل كتاب مرة واحدة ثم يعمل دون اتصال. يمكنك أيضًا تنزيل الكتاب من لوحة التفسير.</string>
+    <string name="delete_pack_title">حذف %1$s؟</string>
+    <string name="delete_pack_body">يمكنك تنزيله مرة أخرى في أي وقت.</string>
 </resources>

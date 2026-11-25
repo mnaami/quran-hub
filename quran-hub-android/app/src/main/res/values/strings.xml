@@ -231,4 +231,10 @@
     <string name="not_enough_space_body">This needs about %1$s and %2$s is free.</string>
     <string name="downloading_recitation">Downloading recitation</string>
     <string name="ok">OK</string>
+    <string name="used_on_phone">Used on this phone</string>
+    <string name="tafsir_and_irab">Tafsir and i\'rab</string>
+    <string name="not_on_server">Not available yet</string>
+    <string name="tafsir_downloads_footer">Each book downloads once and then works offline. You can also download a book from the tafsir panel.</string>
+    <string name="delete_pack_title">Delete %1$s?</string>
+    <string name="delete_pack_body">You can download it again at any time.</string>
 </resources>
