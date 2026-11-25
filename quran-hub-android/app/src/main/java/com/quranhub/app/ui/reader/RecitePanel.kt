@@ -75,7 +75,7 @@ fun reciteMarks(store: MushafStore?): Map<WordKey, WordMark> {
     return out
 }
 
-private fun WordRef.key() = WordKey(surah, ayah, layoutWord)
+internal fun WordRef.key() = WordKey(surah, ayah, layoutWord)
 
 /**
  * The bar shown while reciting (state, level, mistakes so far, Stop) and, once the take ends, the list of mistakes
@@ -177,7 +177,7 @@ private fun countText(n: Int): String = when (n) {
     else -> stringResource(R.string.recite_mistakes, n.localized())
 }
 
-private fun className(c: String) = when (c) {
+internal fun className(c: String) = when (c) {
     "wrong_word" -> R.string.recite_wrong_word
     "omitted_word" -> R.string.recite_omitted_word
     "added_word" -> R.string.recite_added_word
