@@ -22,9 +22,11 @@ import com.quranhub.app.AppState
 import com.quranhub.app.R
 import com.quranhub.app.data.DownloadSettings
 import com.quranhub.app.data.Riwayah
+import com.quranhub.app.recite.HifzPrefs
 import com.quranhub.app.recite.ReciteDownloads
+import com.quranhub.app.recite.RevealStyle
 
-/** Settings › Recite and check: the switch (turning it on downloads the model), model size, download and delete. */
+/** Settings › Hifz: Recite and check, and how Test me hides words. Recite and check: the switch (turning it on downloads the model), model size, download and delete. */
 @Composable
 internal fun RecitePage(state: AppState) {
     val context = LocalContext.current
@@ -40,6 +42,17 @@ internal fun RecitePage(state: AppState) {
     }
     Footer(stringResource(R.string.recite_footer))
     if (state.riwayah == Riwayah.Warsh) Footer(stringResource(R.string.recite_hafs_only))
+
+    // Test me: how hidden words look.
+    val hifz = remember { HifzPrefs.get(context) }
+    Header(R.string.hifz_hidden_words)
+    Group {
+        ChoiceRows(listOf(
+            Triple(RevealStyle.Bars, stringResource(R.string.reveal_bars), stringResource(R.string.reveal_bars_sub)),
+            Triple(RevealStyle.Blank, stringResource(R.string.reveal_blank), stringResource(R.string.reveal_blank_sub)),
+        ), hifz.revealStyle, hifz::chooseRevealStyle)
+    }
+    Footer(stringResource(R.string.hifz_footer))
 
     Header(R.string.recite_model)
     Group {

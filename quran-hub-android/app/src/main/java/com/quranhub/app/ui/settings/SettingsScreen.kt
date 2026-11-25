@@ -134,7 +134,7 @@ private val Topic.title: Int get() = when (this) {
     Topic.Appearance -> R.string.settings_appearance
     Topic.Reading -> R.string.reading
     Topic.Recitation -> R.string.recitation
-    Topic.Recite -> R.string.recite_check
+    Topic.Recite -> R.string.hifz
     Topic.Numbers -> R.string.numbers
     Topic.Downloads -> R.string.downloads
     Topic.Sources -> R.string.sources
@@ -156,7 +156,7 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
             TopicRow(Icons.Outlined.GraphicEq, Tint.Recitation, R.string.recitation,
                 stringResource(if (state.audioFollowsSwipes) R.string.settings_follows_swipes else R.string.off)) { onOpen(Topic.Recitation) }
             val recite = remember { com.quranhub.app.recite.ReciteDownloads.get(context) }
-            TopicRow(Icons.Outlined.Mic, Tint.Recite, R.string.recite_check,
+            TopicRow(Icons.Outlined.Mic, Tint.Recite, R.string.hifz,
                 stringResource(if (recite.enabled) R.string.settings_on else R.string.off)) { onOpen(Topic.Recite) }
             TopicRow(Icons.Outlined.Tag, Tint.Numbers, R.string.numbers, when (state.digitStyle) {
                 DigitStyle.Automatic -> stringResource(R.string.digits_automatic)
