@@ -158,8 +158,6 @@ struct MiniPlayerView: View {
             .padding(.horizontal, 12)
             .sheet(isPresented: $showsOptions) {
                 RecitationOptionsView()
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
             }
             .sheet(item: $downloadsFor) { reciter in
                 NavigationStack {
@@ -228,11 +226,12 @@ struct RecitationOptionsView: View {
             Form {
                 if let riwayah = player.riwayah {
                     // Only reciters of the mushaf's riwayah, so the audio matches the text.
+                    // One row for the current reciter; the full list (with search) is pushed.
                     Section {
-                        let favorites = Set(Recitation.favoriteIDs(favoriteIDs))
-                        ForEach(Recitation.favoritesFirst(Reciters.for(riwayah), id: \.id, favorites: favorites)) { reciter in
-                            reciterRow(reciter, isFavorite: favorites.contains(reciter.id))
-                        }
+                        NavigationLink {
+                            // The list needs the full height.
+                            ReciterPickerView(riwayah: riwayah).onAppear { withAnimation { detent = .large } }
+                        } label: { ReciterSummary(reciter: player.reciter) }
                     } header: {
                         Text("Reciter") + Text(verbatim: " · ") + Text(riwayah.localizedName)
                     } footer: {
@@ -293,50 +292,13 @@ struct RecitationOptionsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDragIndicator(.visible)
     }
+
+    @State private var detent: PresentationDetent = .medium
 
     @State private var sleepChoice: Int?
-    @AppStorage(Recitation.favoritesKey) private var favoriteIDs = ""
-
-    /// Tap the name to choose the reciter; the star pins it to the top of the list.
-    private func reciterRow(_ reciter: Reciter, isFavorite: Bool) -> some View {
-        HStack(spacing: 14) {
-            Button { choose(reciter) } label: {
-                HStack {
-                    Text(verbatim: reciter.name(locale))
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if reciter.id == player.reciter?.id {
-                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(reciter.id == player.reciter?.id ? .isSelected : [])
-            Button { toggleFavorite(reciter) } label: {
-                Image(systemName: isFavorite ? "star.fill" : "star")
-                    .foregroundStyle(isFavorite ? Color.yellow : Color.secondary.opacity(0.6))
-                    .imageScale(.medium)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.borderless)
-            .sensoryFeedback(.selection, trigger: isFavorite)
-            .accessibilityLabel(Text(isFavorite ? "Remove from favorites" : "Add to favorites"))
-        }
-        .swipeActions(edge: .trailing) {
-            Button { toggleFavorite(reciter) } label: {
-                Label(isFavorite ? "Unfavorite" : "Favorite", systemImage: isFavorite ? "star.slash" : "star")
-            }
-            .tint(.yellow)
-        }
-    }
-
-    private func toggleFavorite(_ reciter: Reciter) {
-        withAnimation(.snappy) { favoriteIDs = Recitation.toggleFavorite(reciter.id, in: favoriteIDs) }
-    }
-
     private func timesLabel(_ times: Int) -> LocalizedStringKey {
         times == RepeatOptions.forever ? "Forever" : (times == 1 ? "Once" : "\(times) times")
     }
@@ -384,14 +346,6 @@ struct RecitationOptionsView: View {
         Binding { range.upperBound.ayah } set: {
             player.options.range = range.lowerBound...AyahRef(surah: range.upperBound.surah, ayah: $0)
         }
-    }
-
-    private func choose(_ reciter: Reciter) {
-        Recitation.setReciter(reciter)
-        guard let ayah = player.currentAyah, let store = Mushaf.store(for: reciter.riwayah) else { return }
-        let wasPlaying = player.isPlaying
-        player.play(from: ayah, reciter: reciter, store: store)
-        if !wasPlaying { player.pause() }
     }
 }
 

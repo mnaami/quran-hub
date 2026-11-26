@@ -247,4 +247,11 @@
     <string name="not_enough_space_body">يحتاج هذا إلى نحو %1$s والمتاح %2$s.</string>
     <string name="downloading_recitation">جارٍ تنزيل التلاوة</string>
     <string name="ok">حسنًا</string>
+    <string name="done">تم</string>
+    <string name="favorites">المفضلة</string>
+    <string name="search_reciters_hint">الاسم بالعربية أو الإنجليزية</string>
+    <string name="no_reciters_match">لا يوجد قارئ باسم «%1$s»</string>
+    <string name="no_reciters_match_hint">جرّب جزءًا من الاسم، بالعربية أو الإنجليزية.</string>
+    <string name="reciter_downloaded">محمّل</string>
+    <string name="favorites_hint">اضغط النجمة لتثبيت القارئ هنا.</string>
 </resources>

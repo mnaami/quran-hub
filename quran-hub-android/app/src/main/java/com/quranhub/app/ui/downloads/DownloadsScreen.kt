@@ -296,9 +296,8 @@ private fun AllReciters(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     val colors = groupedColors()
-    val matches = Reciters.all(context).filter {
-        query.isBlank() || it.nameEn.contains(query.trim(), ignoreCase = true) || it.nameAr.contains(query.trim())
-    }
+    // Arabic or English, ignoring harakat, hamza seats and spelling variants.
+    val matches = com.quranhub.app.audio.ReciterSearch.filter(Reciters.all(context), query)
     val onPhone = matches.filter { isOnPhone(context, it) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         Row(

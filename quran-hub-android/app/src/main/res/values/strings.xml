@@ -231,4 +231,11 @@
     <string name="not_enough_space_body">This needs about %1$s and %2$s is free.</string>
     <string name="downloading_recitation">Downloading recitation</string>
     <string name="ok">OK</string>
+    <string name="done">Done</string>
+    <string name="favorites">Favorites</string>
+    <string name="search_reciters_hint">Arabic or English name</string>
+    <string name="no_reciters_match">No reciters match “%1$s”</string>
+    <string name="no_reciters_match_hint">Try part of the name, in Arabic or English.</string>
+    <string name="reciter_downloaded">Downloaded</string>
+    <string name="favorites_hint">Tap the star to pin a reciter here.</string>
 </resources>

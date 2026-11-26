@@ -210,7 +210,8 @@ struct AllRecitersView: View {
 
     var body: some View {
         let _ = downloads.revision
-        let matches = Reciters.all.filter { query.isEmpty || $0.nameEn.localizedCaseInsensitiveContains(query) || $0.nameAr.contains(query) }
+        // Arabic or English, ignoring harakat, hamza seats and spelling variants.
+        let matches = ReciterSearch.filter(Reciters.all, query: query)
         let onPhone = matches.filter(DownloadsView.isOnPhone)
         List {
             if !onPhone.isEmpty {

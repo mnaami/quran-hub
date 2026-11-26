@@ -218,9 +218,6 @@ private fun PlaybackNotice(onDownloads: (() -> Unit)?) {
     }
 }
 
-/** Same yellow as the iOS system star. */
-private val FavoriteStar = Color(0xFFF5B400)
-
 private val REPEATS = listOf(1, 2, 3, 5, 10, RepeatOptions.FOREVER)
 private val SLEEP_MINUTES = listOf(5, 10, 15, 30, 45, 60)
 
@@ -242,6 +239,9 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
         range.second.ayah == count(range.first.surah)
     val isCustom = range != null && !isSurah && !isPage
 
+    var showsPicker by remember { mutableStateOf(false) }
+    if (showsPicker) ReciterPickerSheet(riwayah, store, onDismiss = { showsPicker = false })
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -253,37 +253,8 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            var favorites by remember { mutableStateOf(Reciters.favorites(context)) }
-            val haptics = LocalHapticFeedback.current
-            Reciters.favoritesFirst(Reciters.forRiwayah(context, riwayah), favorites) { it.id }.forEach { reciter -> key(reciter.id) {
-                val isFavorite = reciter.id in favorites
-                Row(
-                    Modifier.fillMaxWidth().clickable {
-                        Reciters.select(context, reciter)
-                        val ayah = RecitationController.currentAyah
-                        val wasPlaying = RecitationController.isPlaying
-                        if (ayah != null && store != null) {
-                            RecitationController.play(context, ayah, reciter, store)
-                            if (!wasPlaying) RecitationController.pause()
-                        }
-                    }.padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(reciter.name(locale), Modifier.weight(1f))
-                    if (reciter.id == RecitationController.reciter?.id) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
-                    // The star pins the reciter to the top of the list.
-                    IconButton({
-                        favorites = Reciters.toggleFavorite(context, reciter)
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }) {
-                        Icon(
-                            if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                            stringResource(if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites),
-                            tint = if (isFavorite) FavoriteStar else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        )
-                    }
-                }
-            } }
+            // One row for the current reciter; the full list (with search) is its own sheet.
+            ReciterSummaryRow(RecitationController.reciter) { showsPicker = true }
             RecitationController.reciter?.let { Reciters.timings(context, it) }?.untimed?.takeIf { it.isNotEmpty() }?.let {
                 Text(stringResource(R.string.reciter_untimed_surahs, it.size), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
