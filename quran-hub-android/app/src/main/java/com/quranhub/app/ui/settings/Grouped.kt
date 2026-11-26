@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,13 +86,22 @@ internal fun Footer(text: String) {
 }
 
 @Composable
-internal fun GroupScope.SwitchRow(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Separator(16.dp)
+internal fun GroupScope.SwitchRow(
+    label: Int,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+    Separator(if (icon != null) 57.dp else 16.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            ReadingToggleIcon(icon)
+            Box(Modifier.width(12.dp))
+        }
         Text(stringResource(label), Modifier.weight(1f).padding(end = 12.dp), fontSize = 17.sp)
         IosSwitch(checked, colors)
     }
