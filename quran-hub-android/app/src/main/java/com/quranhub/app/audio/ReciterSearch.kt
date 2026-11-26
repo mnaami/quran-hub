@@ -68,10 +68,6 @@ data class ReciterTitle(val name: String, val style: String?)
 /** "Name (Style)" in English and "الاسم - النمط" in Arabic; the riwayah alone (Warsh) is not a style. */
 fun Reciter.title(locale: Locale): ReciterTitle = splitTitle(name(locale))
 
-/** The name in the other language (Arabic in an English UI, English in an Arabic one), without the style. */
-fun Reciter.otherName(locale: Locale): String =
-    splitTitle(if (locale.language == "ar") nameEn else nameAr).name
-
 internal fun splitTitle(full: String): ReciterTitle {
     val paren = Regex("""^(.*?)\s*\((.+)\)\s*$""").find(full)
     val dash = Regex("""^(.*?)\s+-\s+(.+)$""").find(full)

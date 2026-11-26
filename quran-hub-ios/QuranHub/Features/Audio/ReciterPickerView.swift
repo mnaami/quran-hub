@@ -153,23 +153,26 @@ struct ReciterSummary: View {
     }
 }
 
-/// "Mujawwad · محمود خليل الحصري": the style and the name in the other language, plus a mark
-/// when the reciter has audio on the phone.
+/// The style ("Mujawwad"), plus a mark when the reciter has audio on the phone. Names show
+/// only in the app's language.
 struct ReciterSubtitle: View {
     let reciter: Reciter
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let parts = [reciter.title(locale).style, "\u{2068}\(reciter.otherName(locale))\u{2069}"].compactMap { $0 }
-        HStack(spacing: 3) {
-            if AudioFiles.bytesUsed(reciter) > 0 {
-                Image(systemName: "arrow.down.circle.fill").imageScale(.small)
-                    .accessibilityLabel(Text("Downloaded"))
+        let style = reciter.title(locale).style
+        let downloaded = AudioFiles.bytesUsed(reciter) > 0
+        if style != nil || downloaded {
+            HStack(spacing: 3) {
+                if downloaded {
+                    Image(systemName: "arrow.down.circle.fill").imageScale(.small)
+                        .accessibilityHidden(true)
+                }
+                if let style { Text(verbatim: style).lineLimit(1) } else { Text("Downloaded") }
             }
-            Text(verbatim: parts.joined(separator: " · ")).lineLimit(1)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
     }
 }
 

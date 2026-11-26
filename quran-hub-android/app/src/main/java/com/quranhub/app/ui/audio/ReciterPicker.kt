@@ -78,7 +78,6 @@ import com.quranhub.app.audio.RecitationController
 import com.quranhub.app.audio.Reciter
 import com.quranhub.app.audio.ReciterSearch
 import com.quranhub.app.audio.Reciters
-import com.quranhub.app.audio.otherName
 import com.quranhub.app.audio.title
 import com.quranhub.app.data.MushafStore
 import com.quranhub.app.data.Riwayah
@@ -127,8 +126,10 @@ fun ReciterSummaryRow(reciter: Reciter?, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 val title = reciter.title(locale)
                 Text(title.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle(reciter, locale), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                subtitle(reciter, locale)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         } else {
             Text(stringResource(R.string.reciter), Modifier.weight(1f))
@@ -137,13 +138,8 @@ fun ReciterSummaryRow(reciter: Reciter?, onClick: () -> Unit) {
     }
 }
 
-/** "Mujawwad · محمود خليل الحصري": the style and the name in the other language. */
-fun subtitle(reciter: Reciter, locale: Locale): String {
-    val other = reciter.otherName(locale)
-    // Isolate the other script so the separator stays where the UI language puts it.
-    val isolated = "⁨$other⁩"
-    return listOfNotNull(reciter.title(locale).style, isolated).joinToString(" · ")
-}
+/** The style ("Mujawwad"), if any. Names show only in the app's language. */
+fun subtitle(reciter: Reciter, locale: Locale): String? = reciter.title(locale).style
 
 /** A round monogram tinted per reciter, like a contact without a photo. */
 @Composable
@@ -296,13 +292,14 @@ private fun GroupScope.ReciterRow(
         Column(Modifier.weight(1f)) {
             Text(title.name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val style = subtitle(reciter, locale)
+            if (isDownloaded || style != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isDownloaded) {
                     Icon(Icons.Filled.DownloadForOffline, stringResource(R.string.reciter_downloaded),
                         tint = groupedColors().secondary, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(3.dp))
                 }
-                Text(subtitle(reciter, locale), fontSize = 13.sp, color = groupedColors().secondary,
+                Text(style ?: stringResource(R.string.reciter_downloaded), fontSize = 13.sp, color = groupedColors().secondary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
