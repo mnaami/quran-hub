@@ -173,10 +173,15 @@ object RecitationController {
             player = exo
         }
 
+    /** Store of the last [play], so a reciter chosen in Settings can take over the playing ayah. */
+    var lastStore: MushafStore? = null
+        private set
+
     /** Start reciting at [ayah] with [reciter]; [store] gives the riwayah's ayah counts and surah names. */
     fun play(context: Context, from: AyahRef, reciter: Reciter, store: MushafStore) {
         init(context)
         this.reciter = reciter
+        lastStore = store
         surahName = { store.surahName(it) }
         timings = Reciters.timings(context, reciter)
         loadedSurah = null

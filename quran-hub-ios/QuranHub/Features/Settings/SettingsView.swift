@@ -289,10 +289,20 @@ private struct ReadingSettingsView: View {
 
 private struct RecitationSettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @State private var pickerVisits = 0
 
     var body: some View {
         @Bindable var settings = settings
         Form {
+            Section {
+                // Re-read when coming back from the picker.
+                NavigationLink { ReciterPickerView(riwayah: settings.riwayah) } label: {
+                    ReciterSummary(reciter: Recitation.reciter(for: settings.riwayah)).id(pickerVisits)
+                }
+                .onAppear { pickerVisits += 1 }
+            } header: {
+                Text("Reciter") + Text(verbatim: " · ") + Text(settings.riwayah.localizedName)
+            }
             Section {
                 Toggle("Follow page when I swipe", isOn: $settings.audioFollowsSwipes)
             } footer: {

@@ -2269,6 +2269,56 @@
           }
         }
       }
+    },
+    "Favorites": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المفضلة"
+          }
+        }
+      }
+    },
+    "Tap the star to pin a reciter here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط النجمة لتثبيت القارئ هنا."
+          }
+        }
+      }
+    },
+    "No reciters match “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد قارئ باسم «%@»"
+          }
+        }
+      }
+    },
+    "Try part of the name, in Arabic or English.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جرّب جزءًا من الاسم، بالعربية أو الإنجليزية."
+          }
+        }
+      }
+    },
+    "Arabic or English name": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاسم بالعربية أو الإنجليزية"
+          }
+        }
+      }
     }
   }
 }

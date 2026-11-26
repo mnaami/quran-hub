@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.width
+import com.quranhub.app.audio.title
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -310,6 +312,32 @@ private fun ReadingPage(state: AppState) {
 
 @Composable
 private fun RecitationPage(state: AppState) {
+    val context = LocalContext.current
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    var showsPicker by remember { mutableStateOf(false) }
+    // Re-read after the picker closes.
+    val reciter = remember(state.riwayah, showsPicker) { com.quranhub.app.audio.Reciters.selected(context, state.riwayah) }
+    Header(stringResource(R.string.reciter) + " · " + stringResource(riwayahName(state.riwayah)))
+    Group {
+        Separator(68.dp)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable { showsPicker = true }.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (reciter != null) {
+                com.quranhub.app.ui.audio.ReciterAvatar(reciter, 40)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(reciter.title(locale).name, fontSize = 17.sp, maxLines = 1)
+                    Text(com.quranhub.app.ui.audio.subtitle(reciter, locale), fontSize = 13.sp, color = groupedColors().secondary, maxLines = 1)
+                }
+            } else {
+                Text(stringResource(R.string.reciter), Modifier.weight(1f), fontSize = 17.sp)
+            }
+            Chevron()
+        }
+    }
+    if (showsPicker) com.quranhub.app.ui.audio.ReciterPickerSheet(state.riwayah, null) { showsPicker = false }
     Spacer(Modifier.height(8.dp))
     Group { SwitchRow(R.string.follow_page_swipe, state.audioFollowsSwipes, state::updateAudioFollowsSwipes) }
     Footer(stringResource(R.string.follow_page_swipe_footer))
