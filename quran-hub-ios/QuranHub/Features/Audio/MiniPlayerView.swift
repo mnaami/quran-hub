@@ -89,7 +89,6 @@ struct MiniPlayerView: View {
 
     var body: some View {
         if let ayah = player.currentAyah, let reciter = player.reciter {
-            let store = Mushaf.store(for: reciter.riwayah)
             VStack(alignment: .leading, spacing: 2) {
             notice(reciter)
             HStack(spacing: 4) {
@@ -100,28 +99,20 @@ struct MiniPlayerView: View {
                             .font(.body.weight(.semibold))
                             .foregroundStyle(Color.accentColor)
                             .frame(width: 28)
-                        // The English name on the left and the Arabic name (mushaf calligraphy) on the
-                        // right, whatever the UI language.
-                        let info = store?.surahs.first { $0.number == ayah.surah }
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(verbatim: info?.nameSimple ?? "")
-                                    .font(.subheadline.weight(.semibold))
-                                    .lineLimit(1)
-                                // Mark the paragraph direction, so an Arabic reciter name reads right.
-                                (Text(verbatim: locale.isArabicUI ? "\u{200F}" : "\u{200E}") + Text("Ayah \(ayah.ayah)")
-                                 + Text(verbatim: " · " + reciter.name(locale)
-                                        + (player.rate == 1 ? "" : " · " + SpeedControl.label(player.rate, locale: locale))))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer(minLength: 0)
-                            if let info {
-                                SurahCalligraphy(surah: info.number, name: info.nameArabic, size: 34)
-                            }
+                        // The surah is already named at the top of the reader: the ayah on top,
+                        // the reciter (and speed) below.
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Ayah \(ayah.ayah)")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            // Mark the paragraph direction, so an Arabic reciter name reads right.
+                            Text(verbatim: (locale.isArabicUI ? "\u{200F}" : "\u{200E}") + reciter.name(locale)
+                                 + (player.rate == 1 ? "" : " · " + SpeedControl.label(player.rate, locale: locale)))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
-                        .environment(\.layoutDirection, .leftToRight)
+                        Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
                 }
