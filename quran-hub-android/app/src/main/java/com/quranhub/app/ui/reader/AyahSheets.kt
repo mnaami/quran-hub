@@ -11,6 +11,8 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -90,6 +92,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -409,9 +413,13 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) {
+    val expandOnSwipeUp = Modifier.onSwipeUp(enabled = !expanded) { expanded = true; scope.launch { sheetState.expand() } }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface,
+        modifier = expandOnSwipeUp, // the handle too; the content below watches for itself
+    ) {
         if (!expanded) {
-            Column(Modifier.fillMaxWidth().animateContentSize().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().then(expandOnSwipeUp).animateContentSize().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 header()
                 AyahVerse(pack, actions, fontSize = 24, maxLines = 3, modifier = Modifier.padding(horizontal = 20.dp))
                 actionRow()
@@ -443,15 +451,38 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
                     item(key = "header") { header() }
                     item(key = "ayah") { AyahVerse(pack, actions, fontSize = 24, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
                     item(key = "actions") { actionRow() }
-                    item(key = "tafsirHeader") { tafsirHeader() }
+                    if (actions.offersTafsir) item(key = "tafsirHeader") { tafsirHeader() }
                     if (entry != null) tafsirItems(choice.book, entry, quote)
-                    else item(key = "download") { DownloadBox(choice.book, 280.dp) }
+                    else if (actions.offersTafsir) item(key = "download") { DownloadBox(choice.book, 280.dp) }
                 }
                 AyahNavBar(actions, entry)
             }
         }
     }
 }
+
+/**
+ * Calls [onSwipeUp] when a finger moves clearly upward. A sheet already as tall as its content has
+ * nowhere to drag up to, so it needs this. Only watches: downward drags still close the sheet.
+ */
+private fun Modifier.onSwipeUp(enabled: Boolean, onSwipeUp: () -> Unit): Modifier =
+    if (!enabled) this else pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var swipedUp = false
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                val move = change.position - down.position
+                // Acts when the finger lifts: growing the sheet during its own drag can make it settle closed.
+                if (!change.pressed) {
+                    if (swipedUp) onSwipeUp()
+                    return@awaitEachGesture
+                }
+                if (move.y > viewConfiguration.touchSlop) return@awaitEachGesture
+                if (-move.y > viewConfiguration.touchSlop * 2 && -move.y > kotlin.math.abs(move.x)) swipedUp = true
+            }
+        }
+    }
 
 /** A soft fill from the theme's ink, not Material's lavender secondary container. */
 @Composable
