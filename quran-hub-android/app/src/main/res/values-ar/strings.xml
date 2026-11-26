@@ -345,4 +345,10 @@
     <string name="tafsir_downloads_footer">يُنزَّل كل كتاب مرة واحدة ثم يعمل دون اتصال. يمكنك أيضًا تنزيل الكتاب من لوحة التفسير.</string>
     <string name="delete_pack_title">حذف %1$s؟</string>
     <string name="delete_pack_body">يمكنك تنزيله مرة أخرى في أي وقت.</string>
+    <string name="page_juz_line">صفحة %1$s · الجزء %2$s</string>
+    <string name="page_line">صفحة %1$s</string>
+    <string name="go_to_page">انتقل إلى صفحة</string>
+    <string name="go_to_page_hint">%1$s (%3$s–%2$s)</string>
+    <string name="go">انتقل</string>
+    <string name="juz_starts">%1$s · الآية %2$s</string>
 </resources>

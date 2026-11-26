@@ -111,6 +111,8 @@ fun PageProgressBar(
     onScrubPage: (Int?) -> Unit = {},
     /** The small surah bubble above the thumb; off when the quick index follows the slider. */
     showsBubble: Boolean = true,
+    /** Inside another card (the quick index): no card of its own. */
+    embedded: Boolean = false,
 ) {
     val pageLabel = stringResource(R.string.page_of, page, progress.pageCount)
     val nextLabel = stringResource(R.string.next_page)
@@ -119,11 +121,11 @@ fun PageProgressBar(
     val shape = RoundedCornerShape(26.dp)
     // Not a Surface: Surface clips its content, and the scrub bubble floats above the bar.
     Box(
-        modifier = Modifier
+        modifier = (if (embedded) Modifier.fillMaxWidth() else Modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .fillMaxWidth()
             .shadow(6.dp, shape, clip = false)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
             .semantics(mergeDescendants = true) {
                 contentDescription = description
                 stateDescription = pageLabel
@@ -135,7 +137,7 @@ fun PageProgressBar(
                 )
             },
     ) {
-        Box(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+        Box(Modifier.padding(horizontal = if (embedded) 8.dp else 18.dp, vertical = if (embedded) 4.dp else 12.dp)) {
             when (style) {
                 ProgressStyle.Books -> BooksProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage, onScrubPage, showsBubble)
                 ProgressStyle.MushafMap -> MushafMapProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage, onScrubPage, showsBubble)

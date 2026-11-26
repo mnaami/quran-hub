@@ -91,6 +91,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.focusRequester
+import com.quranhub.app.ui.localized
 import com.quranhub.app.AppState
 import com.quranhub.app.R
 import com.quranhub.app.data.AyahRef
@@ -408,6 +410,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     var scrubbing by remember { mutableStateOf(false) }
     /** The quick surah index under the top bar is open. */
     var quickIndex by remember { mutableStateOf(false) }
+    /** The Go to page box (tap the page number at the foot of a page). */
+    var goToPage by remember { mutableStateOf(false) }
     /** Touching the page slider opens the quick index, which then follows the finger. */
     var sliderPage by remember { mutableStateOf<Int?>(null) }
     var sliderDragging by remember { mutableStateOf(false) }
@@ -515,6 +519,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                             onLongPressWord = { word ->
                                 if (TestMe.running && TestMe.touch && TestMe.isRevealed(word)) { TestMe.toggleSelfMistake(word); true } else false
                             },
+                            onPageNumberTap = { goToPage = true },
                         )
                     }
                 }
@@ -545,14 +550,31 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                     else store?.let { s -> firstAyah(pagerState.currentPage + 1, s)?.let { playFrom(context, it, riwayah, s) } }
                 })
         }
-        // Under the bottom bar, so the slider stays usable (and undimmed) while the index is open.
-        AnimatedVisibility(quickIndex && store != null, enter = fadeIn(), exit = fadeOut()) {
+                AnimatedVisibility(quickIndex && store != null, enter = fadeIn(), exit = fadeOut()) {
             store?.let { s ->
                 SurahQuickIndex(s, pack, riwayah, s.surahForPage(pagerState.currentPage + 1)?.number ?: 1,
                     onOpen = { page -> closeQuickIndex(); scope.launch { pagerState.scrollToPage(page - 1) } },
                     onDismiss = ::closeQuickIndex,
-                    followPage = sliderPage, dragging = sliderDragging,
-                    onTouch = { indexLinger?.cancel() })
+                    followPage = sliderPage, dragging = sliderDragging, currentPage = pagerState.currentPage + 1,
+                    onTouch = { indexLinger?.cancel() },
+                    footer = {
+                        // The page slider lives here now: dragging turns the pages and the list follows.
+                        PageProgressBar(
+                            previewPage = state.debugScrubPreview,
+                            style = state.progressStyle,
+                            page = pagerState.currentPage + 1,
+                            progress = progress,
+                            pack = pack,
+                            riwayah = riwayah,
+                            onPageChange = { scope.launch { pagerState.scrollToPage(it - 1) } },
+                            onScrubbing = { scrubbing = it },
+                            showsBubble = false,
+                            embedded = true,
+                            onScrubPage = { p ->
+                                if (p != null) { sliderPage = p; sliderDragging = true } else sliderDragging = false
+                            },
+                        )
+                    })
             }
         }
         Column(
@@ -596,44 +618,11 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 state.tab = com.quranhub.app.Tab.Settings
             })
         }
-        AnimatedVisibility(
-            visible = state.readerChrome && !state.autoScrolling,
-            enter = ChromeMotion.enter(fromTop = false),
-            exit = ChromeMotion.exit(toTop = false),
-        ) {
-            SwipeDownToDismiss(onDismiss = { autoHide?.cancel(); state.readerChrome = false }) {
-            PageProgressBar(
-                previewPage = state.debugScrubPreview,
-                style = state.progressStyle,
-                page = pagerState.currentPage + 1,
-                progress = progress,
-                pack = pack,
-                riwayah = riwayah,
-                onPageChange = { scope.launch { pagerState.scrollToPage(it - 1) } },
-                onScrubbing = { isScrubbing ->
-                    scrubbing = isScrubbing
-                    autoHide?.cancel()
-                    // The chrome stays while the quick index is open.
-                    if (!isScrubbing) autoHide = scope.launch { delay(2500); if (!quickIndex) state.readerChrome = false }
-                },
-                showsBubble = store == null,
-                onScrubPage = { p ->
-                    if (p != null) {
-                        indexLinger?.cancel()
-                        sliderPage = p
-                        sliderDragging = true
-                        quickIndex = true
-                    } else {
-                        sliderDragging = false
-                        indexLinger = scope.launch { delay(2200); closeQuickIndex() }
-                    }
-                },
-            )
-            }
-        }
         }
 
     androidx.activity.compose.BackHandler(enabled = quickIndex) { closeQuickIndex() }
+    if (goToPage) GoToPageDialog(pagerState.currentPage + 1, onGo = { p -> goToPage = false; scope.launch { pagerState.scrollToPage(p - 1) } },
+        onDismiss = { goToPage = false })
     LaunchedEffect(store) {
         val tafsir = debugTafsir
         val ayah = tafsir ?: debugAyah ?: return@LaunchedEffect
@@ -696,27 +685,26 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
             .padding(horizontal = 12.dp, vertical = 6.dp).widthIn(max = 640.dp).fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp).height(44.dp),
+            Modifier.padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp).height(50.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Juz (and the English name in the English UI) at the start, the surah name in the
-            // mushaf's calligraphy in the middle, actions at the end.
-            Column(Modifier.widthIn(min = 64.dp)) {
-                if (surah != null && !com.quranhub.app.ui.isArabicUi()) {
-                    Text(surah.nameSimple, style = MaterialTheme.typography.titleSmall, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                }
-                juz?.let {
-                    Text(stringResource(R.string.juz_n, it), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
+            // The English name at the start (English UI), the surah name in the mushaf's calligraphy with
+            // the page and juz under it in the middle, actions at the end.
+            if (surah != null && !com.quranhub.app.ui.isArabicUi()) {
+                Text(surah.nameSimple, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 84.dp))
             }
-            // Tap the name for the quick surah index.
+            // Tap the name or the page line for the quick index (with the page slider).
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                surah?.let {
-                    com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic,
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onSurahTap).padding(horizontal = 8.dp),
-                        fontSize = 36.sp)
+                Column(
+                    Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onSurahTap).padding(horizontal = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    surah?.let { com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic, fontSize = 28.sp) }
+                    val pageLine = stringResource(R.string.page_juz_line, page.localized(), (juz ?: 1).localized())
+                    Text(if (juz != null) pageLine else stringResource(R.string.page_line, page.localized()),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1)
                 }
             }
             androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
@@ -734,6 +722,35 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
             }
         }
     }
+}
+
+/** Go to page: a number from 1 to 604; Go jumps there. */
+@Composable
+private fun GoToPageDialog(current: Int, onGo: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val target = text.toIntOrNull()?.takeIf { it in 1..LayoutStore.PAGE_COUNT }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.go_to_page)) },
+        text = {
+            androidx.compose.material3.OutlinedTextField(
+                value = text,
+                onValueChange = { v -> text = v.filter { it.isDigit() }.take(3) },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.go_to_page_hint, current.localized(), LayoutStore.PAGE_COUNT.localized(), 1.localized())) },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Go),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { target?.let(onGo) }),
+                isError = text.isNotEmpty() && target == null,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { target?.let(onGo) }, enabled = target != null) { Text(stringResource(R.string.go)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** The sheet for a long-pressed ayah, in the style chosen in Settings › Reading › Ayah long-press. */

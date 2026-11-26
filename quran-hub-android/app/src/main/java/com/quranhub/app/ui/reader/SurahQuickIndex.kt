@@ -64,7 +64,8 @@ import com.quranhub.app.ui.localized
 import com.quranhub.app.ui.theme.LocalPageStyle
 
 /**
- * Quick surah index under the reader's top bar (tap the surah name, or touch the page slider):
+ * Quick surah index under the reader's top bar (tap the surah name and page line), with the page slider along its
+ * bottom edge:
  * the surah list opened at the current surah, and a live preview of the chosen surah's first
  * page; "Open" jumps there. Tapping outside closes it.
  *
@@ -81,6 +82,10 @@ fun SurahQuickIndex(
     dragging: Boolean = false,
     /** Any touch on the card (so a lingering card stays open). */
     onTouch: () -> Unit = {},
+    /** Along the card's bottom edge: the page slider. */
+    footer: (@Composable () -> Unit)? = null,
+    /** The page being read (the juz list opens at its juz). */
+    currentPage: Int? = null,
 ) {
     val surahs = store.surahs
     val startSurah = followPage?.let { store.surahForPage(it)?.number } ?: currentSurah
@@ -92,9 +97,26 @@ fun SurahQuickIndex(
     var scrollTarget by remember { mutableStateOf<Int?>(null) }
     /** The last tapped row: surah number, time. */
     val lastTap = remember { longArrayOf(0, 0) }
+    // The juz list (Surahs | Juz at the top); the last choice is remembered.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("quranhub", android.content.Context.MODE_PRIVATE) }
+    var juzMode by remember { mutableStateOf(prefs.getBoolean(KEY_JUZ_LIST, false)) }
+    val juzs = store.juz
+    val startJuz = store.juzForPage(followPage ?: currentPage ?: 1) ?: 1
+    var chosenJuz by remember { mutableIntStateOf(startJuz) }
+    val juzList = rememberLazyListState(initialFirstVisibleItemIndex = (startJuz - 1 - 3).coerceAtLeast(0))
+    var juzScrollTarget by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(juzScrollTarget) {
+        val juz = juzScrollTarget ?: return@LaunchedEffect
+        val index = juzs.indexOfFirst { it.number == juz }
+        if (index < 0) return@LaunchedEffect
+        val top = (index - 3).coerceAtLeast(0)
+        if (kotlin.math.abs(top - juzList.firstVisibleItemIndex) <= 4) juzList.animateScrollToItem(top) else juzList.scrollToItem(top)
+    }
     LaunchedEffect(followPage) {
         val page = followPage ?: return@LaunchedEffect
         pickedPage = page
+        store.juzForPage(page)?.let { if (it != chosenJuz) { chosenJuz = it; juzScrollTarget = it } }
         val surah = store.surahForPage(page)?.number ?: return@LaunchedEffect
         if (surah != chosen) {
             chosen = surah
@@ -111,7 +133,8 @@ fun SurahQuickIndex(
         else list.scrollToItem(top)
     }
     val chosenInfo = surahs.firstOrNull { it.number == chosen }
-    val startPage = pickedPage ?: chosenInfo?.startPage ?: store.pageOfSurah(chosen)
+    val startPage = pickedPage ?: if (juzMode) juzs.firstOrNull { it.number == chosenJuz }?.startPage
+        else chosenInfo?.startPage ?: store.pageOfSurah(chosen)
     // While scrubbing fast the preview catches up once the finger slows (a page is costly to lay out).
     var previewPage by remember { mutableStateOf(startPage) }
     LaunchedEffect(startPage) { if (startPage != previewPage) { delay(45); previewPage = startPage } }
@@ -128,7 +151,7 @@ fun SurahQuickIndex(
             modifier = Modifier.align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(top = 72.dp, start = 12.dp, end = 12.dp).widthIn(max = 520.dp).fillMaxWidth()
-                .heightIn(max = 380.dp)
+                .heightIn(max = if (footer != null) 470.dp else 380.dp)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
@@ -137,8 +160,18 @@ fun SurahQuickIndex(
                     }
                 },
         ) {
+            Column {
             Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LazyColumn(state = list, modifier = Modifier.weight(1f).height(360.dp)) {
+                Column(Modifier.weight(1f)) {
+                ListSwitch(juzMode) { juz ->
+                    juzMode = juz; pickedPage = null
+                    prefs.edit().putBoolean(KEY_JUZ_LIST, juz).apply()
+                }
+                if (juzMode) JuzList(store, juzList, chosenJuz, Modifier.height(if (footer != null) 280.dp else 320.dp)) { juz, isDouble ->
+                    chosenJuz = juz.number; pickedPage = null; juzScrollTarget = null
+                    if (isDouble) onOpen(juz.startPage)
+                } else
+                LazyColumn(state = list, modifier = Modifier.fillMaxWidth().height(if (footer != null) 280.dp else 320.dp)) {
                     items(surahs, key = { it.number }) { surah ->
                         val selected = surah.number == chosen
                         val rowColor by animateColorAsState(
@@ -171,7 +204,8 @@ fun SurahQuickIndex(
                         }
                     }
                 }
-                // Preview of the chosen surah's first page.
+                }
+                // Preview of the chosen surah's (or juz's) first page.
                 Column(Modifier.width(132.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val paper = LocalPageStyle.current
@@ -198,6 +232,74 @@ fun SurahQuickIndex(
                         Text(stringResource(R.string.open_page, (startPage ?: 1).localized()), maxLines = 1)
                     }
                 }
+            }
+            if (footer != null) {
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Box(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp)) { footer() }
+            }
+            }
+        }
+    }
+}
+
+private const val KEY_JUZ_LIST = "quickIndexJuz"
+
+/** Surahs | Juz, at the top of the list. */
+@Composable
+private fun ListSwitch(juz: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(50))
+        .padding(3.dp)) {
+        listOf(false to R.string.surahs, true to R.string.juz).forEach { (value, label) ->
+            val selected = value == juz
+            val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent, label = "switch")
+            Box(Modifier.weight(1f).background(bg, RoundedCornerShape(50)).clickable { onChange(value) }.padding(vertical = 6.dp),
+                contentAlignment = Alignment.Center) {
+                Text(stringResource(label), style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** The 30 juz: number, opening words, the surah and ayah it starts at, start page. One tap previews, two open. */
+@Composable
+private fun JuzList(
+    store: MushafStore, state: androidx.compose.foundation.lazy.LazyListState, chosen: Int, modifier: Modifier,
+    onTap: (com.quranhub.app.data.JuzInfo, isDouble: Boolean) -> Unit,
+) {
+    val lastTap = remember { longArrayOf(0, 0) }
+    val arabic = isArabicUi()
+    LazyColumn(state = state, modifier = modifier.fillMaxWidth()) {
+        items(store.juz, key = { it.number }) { juz ->
+            val selected = juz.number == chosen
+            val rowColor by animateColorAsState(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent, label = "juzRow")
+            val opening = remember(juz.number, store) { store.ayahWords(juz.start).map { it.replace("۞", "").trim() }.filter { it.isNotEmpty() }.take(3).joinToString(" ") }
+            val surah = store.surahs.firstOrNull { it.number == juz.start.surah }
+            Row(
+                Modifier.fillMaxWidth().background(rowColor, RoundedCornerShape(12.dp))
+                    .clickable {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val isDouble = lastTap[0] == juz.number.toLong() && now - lastTap[1] < 350
+                        lastTap[0] = juz.number.toLong(); lastTap[1] = now
+                        onTap(juz, isDouble)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(juz.number.localized(), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
+                Column(Modifier.weight(1f)) {
+                    if (opening.isNotEmpty()) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Text(opening, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                    } else Text(stringResource(R.string.juz_n, juz.number), style = MaterialTheme.typography.titleSmall)
+                    val name = surah?.let { if (arabic) it.nameArabic else it.nameSimple }.orEmpty()
+                    Text(stringResource(R.string.juz_starts, name, juz.start.ayah.localized()), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(juz.startPage.localized(), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
             }
         }
     }
