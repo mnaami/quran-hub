@@ -329,7 +329,7 @@ private fun RecitationPage(state: AppState) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(reciter.title(locale).name, fontSize = 17.sp, maxLines = 1)
-                    Text(com.quranhub.app.ui.audio.subtitle(reciter, locale), fontSize = 13.sp, color = groupedColors().secondary, maxLines = 1)
+                    com.quranhub.app.ui.audio.subtitle(reciter, locale)?.let { Text(it, fontSize = 13.sp, color = groupedColors().secondary, maxLines = 1) }
                 }
             } else {
                 Text(stringResource(R.string.reciter), Modifier.weight(1f), fontSize = 17.sp)

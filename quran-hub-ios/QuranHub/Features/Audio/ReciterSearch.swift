@@ -82,9 +82,4 @@ struct ReciterTitle: Equatable {
 
 extension Reciter {
     func title(_ locale: Locale) -> ReciterTitle { ReciterTitle(name(locale)) }
-
-    /// The name in the other language (Arabic in an English UI, English in an Arabic one), without the style.
-    func otherName(_ locale: Locale) -> String {
-        ReciterTitle(locale.isArabicUI ? nameEn : nameAr).name
-    }
 }
