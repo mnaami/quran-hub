@@ -323,4 +323,10 @@
     <string name="hifz_model_title">Listening model (%1$s)</string>
     <string name="hifz_model_footer">Used by Test me and Recite and check to follow your recitation on the phone. Change the size in Settings › Hifz.</string>
     <string name="hifz_model_delete_body">Test me will work by touch until you download it again.</string>
+    <string name="used_on_phone">Used on this phone</string>
+    <string name="tafsir_and_irab">Tafsir and i\'rab</string>
+    <string name="not_on_server">Not available yet</string>
+    <string name="tafsir_downloads_footer">Each book downloads once and then works offline. You can also download a book from the tafsir panel.</string>
+    <string name="delete_pack_title">Delete %1$s?</string>
+    <string name="delete_pack_body">You can download it again at any time.</string>
 </resources>

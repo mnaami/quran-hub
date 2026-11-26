@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import com.quranhub.app.BuildConfig
 import com.quranhub.app.R
 import com.quranhub.app.data.Riwayah
+import com.quranhub.app.data.TafsirBook
 import com.quranhub.app.data.packs.PackInfo
 import com.quranhub.app.data.packs.PackManager
 import com.quranhub.app.ui.localized
@@ -158,6 +159,12 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        // Everything the app has downloaded, at a glance.
+        Spacer(Modifier.height(8.dp))
+        Group {
+            val audio = Reciters.all(context).sumOf { AudioFiles.bytesUsed(context, it) }
+            NavRow(stringResource(R.string.used_on_phone), value = bytes(packs.storage.usedBytes + audio + extraDownloadBytes(context)), trailing = {})
+        }
         if (packs.manifest == null && packs.manifestError != null) {
             Spacer(Modifier.height(8.dp))
             Group {
@@ -218,9 +225,21 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
                 onClick = { onOpen(DlRoute.Reciters) })
         }
         Footer(stringResource(R.string.audio_footer))
+        // Tafsir and i'rab books, in the order the tafsir panel offers them.
+        Header(R.string.tafsir_and_irab)
+        Group {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            TafsirBook.all.forEach { book ->
+                val pack = packs.packInfo(book.packId)
+                val title = if (arabic) book.name else book.nameEn
+                if (pack != null) PackItem(pack, packs, title = title, confirmDelete = true)
+                else NavRow(title, stringResource(R.string.not_on_server), trailing = {})
+            }
+        }
+        Footer(stringResource(R.string.tafsir_downloads_footer))
+        ExtraDownloads()
         Header(R.string.storage)
         Group {
-            NavRow(stringResource(R.string.used), value = bytes(packs.storage.usedBytes), trailing = {})
             packs.packs(null).forEach { PackItem(it, packs) }
             // Recite and check's model lives here too, so it is found when freeing space.
             val recite = remember { com.quranhub.app.recite.ReciteDownloads.get(context) }
@@ -474,7 +493,7 @@ private fun ReciterPage(id: String) {
 
 /** One pack inside a group: title, size / state, and one action showing its state. */
 @Composable
-private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager) {
+private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager, title: String? = null, confirmDelete: Boolean = false) {
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val state = packs.state(pack.id)
     val size = bytes(pack.size)
@@ -487,11 +506,31 @@ private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager) {
         is PackManager.State.UpdateAvailable -> stringResource(R.string.update_available, size)
         is PackManager.State.Failed -> stringResource(R.string.failed_reason, state.message)
     }
-    NavRow(if (arabic) pack.titleAr else pack.title, sub, trailing = { PackAction(pack, packs, state) })
+    var asking by remember { mutableStateOf(false) }
+    val name = title ?: if (arabic) pack.titleAr else pack.title
+    NavRow(name, sub, trailing = { PackAction(pack, packs, state, onDelete = if (confirmDelete) ({ asking = true }) else null) })
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(stringResource(R.string.delete_pack_title, name)) },
+        text = { Text(stringResource(R.string.delete_pack_body)) },
+        confirmButton = {
+            TextButton(onClick = { packs.delete(pack.id); asking = false }) {
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
+/** Other downloads a feature adds to this page (none on this branch). */
 @Composable
-private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.State) {
+private fun ExtraDownloads() = Unit
+
+/** Bytes of [ExtraDownloads], for the total at the top. */
+private fun extraDownloadBytes(context: android.content.Context): Long = 0L
+
+@Composable
+private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.State, onDelete: (() -> Unit)? = null) {
     when (state) {
         PackManager.State.NotInstalled, is PackManager.State.Failed -> IconButton(onClick = { packs.download(pack.id) }) {
             Icon(if (state is PackManager.State.Failed) Icons.Outlined.Refresh else Icons.Outlined.Download,
@@ -511,7 +550,7 @@ private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.St
             }
         }
         is PackManager.State.Installed -> Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { packs.delete(pack.id) }) {
+            IconButton(onClick = { onDelete?.invoke() ?: packs.delete(pack.id) }) {
                 Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = groupedColors().secondary)
             }
             Icon(Icons.Filled.CheckCircle, stringResource(R.string.downloaded), tint = Color(0xFF2E9E5B))

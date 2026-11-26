@@ -339,4 +339,10 @@
     <string name="hifz_model_title">نموذج الاستماع (%1$s)</string>
     <string name="hifz_model_footer">يستخدمه «اختبر حفظي» و«التسميع والتصحيح» لمتابعة تلاوتك على الهاتف. غيّر الحجم من الإعدادات › الحفظ.</string>
     <string name="hifz_model_delete_body">سيعمل «اختبر حفظي» باللمس حتى تنزّله مرة أخرى.</string>
+    <string name="used_on_phone">المساحة المستخدمة على الهاتف</string>
+    <string name="tafsir_and_irab">التفسير والإعراب</string>
+    <string name="not_on_server">غير متاح بعد</string>
+    <string name="tafsir_downloads_footer">يُنزَّل كل كتاب مرة واحدة ثم يعمل دون اتصال. يمكنك أيضًا تنزيل الكتاب من لوحة التفسير.</string>
+    <string name="delete_pack_title">حذف %1$s؟</string>
+    <string name="delete_pack_body">يمكنك تنزيله مرة أخرى في أي وقت.</string>
 </resources>
