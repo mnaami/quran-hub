@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quranhub.app.AppState
@@ -197,27 +198,45 @@ private fun SurahRow(surah: SurahInfo, namesFont: FontFamily?, colors: IndexColo
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StarBadge(surah.number, colors)
-            Column(Modifier.weight(1f)) {
-                if (namesFont != null) {
-                    // The font turns "001".."114" into that surah's calligraphic title.
-                    Text(String.format(java.util.Locale.ROOT, "%03d", surah.number), fontFamily = namesFont,
-                        fontSize = 34.sp, lineHeight = 40.sp, maxLines = 1,
-                        modifier = Modifier.semantics { contentDescription = surah.nameArabic })
-                } else {
-                    Text(surah.nameArabic, style = MaterialTheme.typography.titleLarge)
+            val place = stringResource(if (surah.isMadani) R.string.madani else R.string.makki)
+            val ayat = pluralStringResource(R.plurals.ayat_count, surah.versesCount, surah.versesCount)
+            if (arabicUi) {
+                // Arabic UI: only the Arabic name.
+                Column(Modifier.weight(1f)) {
+                    SurahCalligraphy(surah, namesFont)
+                    Text("$place · $ayat", style = MaterialTheme.typography.bodySmall, color = colors.secondary)
                 }
-                val place = stringResource(if (surah.isMadani) R.string.madani else R.string.makki)
-                val ayat = pluralStringResource(R.plurals.ayat_count, surah.versesCount, surah.versesCount)
-                Text(
-                    if (arabicUi) "$place · $ayat" else "${surah.nameSimple} · $place · $ayat",
-                    style = MaterialTheme.typography.bodySmall, color = colors.secondary,
-                )
-            }
-            surah.startPage?.let {
-                Text(it.localized(), style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
+                surah.startPage?.let {
+                    Text(it.localized(), style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
+                }
+            } else {
+                // Other languages: the transliterated name on the left, the Arabic on the right.
+                Column(Modifier.weight(1f)) {
+                    Text(surah.nameSimple, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("$place · $ayat", style = MaterialTheme.typography.bodySmall, color = colors.secondary, maxLines = 1)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    SurahCalligraphy(surah, namesFont)
+                    surah.startPage?.let {
+                        Text(stringResource(R.string.page_n, it), style = MaterialTheme.typography.bodySmall, color = colors.secondary)
+                    }
+                }
             }
         }
         Separator(colors)
+    }
+}
+
+/** The surah's title in the mushaf calligraphy: the font turns "001".."114" into it. */
+@Composable
+private fun SurahCalligraphy(surah: SurahInfo, namesFont: FontFamily?) {
+    if (namesFont != null) {
+        Text(String.format(java.util.Locale.ROOT, "%03d", surah.number), fontFamily = namesFont,
+            fontSize = 34.sp, lineHeight = 40.sp, maxLines = 1,
+            modifier = Modifier.semantics { contentDescription = surah.nameArabic })
+    } else {
+        Text(surah.nameArabic, style = MaterialTheme.typography.titleLarge)
     }
 }
 

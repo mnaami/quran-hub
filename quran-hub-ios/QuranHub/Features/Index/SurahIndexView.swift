@@ -101,45 +101,65 @@ private struct SurahRow: View {
         let arabic = locale.isArabicUI
         HStack(spacing: 12) {
             StarBadge(number: surah.number)
-            VStack(alignment: .leading, spacing: 0) {
-                if let font = PageFontLoader.surahNamesFont() {
-                    // The font turns "001"..."114" into that surah's calligraphic title.
-                    Text(verbatim: String(format: "%03d", surah.number))
-                        .font(.custom(font, fixedSize: 34))
-                        .foregroundStyle(.primary)
-                        .frame(height: 38)
-                        .accessibilityLabel(Text(verbatim: surah.nameArabic))
-                } else {
-                    Text(verbatim: surah.nameArabic)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.primary)
+            if arabic {
+                // Arabic UI: only the Arabic name.
+                VStack(alignment: .leading, spacing: 0) {
+                    calligraphy
+                    details
                 }
-                Group {
-                    if arabic {
-                        Text(surah.isMadani ? "Madani" : "Makki")
-                        + Text(verbatim: " · ")
-                        + Text("\(surah.versesCount) ayat")
-                    } else {
-                        Text(verbatim: surah.nameSimple)
-                        + Text(verbatim: " · ")
-                        + Text(surah.isMadani ? "Madani" : "Makki")
-                        + Text(verbatim: " · ")
-                        + Text("\(surah.versesCount) ayat")
+                Spacer(minLength: 8)
+                if let page = surah.startPage {
+                    Text(verbatim: Digits.format(page, locale: locale))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("Page \(page)"))
+                }
+            } else {
+                // Other languages: the transliterated name on the left, the Arabic on the right.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: surah.nameSimple)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    details
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 0) {
+                    calligraphy
+                    if let page = surah.startPage {
+                        Text("Page \(page)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
                     }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            if let page = surah.startPage {
-                Text(verbatim: Digits.format(page, locale: locale))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("Page \(page)"))
             }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// The font turns "001"..."114" into that surah's calligraphic title.
+    @ViewBuilder private var calligraphy: some View {
+        if let font = PageFontLoader.surahNamesFont() {
+            Text(verbatim: String(format: "%03d", surah.number))
+                .font(.custom(font, fixedSize: 34))
+                .foregroundStyle(.primary)
+                .frame(height: 38)
+                .accessibilityLabel(Text(verbatim: surah.nameArabic))
+        } else {
+            Text(verbatim: surah.nameArabic)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.primary)
+        }
+    }
+
+    private var details: some View {
+        (Text(surah.isMadani ? "Madani" : "Makki")
+            + Text(verbatim: " · ")
+            + Text("\(surah.versesCount) ayat"))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
     }
 }
 
