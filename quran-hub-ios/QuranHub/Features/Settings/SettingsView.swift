@@ -29,7 +29,7 @@ struct SettingsView: View {
                         TopicLabel(page: .language, value: Text(verbatim: languageName), showsChevron: true)
                     }
                     .foregroundStyle(.primary)
-                    row(.sources, value: nil)
+                    row(.about, value: Text(verbatim: AboutView.version))
                 } footer: {
                     Text("Quran Hub is available in Arabic and English.")
                 }
@@ -44,6 +44,7 @@ struct SettingsView: View {
                 case .numbers: NumbersSettingsView()
                 case .downloads: DownloadsView()
                 case .language: EmptyView() // opens the system Settings app instead
+                case .about: AboutView()
                 case .sources: SourcesView()
                 }
             }
@@ -76,7 +77,7 @@ struct SettingsView: View {
 }
 
 enum SettingsPage: String, Hashable {
-    case mushaf, appearance, reading, recitation, numbers, downloads, language, sources
+    case mushaf, appearance, reading, recitation, numbers, downloads, language, about, sources
 
     var title: LocalizedStringKey {
         switch self {
@@ -87,6 +88,7 @@ enum SettingsPage: String, Hashable {
         case .numbers: "Numbers"
         case .downloads: "Downloads"
         case .language: "Language"
+        case .about: "About"
         case .sources: "Sources"
         }
     }
@@ -100,7 +102,8 @@ enum SettingsPage: String, Hashable {
         case .numbers: "number"
         case .downloads: "arrow.down"
         case .language: "globe"
-        case .sources: "info"
+        case .about: "info"
+        case .sources: "books.vertical"
         }
     }
 
@@ -114,7 +117,7 @@ enum SettingsPage: String, Hashable {
         case .numbers: Color(red: 0.333, green: 0.376, blue: 0.357)
         case .downloads: Color(red: 0.184, green: 0.498, blue: 0.400)
         case .language: Color(red: 0.294, green: 0.373, blue: 0.541)
-        case .sources: Color(red: 0.420, green: 0.447, blue: 0.435)
+        case .about, .sources: Color(red: 0.420, green: 0.447, blue: 0.435)
         }
     }
 }

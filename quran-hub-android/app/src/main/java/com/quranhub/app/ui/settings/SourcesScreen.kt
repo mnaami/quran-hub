@@ -54,6 +54,10 @@ fun SourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             CreditLine("Al-Qurtubi and At-Tabari text from the Quranic Universal Library (qul.tarteel.ai).", LayoutDirection.Ltr, Modifier.padding(top = 4.dp))
             CreditLine("إعراب الكلمات من «شجرة القرآن النحوية» (The Quranic Treebank، NoorBayan، رخصة MIT)، المبنية على «المدونة القرآنية» للدكتور قيس دوكس رحمه الله (corpus.quran.com).", LayoutDirection.Rtl, Modifier.padding(top = 8.dp))
             CreditLine("Word i'rab from The Quranic Treebank by NoorBayan (MIT licence), built on the Quranic Arabic Corpus by Dr. Kais Dukes (corpus.quran.com).", LayoutDirection.Ltr, Modifier.padding(top = 4.dp))
+            Text(stringResource(R.string.recitations), style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
+            CreditLine("التلاوات من موقع mp3quran.net وموقع everyayah.com، ولكل قارئ حقوق تلاوته.", LayoutDirection.Rtl)
+            CreditLine("Recitations from mp3quran.net and everyayah.com; each recitation belongs to its reciter.", LayoutDirection.Ltr, Modifier.padding(top = 4.dp))
             Text(stringResource(R.string.recite_check), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
             Text(stringResource(R.string.recite_credit), style = MaterialTheme.typography.bodySmall,

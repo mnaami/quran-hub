@@ -2319,6 +2319,76 @@
           }
         }
       }
+    },
+    "A free Quran app in Hafs and Warsh, with no ads and no account.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تطبيق مجاني للقرآن الكريم برواية حفص وورش، بلا إعلانات ولا حساب."
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حول التطبيق"
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخصوصية"
+          }
+        }
+      }
+    },
+    "Quran Hub has no accounts, ads or tracking. Your bookmarks, reading position and settings stay on this device. Mushaf packs and recitations are downloaded only when you ask for them.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يحتوي Quran Hub على حسابات ولا إعلانات ولا تتبّع. تبقى العلامات وموضع القراءة والإعدادات على هذا الجهاز، ولا تُنزَّل حزم المصاحف والتلاوات إلا عندما تطلبها."
+          }
+        }
+      }
+    },
+    "Sources and credits": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المصادر والحقوق"
+          }
+        }
+      }
+    },
+    "The mushaf texts and fonts, tafsir books and recitations, and who they come from.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نصوص المصحف وخطوطه، وكتب التفسير، والتلاوات، ومصدر كل منها."
+          }
+        }
+      }
+    },
+    "Version %@ (%@)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإصدار %1$@ (%2$@)"
+          }
+        }
+      }
     }
   }
 }

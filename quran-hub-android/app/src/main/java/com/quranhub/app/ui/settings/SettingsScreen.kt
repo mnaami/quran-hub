@@ -83,7 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 
 /** Settings › topics. Null is the root list. */
-private enum class Topic { Mushaf, Appearance, Reading, Recitation, Recite, Numbers, Downloads, Sources }
+private enum class Topic { Mushaf, Appearance, Reading, Recitation, Recite, Numbers, Downloads, About, Sources }
 
 /** Settings: a short index of topics, each showing its current value; details are one level down.
  *  Drawn like iOS grouped lists (same look as the iPhone app), not Material lists. */
@@ -111,7 +111,7 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     when (topic) {
         null -> SettingsRoot(state, onOpen = { topic = it }, modifier = modifier.background(colors.background))
         Topic.Downloads -> DownloadsScreen(packs, onBack = { topic = null; openReciter = null }, modifier = modifier, openReciter = openReciter)
-        Topic.Sources -> SourcesScreen(onBack = { topic = null }, modifier = modifier)
+        Topic.Sources -> SourcesScreen(onBack = { topic = Topic.About }, modifier = modifier)
         else -> {
             val current = topic!!
             BackHandler { topic = null }
@@ -125,6 +125,7 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
                         Topic.Recitation -> RecitationPage(state)
                         Topic.Recite -> RecitePage(state)
                         Topic.Numbers -> NumbersPage(state)
+                        Topic.About -> AboutPage(onSources = { topic = Topic.Sources })
                         Topic.Downloads, Topic.Sources -> Unit
                     }
                 }
@@ -141,6 +142,7 @@ private val Topic.title: Int get() = when (this) {
     Topic.Recite -> R.string.hifz
     Topic.Numbers -> R.string.numbers
     Topic.Downloads -> R.string.downloads
+    Topic.About -> R.string.about
     Topic.Sources -> R.string.sources
 }
 
@@ -172,7 +174,7 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
         Group {
             TopicRow(Icons.Outlined.Download, Tint.Downloads, R.string.downloads, null) { onOpen(Topic.Downloads) }
             TopicRow(Icons.Outlined.Language, Tint.Language, R.string.language, languageName(context)) { openLanguageSettings(context) }
-            TopicRow(Icons.Outlined.Info, Tint.Sources, R.string.sources, null) { onOpen(Topic.Sources) }
+            TopicRow(Icons.Outlined.Info, Tint.Sources, R.string.about, appVersion(context).first) { onOpen(Topic.About) }
         }
         Footer(stringResource(R.string.language_footer))
         Spacer(Modifier.height(24.dp))

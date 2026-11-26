@@ -47,6 +47,20 @@ struct SourcesView: View {
             } header: {
                 Text("Tafsir")
             }
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "التلاوات من موقع mp3quran.net وموقع everyayah.com، ولكل قارئ حقوق تلاوته.")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .rightToLeft)
+                    Text(verbatim: "Recitations from mp3quran.net and everyayah.com; each recitation belongs to its reciter.")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            } header: {
+                Text("Recitations")
+            }
         }
         .navigationTitle("Sources")
         .navigationBarTitleDisplayMode(.inline)
