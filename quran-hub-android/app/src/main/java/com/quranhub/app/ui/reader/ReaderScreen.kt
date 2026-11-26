@@ -29,12 +29,14 @@ import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,6 +113,15 @@ var debugTafsir: AyahRef? = null
 /** Debug: `--es debug.ayah 2:148` long-presses that ayah once (opens its ayah sheet). */
 var debugAyah: AyahRef? = null
 
+/** Debug: `--es debug.recite 1:1-7` starts Recite and check on that passage; `--es debug.reciteWav f.wav` feeds a WAV instead of the mic. */
+var debugRecite: Pair<Triple<Int, Int, Int>, java.io.File?>? = null
+
+/** Debug: `--es debug.testMe 1:1-7 [--ez debug.testMeTouch true] [--es debug.reciteWav f.wav]` starts Test me on that passage. */
+var debugTestMe: Triple<Triple<Int, Int, Int>, Boolean, java.io.File?>? = null
+
+/** A practice to start: Test me (words hidden) or Recite and check, over ayahs [from]..[to] of [surah]. */
+private data class Practice(val testMe: Boolean, val surah: Int, val from: Int, val to: Int, val turnToStart: Boolean)
+
 /**
  * Full-screen mushaf reader. Pages turn right to left like a printed mushaf
  * whatever the UI language (left-to-right pager with reverseLayout, so page 1
@@ -171,6 +182,156 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     }
 
     val context = LocalContext.current
+    // Recite and check (Hafs only): the panel is open from Start until Close.
+    var reciteOpen by remember { mutableStateOf(false) }
+    var reciteNeedsModel by remember { mutableStateOf(false) }
+    var reciteNeedsMic by remember { mutableStateOf(false) }
+    /** The last Recite and check passage, for Again. */
+    var lastCheck by remember { mutableStateOf<Practice?>(null) }
+    val hifz = remember { com.quranhub.app.recite.HifzPrefs.get(context) }
+    /** The practice sheet is open (the mic button). */
+    var practiceSheet by remember { mutableStateOf(false) }
+    /** Test me with the microphone for the first time: the explainer first. */
+    var explainer by remember { mutableStateOf<Practice?>(null) }
+    fun turnTo(p: Practice) {
+        if (!p.turnToStart) return
+        store?.pageOf(AyahRef(p.surah, p.from))?.let { scope.launch { pagerState.scrollToPage(it - 1) } }
+    }
+    fun beginRecite(p: Practice) {
+        RecitationController.stop()
+        TestMe.close()
+        state.readerChrome = false
+        reciteOpen = true
+        lastCheck = p
+        turnTo(p)
+        // The reader follows as the reciter goes on.
+        com.quranhub.app.recite.ReciteController.start(context, Triple(p.surah, p.from, p.to))
+    }
+    fun beginTestMe(ayahs: List<AyahRef>, touch: Boolean, turn: Boolean = true) {
+        val s = store ?: return
+        RecitationController.stop()
+        com.quranhub.app.recite.ReciteController.stop(discard = true)
+        reciteOpen = false
+        state.readerChrome = false
+        if (turn) ayahs.firstOrNull()?.let { s.pageOf(it) }?.let { scope.launch { pagerState.scrollToPage(it - 1) } }
+        TestMe.start(context, s, ayahs, touch)
+    }
+    fun begin(p: Practice, touch: Boolean = false) =
+        if (p.testMe) beginTestMe(TestMePlan.range(p.surah, p.from, p.to), touch, p.turnToStart) else beginRecite(p)
+    /** Asked for the microphone for this practice; the answer is read when the reader resumes (see below). */
+    var micAsked by remember { mutableStateOf<Practice?>(null) }
+    val hostActivity = androidx.activity.compose.LocalActivity.current
+    fun micGranted() = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    /** Listening is possible: Hafs, and the model is on the phone. */
+    fun canListen() = riwayah == Riwayah.Hafs && com.quranhub.app.recite.ReciteDownloads.get(context).let { it.enabled && it.ready }
+    fun withMic(p: Practice) {
+        if (micGranted()) { begin(p); return }
+        // LocalContext is the app's language/number context, not the Activity: use LocalActivity.
+        val activity = hostActivity ?: run { if (p.testMe) begin(p, touch = true) else reciteNeedsMic = true; return }
+        micAsked = p
+        androidx.core.app.ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
+    }
+    fun launch(p: Practice) {
+        practiceSheet = false
+        when {
+            // Warsh, or no model yet: Test me by touch.
+            p.testMe && !canListen() -> begin(p, touch = true)
+            !p.testMe && !canListen() -> reciteNeedsModel = true
+            p.testMe && !hifz.explained -> explainer = p
+            else -> withMic(p)
+        }
+    }
+    /** This page: from its first ayah to the end of the surah; or the whole surah. */
+    fun practice(testMe: Boolean, wholeSurah: Boolean) {
+        val s = store ?: return
+        val first = testMeStart(pagerState.currentPage + 1, s, testMe) ?: return
+        val last = s.surahs.firstOrNull { it.number == first.surah }?.versesCount ?: return
+        launch(Practice(testMe, first.surah, if (wholeSurah) 1 else first.ayah, last, turnToStart = wholeSurah))
+    }
+    /** The ayah long-press's "Test me from here": that ayah to the end of its surah. */
+    fun testMeFrom(ayah: AyahRef) {
+        val last = store?.surahs?.firstOrNull { it.number == ayah.surah }?.versesCount ?: return
+        launch(Practice(true, ayah.surah, ayah.ayah, last, turnToStart = false))
+    }
+    fun closeRecite() { com.quranhub.app.recite.ReciteController.stop(discard = true); reciteOpen = false }
+    DisposableEffect(Unit) { onDispose { com.quranhub.app.recite.ReciteController.stop(discard = true); TestMe.close() } }
+    androidx.activity.compose.BackHandler(enabled = reciteOpen) { closeRecite() }
+    androidx.activity.compose.BackHandler(enabled = TestMe.phase != TestMe.Phase.Off) {
+        if (TestMe.running) TestMe.stop() else TestMe.close()
+    }
+    // Follow the reciter onto the next page.
+    LaunchedEffect(com.quranhub.app.recite.ReciteController.current) {
+        TestMe.onCurrent()
+        val word = com.quranhub.app.recite.ReciteController.current ?: return@LaunchedEffect
+        val page = store?.pageOf(word.ayahRef) ?: return@LaunchedEffect
+        if ((reciteOpen || TestMe.running) && page != pagerState.currentPage + 1 && !pagerState.isScrollInProgress) pagerState.animateScrollToPage(page - 1)
+    }
+    LaunchedEffect(com.quranhub.app.recite.ReciteController.status) { TestMe.onStatus(com.quranhub.app.recite.ReciteController.status) }
+    // Test me: the last word of the take is shown, so let the checker finish (and chain the next Review take);
+    // by touch, the summary follows the last word.
+    LaunchedEffect(TestMe.revealed, TestMe.running, com.quranhub.app.recite.ReciteController.status, TestMe.selfMistakes.size) {
+        if (!TestMe.running) return@LaunchedEffect
+        if (TestMe.touch) {
+            // A moment to long-press the last words first (each mark starts the wait again).
+            if (TestMe.complete) { delay(2500); TestMe.finish() }
+        } else if (TestMe.takeComplete && com.quranhub.app.recite.ReciteController.status == com.quranhub.app.recite.ReciteController.Status.Listening) {
+            delay(1500)
+            com.quranhub.app.recite.ReciteController.stop()
+        }
+    }
+    // By touch: turn the page when the next word is on the next one.
+    LaunchedEffect(TestMe.revealed, TestMe.running) {
+        if (!TestMe.running || !TestMe.touch) return@LaunchedEffect
+        val s = store ?: return@LaunchedEffect
+        val word = TestMe.words.getOrNull(TestMe.revealed) ?: return@LaunchedEffect
+        val current = pagerState.currentPage + 1
+        if (pageHasWord(s, current, word)) return@LaunchedEffect
+        val start = s.pageOf(AyahRef(word.surah, word.ayah)) ?: return@LaunchedEffect
+        val page = if (pageHasWord(s, start + 1, word)) start + 1 else start
+        if (page != current && !pagerState.isScrollInProgress) pagerState.animateScrollToPage(page - 1)
+    }
+    // Hidden words fade back in, about 150 ms a word.
+    val shown = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(TestMe.revealed, TestMe.order) {
+        val target = TestMe.revealed.toFloat()
+        if (target <= shown.value) shown.snapTo(target)
+        else shown.animateTo(target, androidx.compose.animation.core.tween(
+            TestMePlan.fadeMillis(kotlin.math.ceil(target - shown.value).toInt()), easing = androidx.compose.animation.core.LinearEasing))
+    }
+    // While the tracker has lost the place, the next hidden word pulses gently.
+    val lost = TestMe.running && !TestMe.touch && com.quranhub.app.recite.ReciteController.tracker == "lost" &&
+        com.quranhub.app.recite.ReciteController.status == com.quranhub.app.recite.ReciteController.Status.Listening
+    val pulse = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(lost) {
+        if (!lost) { pulse.animateTo(0f); return@LaunchedEffect }
+        while (true) {
+            pulse.animateTo(1f, androidx.compose.animation.core.tween(800))
+            pulse.animateTo(0.15f, androidx.compose.animation.core.tween(800))
+        }
+    }
+    // A hint shows for two seconds.
+    LaunchedEffect(TestMe.hint) { val h = TestMe.hint ?: return@LaunchedEffect; delay(2000); TestMe.clearHint(h) }
+    val hiddenWords = remember(TestMe.order, hifz.revealStyle) {
+        HiddenWords(TestMe.order, hifz.revealStyle, shown = { shown.value }, hint = { TestMe.hint }, pulse = { pulse.value }, next = { TestMe.revealed })
+    }
+    LaunchedEffect(store) {
+        val (passage, touch, wav) = debugTestMe ?: return@LaunchedEffect
+        val s = store ?: return@LaunchedEffect
+        debugTestMe = null
+        s.pageOf(AyahRef(passage.first, passage.second))?.let { pagerState.scrollToPage(it - 1) }
+        state.readerChrome = false
+        TestMe.start(context, s, TestMePlan.range(passage.first, passage.second, passage.third), touch, wav)
+    }
+    LaunchedEffect(store) {
+        val (passage, wav) = debugRecite ?: return@LaunchedEffect
+        val s = store ?: return@LaunchedEffect
+        debugRecite = null
+        s.pageOf(AyahRef(passage.first, passage.second))?.let { pagerState.scrollToPage(it - 1) }
+        state.readerChrome = false
+        reciteOpen = true
+        com.quranhub.app.recite.ReciteController.start(context, passage, wav)
+    }
     /** Recitation of this riwayah is on (mini player shown). */
     val reciting = RecitationController.currentAyah != null && RecitationController.riwayah == riwayah
     /** The ayah to highlight and follow; null while a surah without ayah timings plays. */
@@ -197,6 +358,14 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Back from the microphone permission prompt.
+    LaunchedEffect(resumeTick) {
+        val p = micAsked ?: return@LaunchedEffect
+        if (resumeTick == 0) return@LaunchedEffect
+        micAsked = null
+        // No microphone: Test me goes on by touch.
+        if (micGranted()) begin(p) else if (p.testMe) begin(p, touch = true) else reciteNeedsMic = true
     }
     // Follow the recitation: turn to the page of the ayah being recited unless the user
     // dragged elsewhere. Explicit, so a page turn interrupted by the screen going off can't
@@ -257,11 +426,13 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
     }
     val keepOnView = androidx.compose.ui.platform.LocalView.current
-    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick, state.autoScrolling && autoRunning) {
+    LaunchedEffect(state.keepScreenOn, RecitationController.isPlaying, resumeTick, state.autoScrolling && autoRunning, com.quranhub.app.recite.ReciteController.active, TestMe.running) {
         while (true) {
             keepOnView.keepScreenOn = KeepAwake.shouldKeepAwake(
                 state.keepScreenOn, readerVisible = true, foreground = true,
-                audioPlaying = RecitationController.isPlaying || (state.autoScrolling && autoRunning), idleMs = System.currentTimeMillis() - lastTouch,
+                audioPlaying = RecitationController.isPlaying || (state.autoScrolling && autoRunning) ||
+                    com.quranhub.app.recite.ReciteController.active || TestMe.running,
+                idleMs = System.currentTimeMillis() - lastTouch,
             )
             delay(30_000)
         }
@@ -328,6 +499,22 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                             bookmarked = bookmarkedByPage[page].orEmpty(),
                             onTap = { state.readerChrome = !state.readerChrome },
                             onLongPressAyah = { selection = AyahSelection(page, it, pressY[0]) },
+                            wordMarks = when {
+                                TestMe.phase != TestMe.Phase.Off -> TestMe.marks(store)
+                                reciteOpen -> reciteMarks(store)
+                                else -> emptyMap()
+                            },
+                            hidden = if (TestMe.running) hiddenWords else null,
+                            onTapWord = { word ->
+                                when {
+                                    !TestMe.running || !TestMe.isHidden(word) -> false
+                                    TestMe.touch -> { TestMe.revealNext(); true }
+                                    else -> { TestMe.showHint(); true }
+                                }
+                            },
+                            onLongPressWord = { word ->
+                                if (TestMe.running && TestMe.touch && TestMe.isRevealed(word)) { TestMe.toggleSelfMistake(word); true } else false
+                            },
                         )
                     }
                 }
@@ -350,6 +537,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1),
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
                 onAutoScroll = ::enterAutoScroll,
+                onRecite = { practiceSheet = true },
                 onSurahTap = { sliderPage = null; quickIndex = true },
                 playing = RecitationController.isPlaying && reciting,
                 onPlay = {
@@ -373,7 +561,33 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
         AnimatedVisibility(
-            visible = reciting,
+            visible = reciteOpen,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+        ) {
+            RecitePanel(store, modifier = Modifier.padding(bottom = 8.dp).navigationBarsPaddingIf(bottomInset == 0.dp),
+                onJump = { ayah -> store?.pageOf(ayah)?.let { scope.launch { pagerState.animateScrollToPage(it - 1) } } },
+                onAgain = { lastCheck?.let(::beginRecite) },
+                onClose = ::closeRecite)
+        }
+        AnimatedVisibility(
+            visible = TestMe.phase != TestMe.Phase.Off,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+        ) {
+            val panelModifier = Modifier.padding(bottom = 8.dp).navigationBarsPaddingIf(bottomInset == 0.dp)
+            androidx.compose.animation.AnimatedContent(TestMe.phase == TestMe.Phase.Summary, label = "testMe",
+                transitionSpec = { fadeIn() togetherWith fadeOut() }) { summary ->
+                if (!summary) TestMePanel(onHint = TestMe::showHint, onNext = TestMe::revealNext, onStop = TestMe::stop, modifier = panelModifier)
+                else TestMeSummary(store, modifier = panelModifier,
+                    onJump = { ayah -> store?.pageOf(ayah)?.let { scope.launch { pagerState.animateScrollToPage(it - 1) } } },
+                    onReview = { beginTestMe(TestMePlan.reviewAyahs(TestMe.mistakes().map { it.first }), TestMe.touch) },
+                    onAgain = { beginTestMe(TestMe.ayahs, TestMe.touch) },
+                    onDone = TestMe::close)
+            }
+        }
+        AnimatedVisibility(
+            visible = reciting && !reciteOpen && TestMe.phase == TestMe.Phase.Off,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {
@@ -430,15 +644,49 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         sheetOpensTafsir = tafsir != null
         selection = AyahSelection(page, ayah)
     }
+    if (reciteNeedsModel || reciteNeedsMic) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { reciteNeedsModel = false; reciteNeedsMic = false },
+        title = { Text(stringResource(R.string.recite_check)) },
+        text = { Text(stringResource(if (reciteNeedsModel) R.string.recite_need_model else R.string.recite_need_mic)) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                if (reciteNeedsModel) { state.settingsTopic = "recite"; state.tab = com.quranhub.app.Tab.Settings }
+                reciteNeedsModel = false; reciteNeedsMic = false
+            }) { Text(stringResource(if (reciteNeedsModel) R.string.recite_open_settings else R.string.ok)) }
+        },
+    )
     selection?.let { sel ->
         AyahSheet(sel, riwayah, pack, state.ayahSheetStyle, startOnTafsir = sheetOpensTafsir,
+            onTestMe = { ayah -> selection = null; testMeFrom(ayah) },
             onDismiss = { selection = null; sheetOpensTafsir = false })
+    }
+    if (practiceSheet) store?.let { s ->
+        val page = pagerState.currentPage + 1
+        val first = testMeStart(page, s, testMe = true)
+        val info = first?.let { f -> s.surahs.firstOrNull { it.number == f.surah } }
+        PracticeSheet(riwayah, surahName = info?.let { if (com.quranhub.app.ui.isArabicUi()) it.nameArabic else it.nameSimple }.orEmpty(),
+            firstAyah = { testMe -> testMeStart(page, s, testMe)?.ayah ?: 1 }, onStart = ::practice, onDismiss = { practiceSheet = false })
+    }
+    explainer?.let { p ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { explainer = null },
+            title = { Text(stringResource(R.string.tm_explain_title)) },
+            text = { Text(stringResource(R.string.tm_explain_body)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { explainer = null; hifz.explained = true; withMic(p) }) {
+                    Text(stringResource(R.string.tm_explain_ok))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { explainer = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
     }
 }
 
 @Composable
-private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, onSurahTap: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
+private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?, onSearch: () -> Unit, onAutoScroll: () -> Unit, onRecite: (() -> Unit)?, onSurahTap: () -> Unit, playing: Boolean, onPlay: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 3.dp,
@@ -475,6 +723,9 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
                 Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     stringResource(if (playing) R.string.pause else R.string.play))
             }
+            if (onRecite != null) androidx.compose.material3.IconButton(onClick = onRecite, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Mic, stringResource(R.string.practice))
+            }
             androidx.compose.material3.IconButton(onClick = onAutoScroll, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
                 Icon(Icons.Outlined.KeyboardDoubleArrowUp, stringResource(R.string.auto_scroll))
             }
@@ -487,14 +738,35 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
 
 /** The sheet for a long-pressed ayah, in the style chosen in Settings › Reading › Ayah long-press. */
 @Composable
-private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack, style: AyahSheetStyle, startOnTafsir: Boolean, onDismiss: () -> Unit) {
+private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack, style: AyahSheetStyle, startOnTafsir: Boolean,
+                      onTestMe: (AyahRef) -> Unit, onDismiss: () -> Unit) {
     val actions = rememberAyahActions(pack, riwayah, selection.page, selection.ayah)
+    actions.onTestMe = onTestMe
     when (style) {
         AyahSheetStyle.Card -> AyahCardSheet(pack, actions, startOnTafsir, onDismiss)
         AyahSheetStyle.Study -> StudySheet(pack, actions, onDismiss)
         AyahSheetStyle.Lift -> LiftMenu(pack, actions, selection.anchorY, startOnTafsir, onDismiss)
     }
 }
+
+/**
+ * Where "this page" starts: its first ayah (Recite and check, as before). Test me starts at the first ayah that
+ * begins on the page, so an ayah carried over from the page before is not hidden there.
+ */
+private fun testMeStart(page: Int, store: com.quranhub.app.data.MushafStore, testMe: Boolean): AyahRef? {
+    val first = store.page(page)?.lines?.firstNotNullOfOrNull { (it as? com.quranhub.app.data.LayoutLine.Words)?.words?.firstOrNull() }
+        ?: return firstAyah(page, store)
+    val ayah = AyahRef(first.surah, first.ayah)
+    if (!testMe || first.wordIndex <= 1) return ayah
+    val count = store.surahs.firstOrNull { it.number == ayah.surah }?.versesCount ?: return ayah
+    return if (ayah.ayah < count) AyahRef(ayah.surah, ayah.ayah + 1) else ayah
+}
+
+/** The page's layout has [word] (Test me by touch turns to it). */
+private fun pageHasWord(store: com.quranhub.app.data.MushafStore, page: Int, word: WordKey): Boolean =
+    store.page(page)?.lines?.any { line ->
+        line is com.quranhub.app.data.LayoutLine.Words && line.words.any { it.surah == word.surah && it.ayah == word.ayah && it.wordIndex == word.word }
+    } == true
 
 /** Keeps the floating mini player above the gesture bar when the tab bar is hidden. */
 private fun Modifier.navigationBarsPaddingIf(apply: Boolean): Modifier =

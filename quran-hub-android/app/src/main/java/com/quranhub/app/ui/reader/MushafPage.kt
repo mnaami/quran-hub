@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -80,6 +82,14 @@ fun MushafPage(
     onTap: () -> Unit,
     onLongPressAyah: (AyahRef) -> Unit,
     modifier: Modifier = Modifier,
+    /** Recite and check: the word being recited and the mistakes found. */
+    wordMarks: Map<WordKey, WordMark> = emptyMap(),
+    /** Test me: the passage's hidden words. */
+    hidden: HiddenWords? = null,
+    /** A tap on a word (not a marker); true when it was handled, else the tap toggles the chrome. */
+    onTapWord: ((WordKey) -> Boolean)? = null,
+    /** A long-press on a word; true when handled, else the ayah is selected. */
+    onLongPressWord: ((WordKey) -> Boolean)? = null,
 ) {
     val label = stringResource(R.string.page_n, page)
     val packs = remember { PackManager.get(pack.context) }
@@ -92,7 +102,7 @@ fun MushafPage(
         if (layout == null || typeface == null) {
             MissingPage(page, riwayah, packs, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
         } else {
-            TextPage(layout, riwayah, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah)
+            TextPage(layout, riwayah, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah, wordMarks, hidden, onTapWord, onLongPressWord)
         }
     }
 }
@@ -107,7 +117,13 @@ private fun TextPage(
     bookmarked: Set<AyahRef>,
     onTap: () -> Unit,
     onLongPressAyah: (AyahRef) -> Unit,
+    wordMarks: Map<WordKey, WordMark>,
+    hidden: HiddenWords?,
+    onTapWord: ((WordKey) -> Boolean)?,
+    onLongPressWord: ((WordKey) -> Boolean)?,
 ) {
+    val tapWord by androidx.compose.runtime.rememberUpdatedState(onTapWord)
+    val longPressWord by androidx.compose.runtime.rememberUpdatedState(onLongPressWord)
     val font = remember(typeface) { FontFamily(typeface) }
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val density = LocalDensity.current
@@ -153,9 +169,18 @@ private fun TextPage(
             }
             Canvas(
                 Modifier.fillMaxSize().pointerInput(geometry) {
+                    fun wordKey(x: Float, y: Float) = geometry.wordAt(x, y)?.takeIf { !it.isMarker }
+                        ?.let { WordKey(it.surah, it.ayah, it.wordIndex) }
                     detectTapGestures(
-                        onTap = { onTap() },
+                        onTap = { pos ->
+                            val handled = tapWord?.let { f -> wordKey(pos.x, pos.y)?.let(f) } == true
+                            if (!handled) onTap()
+                        },
                         onLongPress = { pos ->
+                            if (longPressWord?.let { f -> wordKey(pos.x, pos.y)?.let(f) } == true) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                return@detectTapGestures
+                            }
                             geometry.ayahAt(pos.x, pos.y)?.let {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onLongPressAyah(it)
@@ -172,15 +197,54 @@ private fun TextPage(
                     }
                 }
                 val glyphStroke = Stroke(geometry.fontSize * pageStyle.glyphStroke, join = StrokeJoin.Round)
+                // Test me: read here, in the draw phase, so fading words only redraw the canvas.
+                val shown = hidden?.shown?.invoke() ?: 0f
+                val hintWord = hidden?.hint?.invoke()
+                val pulse = hidden?.pulse?.invoke() ?: 0f
+                val next = hidden?.next?.invoke() ?: -1
+                /** 1 = shown, 0 = hidden; words outside the Test me passage are always shown. */
+                fun alphaOf(k: WordKey): Float = hidden?.order?.get(k)?.let { (shown - it).coerceIn(0f, 1f) } ?: 1f
+                if (wordMarks.isNotEmpty()) geometry.placedWords.forEach { placed ->
+                    val w = placed.word
+                    if (w.isMarker) return@forEach
+                    if (hidden != null && alphaOf(WordKey(w.surah, w.ayah, w.wordIndex)) < 1f) return@forEach
+                    val mark = wordMarks[WordKey(w.surah, w.ayah, w.wordIndex)] ?: return@forEach
+                    val r = placed.frame
+                    val padY = geometry.lineHeight * 0.08f
+                    when (mark) {
+                        WordMark.Current -> drawRoundRect(ReciteColors.current, Offset(r.left - 4f, r.top + padY),
+                            Size(r.width + 8f, r.height - 2 * padY), CornerRadius(14f))
+                        WordMark.Suspected, WordMark.Mistake -> {
+                            val c = if (mark == WordMark.Mistake) ReciteColors.mistake else ReciteColors.suspected
+                            drawRoundRect(c.copy(alpha = 0.16f), Offset(r.left - 4f, r.top + padY),
+                                Size(r.width + 8f, r.height - 2 * padY), CornerRadius(14f))
+                            drawLine(c, Offset(r.left, r.bottom - padY), Offset(r.right, r.bottom - padY), strokeWidth = 4f)
+                        }
+                    }
+                }
                 wordLayouts.forEach { (placed, text) ->
                     val topLeft = Offset(placed.frame.midX - text.size.width / 2f, placed.frame.midY - text.size.height / 2f)
                     if (placed.word.isMarker) {
                         drawMarkerFill(markerInk, placed.word.glyph, topLeft.x, topLeft.y + text.firstBaseline, pageStyle.markerFill)
                     }
+                    val key = WordKey(placed.word.surah, placed.word.ayah, placed.word.wordIndex)
+                    val wordInk = if (wordMarks.isNotEmpty() && !placed.word.isMarker &&
+                        wordMarks[key] == WordMark.Mistake) ReciteColors.mistake else ink
+                    val alpha = if (hidden == null || placed.word.isMarker) 1f else alphaOf(key)
+                    if (alpha < 1f) {
+                        val index = hidden!!.order.getValue(key)
+                        if (key == hintWord) {
+                            // A hint: the word in light grey, for a moment.
+                            drawText(text, color = ink.copy(alpha = 0.32f), topLeft = topLeft, drawStyle = Fill)
+                        } else drawConcealed(placed.frame, topLeft.y + text.firstBaseline, geometry.fontSize, 1f - alpha,
+                            hidden.style, if (index == next) pulse else 0f, ink)
+                    }
+                    if (alpha <= 0f) return@forEach
+                    val shownInk = if (alpha < 1f) wordInk.copy(alpha = wordInk.alpha * alpha) else wordInk
                     // drawStyle sticks to the cached layout, so set Fill explicitly.
-                    drawText(text, color = ink, topLeft = topLeft, drawStyle = Fill)
+                    drawText(text, color = shownInk, topLeft = topLeft, drawStyle = Fill)
                     // Ayah markers keep their fine line work.
-                    if (!placed.word.isMarker) drawText(text, color = ink, topLeft = topLeft, drawStyle = glyphStroke)
+                    if (!placed.word.isMarker) drawText(text, color = shownInk, topLeft = topLeft, drawStyle = glyphStroke)
                 }
                 geometry.rowRects.zip(geometry.rows).forEachIndexed { index, (rect, row) ->
                     val packGlyph = store?.lineGlyph(layout.page, index + 1)
@@ -232,6 +296,29 @@ private fun PageHeader(juz: Int?, surah: com.quranhub.app.data.SurahInfo?, color
             surah?.let { com.quranhub.app.ui.SurahCalligraphy(it.number, it.nameArabic, fontSize = 28.sp, color = color) }
         }
     }
+}
+
+/**
+ * A hidden Test me word: a soft rounded bar as wide as the word, on its letters' body ([RevealStyle.Bars]), or
+ * nothing ([RevealStyle.Blank]). [pulse] (0..1) darkens it gently, and shows it even when blank, to point at the
+ * next word while the tracker has lost the place. [opacity] fades it out as the word comes back.
+ */
+private fun DrawScope.drawConcealed(
+    frame: com.quranhub.app.data.Box, baseline: Float, fontSize: Float, opacity: Float,
+    style: com.quranhub.app.recite.RevealStyle, pulse: Float, ink: Color,
+) {
+    val dark = ink.luminance() > 0.5f
+    val bar = if (dark) Color(0xFFE4DDCC).copy(alpha = 0.13f) else Color(0xFFE4DDCC)
+    val color = when {
+        style == com.quranhub.app.recite.RevealStyle.Bars -> androidx.compose.ui.graphics.lerp(bar, ink.copy(alpha = bar.alpha), 0.16f * pulse)
+        pulse > 0f -> bar.copy(alpha = bar.alpha * pulse)
+        else -> return
+    }
+    val inset = fontSize * 0.05f
+    val h = fontSize * 0.36f
+    val cy = baseline - fontSize * 0.14f
+    val w = (frame.width - 2 * inset).coerceAtLeast(h)
+    drawRoundRect(color.copy(alpha = color.alpha * opacity), Offset(frame.midX - w / 2, cy - h / 2), Size(w, h), CornerRadius(h / 2))
 }
 
 /**

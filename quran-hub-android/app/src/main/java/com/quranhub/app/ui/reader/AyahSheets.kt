@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -145,6 +146,10 @@ internal class AyahActions(
         private set
     var bookmarked by mutableStateOf(pack.bookmarks.isBookmarked(pressed, riwayah))
         private set
+    /** "Test me from here": set by the reader. */
+    var onTestMe: ((AyahRef) -> Unit)? = null
+
+    fun testMe() { onTestMe?.invoke(ayah) }
 
     /** Page the shown ayah starts on (the long-pressed page for the long-pressed ayah). */
     val page: Int get() = if (ayah == pressed) pressedPage else store?.pageOf(ayah) ?: pressedPage
@@ -366,7 +371,7 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
     val quote = quoteStyle
 
     val header: @Composable () -> Unit = { SheetHeader(pack, actions) { CloseButton(onDismiss) } }
-    val actionRow: @Composable () -> Unit = {
+    val actionRow: @Composable () -> Unit = { Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { actions.play(); onDismiss() }, modifier = Modifier.weight(1f).height(48.dp),
@@ -387,7 +392,12 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
             }
             RoundAction(Icons.Outlined.Share, stringResource(R.string.share), on = false) { actions.share() }
         }
-    }
+        if (actions.onTestMe != null) TextButton(onClick = actions::testMe, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
+            Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.test_me_from_here))
+        }
+    } }
     val tafsirHeader: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             HorizontalDivider(Modifier.padding(top = 18.dp, bottom = 8.dp))
@@ -542,6 +552,9 @@ internal fun StudySheet(pack: DevPack, actions: AyahActions, onDismiss: () -> Un
                         stringResource(if (actions.copied) R.string.copied else R.string.copy), tint = tint)
                 }
                 IconButton(onClick = actions::share) { Icon(Icons.Outlined.Share, stringResource(R.string.share), tint = tint) }
+                if (actions.onTestMe != null) IconButton(onClick = actions::testMe) {
+                    Icon(Icons.Outlined.VisibilityOff, stringResource(R.string.test_me_from_here), tint = tint)
+                }
             }
             if (actions.offersTafsir) {
                 // Book tabs, underlined, in reading order of the UI.
@@ -664,6 +677,7 @@ internal fun LiftMenu(pack: DevPack, actions: AyahActions, anchorY: Float, start
                             actions.copy(); haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         }
                         LiftAction(Icons.Outlined.Share, stringResource(R.string.share)) { actions.share() }
+                        if (actions.onTestMe != null) LiftAction(Icons.Outlined.VisibilityOff, stringResource(R.string.test_me)) { actions.testMe() }
                     }
                 }
                 if (actions.offersTafsir) TafsirGlance(actions) { reading = true }

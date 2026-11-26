@@ -222,6 +222,10 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
         Group {
             NavRow(stringResource(R.string.used), value = bytes(packs.storage.usedBytes), trailing = {})
             packs.packs(null).forEach { PackItem(it, packs) }
+            // Recite and check's model lives here too, so it is found when freeing space.
+            val recite = remember { com.quranhub.app.recite.ReciteDownloads.get(context) }
+            // Deleted from Settings › Recite and check, which confirms nothing else is lost.
+            if (recite.usedBytes > 0) NavRow(stringResource(R.string.recite_check), value = bytes(recite.usedBytes), trailing = {})
             if (BuildConfig.DEBUG) {
                 var url by remember { mutableStateOf(packs.manifestUrl) }
                 OutlinedTextField(
