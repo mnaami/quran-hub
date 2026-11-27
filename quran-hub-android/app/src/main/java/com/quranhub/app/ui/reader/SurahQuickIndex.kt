@@ -2,6 +2,9 @@
 
 package com.quranhub.app.ui.reader
 
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -219,9 +222,18 @@ fun SurahQuickIndex(
                         Crossfade(previewPage, animationSpec = tween(140), label = "preview") { shownPage ->
                           if (shownPage != null) {
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                androidx.compose.runtime.key(shownPage) {
-                                    MushafPage(page = shownPage, riwayah = riwayah, pack = pack, highlight = null,
-                                        bookmarked = emptySet(), onTap = {}, onLongPressAyah = {})
+                                // Laid out at phone size, then scaled down (as on iOS): at 132 dp the page
+                                // header's juz label ran into the surah name.
+                                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().clipToBounds(),
+                                    contentAlignment = Alignment.Center) {
+                                    val full = 390.dp
+                                    val scale = maxWidth / full
+                                    Box(Modifier.requiredSize(full, full * 1.62f).graphicsLayer { scaleX = scale; scaleY = scale }) {
+                                        androidx.compose.runtime.key(shownPage) {
+                                            MushafPage(page = shownPage, riwayah = riwayah, pack = pack, highlight = null,
+                                                bookmarked = emptySet(), onTap = {}, onLongPressAyah = {})
+                                        }
+                                    }
                                 }
                             }
                           }

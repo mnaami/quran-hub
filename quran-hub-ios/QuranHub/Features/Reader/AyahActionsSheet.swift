@@ -86,21 +86,19 @@ struct TafsirPanel: View {
     }
 
     private var navigation: some View {
+        // In the UI's reading direction: next on the left in Arabic, on the right in English.
         HStack {
-            // Right-to-left reading: the previous ayah sits on the right.
-            Button { step(+1) } label: { Label("Next ayah", systemImage: "chevron.left") }
-                .disabled(next(+1) == nil)
+            Button { step(-1) } label: { Label("Previous ayah", systemImage: "chevron.backward") }
+                .disabled(next(-1) == nil)
             Spacer()
-            Button { step(-1) } label: {
-                Label("Previous ayah", systemImage: "chevron.right").labelStyle(TrailingIconLabel())
+            Button { step(+1) } label: {
+                Label("Next ayah", systemImage: "chevron.forward").labelStyle(TrailingIconLabel())
             }
-            .disabled(next(-1) == nil)
+            .disabled(next(+1) == nil)
         }
         .font(.subheadline.weight(.medium))
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
-        // The mushaf reads right to left in every UI language: next is always on the left.
-        .environment(\.layoutDirection, .leftToRight)
     }
 
     /// The ayah before or after the current group, crossing into the next or previous surah.
@@ -170,19 +168,24 @@ private struct BookChips: View {
 /// Shown until the book's pack is installed.
 struct TafsirDownload: View {
     let book: TafsirBook
+    /// Inside the ayah card's short state: the book is already named by the menu above, so only the action shows.
+    var compact = false
     @State private var packs = PackManager.shared
     @State private var network = NetworkMonitor.shared
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "book.closed")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text(verbatim: "\(book.name)")
-                .font(.headline)
-            Text(verbatim: book.author)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            if !compact {
+                Image(systemName: "book.closed")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                Text(verbatim: book.displayName(locale))
+                    .font(.headline)
+                Text(verbatim: locale.isArabicUI ? book.author : book.authorEn)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             switch packs.state(of: book.packID) {
             case .queued where !network.isOnline, .downloading where !network.isOnline:
                 Text("Waiting for internet. Will download automatically.")

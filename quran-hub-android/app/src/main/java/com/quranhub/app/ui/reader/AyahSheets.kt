@@ -281,28 +281,20 @@ private fun CloseButton(onClick: () -> Unit) {
     }
 }
 
-/** Next ayah on the left, previous on the right, in every UI language: the mushaf reads right to left. */
+/** Previous / next ayah under the tafsir, in the UI's reading direction. */
 @Composable
 private fun AyahNavBar(actions: AyahActions, entry: TafsirEntry?) {
     val haptics = LocalHapticFeedback.current
     val next = tafsirNext(actions.store, entry, actions.ayah, 1)
     val previous = tafsirNext(actions.store, entry, actions.ayah, -1)
     HorizontalDivider()
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { next?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); actions.moveTo(it) } },
-                enabled = next != null) {
-                Icon(Icons.Filled.ChevronLeft, null)
-                Text(stringResource(R.string.next_ayah))
-            }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { previous?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); actions.moveTo(it) } },
-                enabled = previous != null) {
-                Text(stringResource(R.string.previous_ayah))
-                Icon(Icons.Filled.ChevronRight, null)
-            }
-        }
-    }
+    AyahStepButtons(
+        onNext = { next?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); actions.moveTo(it) } },
+        hasNext = next != null,
+        onPrevious = { previous?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); actions.moveTo(it) } },
+        hasPrevious = previous != null,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+    )
 }
 
 private val quoteStyle @Composable get() = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
@@ -378,13 +370,17 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
     val actionRow: @Composable () -> Unit = { Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            // Narrow phones (Xiaomi, 375 dp) cut "Play from here" short with the default padding:
+            // tighter padding, and the label shrinks a step rather than truncating.
             Button(onClick = { actions.play(); onDismiss() }, modifier = Modifier.weight(1f).height(48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                 // The theme leaves onPrimary at Material's purple in dark mode; deep green reads on the mint.
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     contentColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF0D281E) else Color.White)) {
                 Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.play_from_here), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.play_from_here), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
             }
             RoundAction(if (actions.bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                 stringResource(if (actions.bookmarked) R.string.remove_bookmark else R.string.bookmark), on = actions.bookmarked) {
@@ -635,17 +631,19 @@ internal fun StudySheet(pack: DevPack, actions: AyahActions, onDismiss: () -> Un
                 }
             }
             HorizontalDivider()
-            // Stepper: arrows and the neighbouring ayah numbers, next on the left.
+            // Stepper: arrows and the neighbouring ayah numbers; next on the left in Arabic, on the right in English.
+            val stepRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 val current = pager.currentPage
+                val leftStep = if (stepRtl) 1 else -1
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { go(current + 1) }, enabled = current + 1 < ayahs.size) {
-                        Icon(Icons.Filled.ChevronLeft, stringResource(R.string.next_ayah))
+                    IconButton(onClick = { go(current + leftStep) }, enabled = (current + leftStep) in ayahs.indices) {
+                        Icon(Icons.Filled.ChevronLeft, stringResource(if (stepRtl) R.string.next_ayah else R.string.previous_ayah))
                     }
                     Row(Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), CircleShape).padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(current + 1, current, current - 1).forEach { i ->
+                        listOf(current + leftStep, current, current - leftStep).forEach { i ->
                             val a = ayahs.getOrNull(i)
                             val on = i == current
                             Box(Modifier.widthIn(min = 48.dp).height(32.dp)
@@ -658,8 +656,8 @@ internal fun StudySheet(pack: DevPack, actions: AyahActions, onDismiss: () -> Un
                             }
                         }
                     }
-                    IconButton(onClick = { go(current - 1) }, enabled = current > 0) {
-                        Icon(Icons.Filled.ChevronRight, stringResource(R.string.previous_ayah))
+                    IconButton(onClick = { go(current - leftStep) }, enabled = (current - leftStep) in ayahs.indices) {
+                        Icon(Icons.Filled.ChevronRight, stringResource(if (stepRtl) R.string.previous_ayah else R.string.next_ayah))
                     }
                 }
             }

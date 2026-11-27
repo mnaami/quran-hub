@@ -278,7 +278,8 @@ struct PackRow: View {
         }
         .contentShape(Rectangle())
         .swipeActions {
-            if packs.isInstalled(pack.id) {
+            // Core holds what the app needs to run, so it has no delete.
+            if packs.isInstalled(pack.id) && pack.kind != "core" {
                 Button("Delete", role: .destructive) { packs.delete(pack.id) }
             }
         }
