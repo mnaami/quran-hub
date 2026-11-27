@@ -373,8 +373,7 @@ internal fun MushafPreview(state: AppState) {
                 }
             }
         }
-        Text(stringResource(if (state.riwayah == com.quranhub.app.data.Riwayah.Hafs) R.string.settings_hafs_from_asim else R.string.settings_warsh_from_nafi),
-            fontSize = 13.sp, color = colors.secondary, modifier = Modifier.padding(top = 8.dp))
+        // No caption: the selected row right below already names the riwayah.
     }
 }
 

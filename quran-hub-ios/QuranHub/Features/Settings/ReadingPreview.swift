@@ -400,8 +400,7 @@ struct MushafPreview: View {
             }
             .animation(.easeInOut(duration: 0.25), value: settings.riwayah)
             .animation(.easeInOut(duration: 0.25), value: settings.mode)
-            Text(settings.riwayah == .hafs ? "Hafs from ʿĀṣim" : "Warsh from Nāfiʿ")
-                .font(.footnote).foregroundStyle(.secondary)
+            // No caption: the selected row right below already names the riwayah.
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
