@@ -1,5 +1,6 @@
 package com.quranhub.app.ui.audio
 
+import com.quranhub.app.ui.reader.sheetHeight
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -209,7 +210,7 @@ fun ReciterPickerSheet(riwayah: Riwayah, store: MushafStore?, onDismiss: () -> U
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = colors.background,
         dragHandle = null) {
-        Column(Modifier.fillMaxHeight(0.94f).imePadding()) {
+        Column(Modifier.sheetHeight(0.94f).imePadding()) {
             // Grabber, then the title with Done, as an iOS sheet.
             Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp, 5.dp).clip(CircleShape).background(colors.secondary.copy(alpha = 0.4f)))

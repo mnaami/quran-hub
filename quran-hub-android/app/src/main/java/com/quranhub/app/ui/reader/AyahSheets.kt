@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -441,7 +442,7 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
                 }
             }
         } else {
-            Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f)) {
+            Column(Modifier.fillMaxWidth().sheetHeight(0.94f)) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = remember(actions.ayah, choice.book) { LazyListState() },
                     contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     item(key = "header") { header() }
@@ -560,7 +561,7 @@ internal fun StudySheet(pack: DevPack, actions: AyahActions, onDismiss: () -> Un
     fun go(i: Int) { if (i in ayahs.indices) scope.launch { pager.animateScrollToPage(i) } }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.78f)) {
+        Column(Modifier.fillMaxWidth().sheetHeight(0.78f)) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.ayah_n, actions.ayah.ayah), style = MaterialTheme.typography.titleMedium,
@@ -753,11 +754,24 @@ private fun TafsirGlance(actions: AyahActions, onOpen: () -> Unit) {
 private fun LiftReader(pack: DevPack, actions: AyahActions, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f)) {
+        Column(Modifier.fillMaxWidth().sheetHeight(0.94f)) {
             SheetHeader(pack, actions) { CloseButton(onDismiss) }
             Spacer(Modifier.height(8.dp))
             TafsirPanel(actions.ayah, actions.store, onAyahChange = actions::moveTo,
                 modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
         }
     }
+}
+
+/**
+ * A fixed share of the space below the status bar. fillMaxHeight(fraction) inside a ModalBottomSheet sizes
+ * against constraints that move with the sheet; near full height that fed back and the sheet jumped up and
+ * down by ~140 px, many times a second (seen on the Xiaomi).
+ */
+@Composable
+internal fun Modifier.sheetHeight(fraction: Float): Modifier {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val top = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density)
+    return height(with(density) { ((window - top) * fraction).toDp() })
 }
