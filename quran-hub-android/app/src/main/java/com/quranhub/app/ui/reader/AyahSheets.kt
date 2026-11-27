@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -764,14 +765,17 @@ private fun LiftReader(pack: DevPack, actions: AyahActions, onDismiss: () -> Uni
 }
 
 /**
- * A fixed share of the space below the status bar. fillMaxHeight(fraction) inside a ModalBottomSheet sizes
- * against constraints that move with the sheet; near full height that fed back and the sheet jumped up and
- * down by ~140 px, many times a second (seen on the Xiaomi).
+ * A fixed share of the room a sheet has: the window less the status bar, the navigation bar and the drag
+ * handle. A sheet that reaches the status bar gets extra top padding from Material, which grows it, which
+ * moves it down, which drops the padding again: on the Xiaomi the full tafsir jumped ~140 px up and down
+ * several times a second. fillMaxHeight(fraction) ran into the same loop. Kept clear of the top, it holds still.
  */
 @Composable
 internal fun Modifier.sheetHeight(fraction: Float): Modifier {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
     val top = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density)
-    return height(with(density) { ((window - top) * fraction).toDp() })
+    val bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(density)
+    val handle = with(density) { 64.dp.roundToPx() }
+    return height(with(density) { ((window - top - bottom - handle).coerceAtLeast(0) * fraction).toDp() })
 }
