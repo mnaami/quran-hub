@@ -32,7 +32,7 @@ internal fun RecitePage(state: AppState) {
     val context = LocalContext.current
     val d = remember { ReciteDownloads.get(context) }
     var confirm by remember { mutableStateOf(false) }
-    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+    fun size(bytes: Long) = com.quranhub.app.ui.fileSize(context, bytes)
     val needed = d.files.sumOf { it.bytes }
 
     Group {
@@ -54,6 +54,8 @@ internal fun RecitePage(state: AppState) {
     }
     Footer(stringResource(R.string.hifz_footer))
 
+    // Model and download only matter once Recite and check is on (or something is left to delete).
+    if (d.enabled || d.usedBytes > 0 || d.state != ReciteDownloads.State.NotInstalled) {
     Header(R.string.recite_model)
     Group {
         ChoiceRows(d.tiers.sortedByDescending { it.tier == "full" }.map { t ->
@@ -83,6 +85,7 @@ internal fun RecitePage(state: AppState) {
             NavRow(stringResource(R.string.recite_delete), titleColor = MaterialTheme.colorScheme.error,
                 onClick = { d.delete() }, trailing = {})
         }
+    }
     }
     Header(R.string.sources)
     Footer(stringResource(R.string.recite_credit))

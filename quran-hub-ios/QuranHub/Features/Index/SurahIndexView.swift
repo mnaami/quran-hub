@@ -108,11 +108,11 @@ private struct SurahRow: View {
                     details
                 }
                 Spacer(minLength: 8)
+                // Labelled like the English rows, so it doesn't read as a stray number at the edge.
                 if let page = surah.startPage {
-                    Text(verbatim: Digits.format(page, locale: locale))
-                        .font(.subheadline.monospacedDigit())
+                    Text("Page \(page)")
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel(Text("Page \(page)"))
                 }
             } else {
                 // Other languages: the transliterated name on the left, the Arabic on the right.
@@ -182,10 +182,9 @@ private struct JuzRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(verbatim: Digits.format(juz.startPage, locale: locale))
-                .font(.subheadline.monospacedDigit())
+            Text("Page \(juz.startPage)")
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Page \(juz.startPage)"))
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())

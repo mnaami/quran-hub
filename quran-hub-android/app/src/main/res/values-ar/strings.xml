@@ -359,4 +359,6 @@
     <string name="about_sources_footer">نصوص المصحف وخطوطه، وكتب التفسير، والتلاوات، ومصدر كل منها.</string>
     <string name="about_privacy">الخصوصية</string>
     <string name="about_privacy_text">لا يحتوي Quran Hub على حسابات ولا إعلانات ولا تتبّع. تبقى العلامات وموضع القراءة والإعدادات على هذا الجهاز، ولا تُنزَّل حزم المصاحف والتلاوات إلا عندما تطلبها.</string>
+    <string name="language_follows_phone">حسب لغة الهاتف</string>
+    <string name="open_reader">افتح المصحف</string>
 </resources>

@@ -90,7 +90,7 @@ struct WelcomeDownloadView: View {
                 }
                 Spacer()
                 if size > 0 {
-                    Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+                    Text(FileSize.string(Int64(size)))
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }

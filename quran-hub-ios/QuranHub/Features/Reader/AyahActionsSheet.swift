@@ -214,7 +214,7 @@ struct TafsirDownload: View {
             Button {
                 packs.download(pack.id, priority: true)
             } label: {
-                Text("Download (\(ByteCountFormatter.string(fromByteCount: Int64(pack.size), countStyle: .file)))")
+                Text("Download (\(FileSize.string(Int64(pack.size))))")
             }
             .buttonStyle(.borderedProminent)
         } else if packs.isLoadingManifest {

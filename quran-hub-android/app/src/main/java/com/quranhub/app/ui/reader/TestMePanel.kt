@@ -167,7 +167,7 @@ private fun Note(text: String) {
 @Composable
 private fun ModelOffer(d: ReciteDownloads) {
     val context = LocalContext.current
-    val size = Formatter.formatShortFileSize(context, d.files.sumOf { it.bytes })
+    val size = com.quranhub.app.ui.fileSize(context, d.files.sumOf { it.bytes })
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(12.dp)) {
         when (val s = d.state) {

@@ -233,7 +233,7 @@ internal fun TafsirDownload(book: TafsirBook, packs: PackManager) {
                 }
                 when {
                     info != null -> Button(onClick = { packs.download(info.id, priority = true) }) {
-                        Text(stringResource(R.string.download_size, Formatter.formatShortFileSize(context, info.size.toLong())))
+                        Text(stringResource(R.string.download_size, com.quranhub.app.ui.fileSize(context, info.size.toLong())))
                     }
                     packs.loading -> CircularProgressIndicator(Modifier.size(28.dp))
                     else -> Text(stringResource(R.string.tafsir_needs_internet), style = MaterialTheme.typography.bodySmall,

@@ -213,7 +213,7 @@ private struct ResultRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(verbatim: store?.surahs.first { $0.number == hit.ayah.surah }?.nameArabic ?? "")
+                Text(verbatim: store?.surahs.first { $0.number == hit.ayah.surah }?.displayName(locale) ?? "")
                     .font(.subheadline.weight(.semibold))
                 Text(verbatim: "\(Digits.format(hit.ayah.surah, locale: locale)):\(Digits.format(hit.ayah.ayah, locale: locale))")
                     .font(.subheadline.monospacedDigit())

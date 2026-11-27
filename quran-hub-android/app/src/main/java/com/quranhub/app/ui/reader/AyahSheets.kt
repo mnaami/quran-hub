@@ -1,5 +1,6 @@
 package com.quranhub.app.ui.reader
 
+import androidx.compose.ui.layout.onSizeChanged
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context

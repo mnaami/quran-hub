@@ -98,7 +98,7 @@ import com.quranhub.app.ui.settings.NavRow
 import com.quranhub.app.ui.settings.groupedColors
 
 @Composable
-private fun bytes(size: Long): String = Formatter.formatShortFileSize(LocalContext.current, size)
+private fun bytes(size: Long): String = com.quranhub.app.ui.fileSize(LocalContext.current, size)
 
 /** Where Downloads is: the root, one riwayah's mushaf, the reciter list, or one reciter. */
 private sealed interface DlRoute {
@@ -138,7 +138,7 @@ fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier =
             is DlRoute.Reciter -> stringResource(if (r.fromList) R.string.reciters else R.string.downloads)
             else -> stringResource(R.string.downloads)
         }
-        GroupedNavBar(title, backLabel, back)
+        GroupedNavBar(title, backLabel, onBack = back)
         when (val r = route) {
             DlRoute.Root -> DownloadsRoot(packs, onOpen = { route = it })
             is DlRoute.Mushaf -> MushafPacks(packs, r.riwayah)

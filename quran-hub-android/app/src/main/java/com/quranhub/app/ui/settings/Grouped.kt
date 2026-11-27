@@ -1,5 +1,6 @@
 package com.quranhub.app.ui.settings
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -126,8 +127,13 @@ internal fun Header(text: String) {
 
 /** "‹ Back" on the leading side, the title centred. */
 @Composable
-internal fun GroupedNavBar(title: String, backLabel: String, onBack: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(52.dp)) {
+internal fun GroupedNavBar(title: String, backLabel: String, scrolled: Boolean = false, onBack: () -> Unit) {
+    // Once content scrolls under it, a hairline separates the bar (as an iOS navigation bar does),
+    // so a half-cut section label reads as scrolled content, not as a layout glitch.
+    val line = if (scrolled) groupedColors().separator else Color.Transparent
+    Box(Modifier.fillMaxWidth().height(52.dp).drawBehind {
+        drawLine(line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1f)
+    }) {
         Row(
             Modifier.align(Alignment.CenterStart).clickable(onClick = onBack).padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -445,11 +445,13 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     // The status bar hides with the chrome (swipe from the edge shows it briefly), and comes
     // back when leaving the reader.
     val view = androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(state.readerChrome) {
+    // Search opens over the reader: it needs the status bar back (else a black band sits above its field).
+    val showBars = state.readerChrome || state.showsSearch
+    DisposableEffect(showBars) {
         val window = (view.context as? android.app.Activity)?.window
         val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
         controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (state.readerChrome) controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        if (showBars) controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         else controller?.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars()) }
     }
@@ -704,7 +706,9 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
                     val pageLine = stringResource(R.string.page_juz_line, page.localized(), (juz ?: 1).localized())
                     Text(if (juz != null) pageLine else stringResource(R.string.page_line, page.localized()),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1)
+                        // On a 375 dp phone with four actions "Page 23 · Juz 2" lost its number: shrink a step instead.
+                        maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize))
                 }
             }
             androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {

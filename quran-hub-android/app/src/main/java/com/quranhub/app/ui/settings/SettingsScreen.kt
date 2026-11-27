@@ -83,7 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 
 /** Settings › topics. Null is the root list. */
-private enum class Topic { Mushaf, Appearance, Reading, Recitation, Recite, Numbers, Downloads, About, Sources }
+private enum class Topic { Mushaf, Appearance, Reading, Recitation, Recite, Numbers, Downloads, Language, About, Sources }
 
 /** Settings: a short index of topics, each showing its current value; details are one level down.
  *  Drawn like iOS grouped lists (same look as the iPhone app), not Material lists. */
@@ -116,8 +116,9 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
             val current = topic!!
             BackHandler { topic = null }
             Column(modifier.fillMaxSize().background(colors.background)) {
-                GroupedNavBar(stringResource(current.title), stringResource(R.string.tab_settings)) { topic = null }
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                val scroll = androidx.compose.runtime.key(current) { rememberScrollState() }
+                GroupedNavBar(stringResource(current.title), stringResource(R.string.tab_settings), scrolled = scroll.value > 0) { topic = null }
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                     when (current) {
                         Topic.Mushaf -> MushafPage(state)
                         Topic.Appearance -> AppearancePage(state)
@@ -125,6 +126,7 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
                         Topic.Recitation -> RecitationPage(state)
                         Topic.Recite -> RecitePage(state)
                         Topic.Numbers -> NumbersPage(state)
+                        Topic.Language -> LanguagePage()
                         Topic.About -> AboutPage(onSources = { topic = Topic.Sources })
                         Topic.Downloads, Topic.Sources -> Unit
                     }
@@ -141,6 +143,7 @@ private val Topic.title: Int get() = when (this) {
     Topic.Recitation -> R.string.recitation
     Topic.Recite -> R.string.hifz
     Topic.Numbers -> R.string.numbers
+    Topic.Language -> R.string.language
     Topic.Downloads -> R.string.downloads
     Topic.About -> R.string.about
     Topic.Sources -> R.string.sources
@@ -157,13 +160,15 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
             val paper = stringResource(pageThemeName(state.pageTheme))
             TopicRow(Icons.Outlined.Contrast, Tint.Appearance, R.string.settings_appearance,
                 if (state.theme == ThemeChoice.System) paper else paper + " · " + stringResource(themeName(state.theme))) { onOpen(Topic.Appearance) }
+            // Each value is the choice a person looks for on that page (Apple Settings style), or nothing.
             TopicRow(Icons.Outlined.Article, Tint.Reading, R.string.reading,
-                stringResource(if (state.keepScreenOn) R.string.settings_on else R.string.off)) { onOpen(Topic.Reading) }
-            TopicRow(Icons.Outlined.GraphicEq, Tint.Recitation, R.string.recitation,
-                stringResource(if (state.audioFollowsSwipes) R.string.settings_follows_swipes else R.string.off)) { onOpen(Topic.Recitation) }
+                stringResource(if (state.verticalPages) R.string.page_turning_vertical else R.string.page_turning_sideways)) { onOpen(Topic.Reading) }
+            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            val reciter = remember(state.riwayah) { com.quranhub.app.audio.Reciters.selected(context, state.riwayah) }
+            TopicRow(Icons.Outlined.GraphicEq, Tint.Recitation, R.string.recitation, reciter?.name(locale)) { onOpen(Topic.Recitation) }
             val recite = remember { com.quranhub.app.recite.ReciteDownloads.get(context) }
             TopicRow(Icons.Outlined.Mic, Tint.Recite, R.string.hifz,
-                stringResource(if (recite.enabled) R.string.settings_on else R.string.off)) { onOpen(Topic.Recite) }
+                if (recite.enabled) stringResource(R.string.settings_on) else null) { onOpen(Topic.Recite) }
             TopicRow(Icons.Outlined.Tag, Tint.Numbers, R.string.numbers, when (state.digitStyle) {
                 DigitStyle.Automatic -> stringResource(R.string.digits_automatic)
                 DigitStyle.ArabicIndic -> "١٢٣"
@@ -173,8 +178,11 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
         Spacer(Modifier.height(32.dp))
         Group {
             TopicRow(Icons.Outlined.Download, Tint.Downloads, R.string.downloads, null) { onOpen(Topic.Downloads) }
-            TopicRow(Icons.Outlined.Language, Tint.Language, R.string.language, languageName(context)) { openLanguageSettings(context) }
-            TopicRow(Icons.Outlined.Info, Tint.Sources, R.string.about, appVersion(context).first) { onOpen(Topic.About) }
+            TopicRow(Icons.Outlined.Language, Tint.Language, R.string.language, languageName(context)) {
+                // Android 13+: our own three choices; older phones only have the system language list.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onOpen(Topic.Language) else openLanguageSettings(context)
+            }
+            TopicRow(Icons.Outlined.Info, Tint.Sources, R.string.about, null) { onOpen(Topic.About) }
         }
         Footer(stringResource(R.string.language_footer))
         Spacer(Modifier.height(24.dp))
@@ -424,6 +432,27 @@ private fun NumbersPage(state: AppState) {
         ), state.digitStyle, state::updateDigitStyle)
     }
     Footer(stringResource(R.string.settings_numbers_footer))
+}
+
+/** Automatic, العربية, English: the app's two languages, without the system list's regional duplicates. */
+@Composable
+private fun LanguagePage() {
+    val context = LocalContext.current
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val manager = remember { context.getSystemService(android.app.LocaleManager::class.java) }
+    val current = remember { manager.applicationLocales.takeIf { !it.isEmpty }?.get(0)?.language ?: "" }
+    Spacer(Modifier.height(8.dp))
+    Group {
+        ChoiceRows(listOf(
+            Triple("", stringResource(R.string.digits_automatic), stringResource(R.string.language_follows_phone)),
+            Triple("ar", "العربية", null),
+            Triple("en", "English", null),
+        ), current) { choice ->
+            // The system recreates the activity in the new language.
+            manager.applicationLocales = if (choice.isEmpty()) android.os.LocaleList.getEmptyLocaleList() else android.os.LocaleList.forLanguageTags(choice)
+        }
+    }
+    Footer(stringResource(R.string.language_footer))
 }
 
 private fun riwayahName(r: Riwayah) = if (r == Riwayah.Hafs) R.string.hafs else R.string.warsh

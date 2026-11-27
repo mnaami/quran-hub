@@ -3,6 +3,9 @@ import SwiftUI
 /// Settings: a short index of topics, each showing its current value; details are one level down.
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(\.locale) private var locale
+    /// Bumped when the root shows again, so the reciter value is re-read after the picker.
+    @State private var visits = 0
     /// `-debug.openDownloads 1` (screenshots / UI checks) opens Settings › Downloads;
     /// `-debug.settingsPage <page>` opens another topic.
     @State private var path: [SettingsPage] = {
@@ -14,11 +17,13 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                let _ = visits
                 Section {
                     row(.mushaf, value: Text(settings.riwayah.localizedName))
                     row(.appearance, value: appearanceValue)
-                    row(.reading, value: Text(settings.keepScreenOn ? "On" : "Off"))
-                    row(.recitation, value: Text(settings.audioFollowsSwipes ? "Follows swipes" : "Off"))
+                    // Each value is the choice a person looks for on that page, or nothing.
+                    row(.reading, value: Text(settings.verticalPages ? "Up and down" : "Sideways"))
+                    row(.recitation, value: Recitation.reciter(for: settings.riwayah).map { Text(verbatim: $0.name(locale)) })
                     row(.numbers, value: numbersValue)
                 }
                 Section {
@@ -29,12 +34,13 @@ struct SettingsView: View {
                         TopicLabel(page: .language, value: Text(verbatim: languageName), showsChevron: true)
                     }
                     .foregroundStyle(.primary)
-                    row(.about, value: Text(verbatim: AboutView.version))
+                    row(.about, value: nil)
                 } footer: {
                     Text("Quran Hub is available in Arabic and English.")
                 }
             }
             .navigationTitle("Settings")
+            .onAppear { visits += 1 }
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
                 case .mushaf: MushafSettingsView()
