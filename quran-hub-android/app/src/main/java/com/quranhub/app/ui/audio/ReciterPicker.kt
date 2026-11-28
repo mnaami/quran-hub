@@ -1,6 +1,9 @@
 package com.quranhub.app.ui.audio
 
+import com.quranhub.app.ui.reader.KeepUpwardScroll
 import com.quranhub.app.ui.reader.sheetHeight
+import com.quranhub.app.ui.reader.sheetInsets
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -209,8 +211,8 @@ fun ReciterPickerSheet(riwayah: Riwayah, store: MushafStore?, onDismiss: () -> U
     fun close() = scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = colors.background,
-        dragHandle = null) {
-        Column(Modifier.sheetHeight(0.94f).imePadding()) {
+        dragHandle = null, contentWindowInsets = { sheetInsets() }) {
+        Column(Modifier.nestedScroll(KeepUpwardScroll).sheetHeight(0.98f).imePadding()) {
             // Grabber, then the title with Done, as an iOS sheet.
             Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp, 5.dp).clip(CircleShape).background(colors.secondary.copy(alpha = 0.4f)))

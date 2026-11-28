@@ -23,7 +23,7 @@ struct SettingsView: View {
                     row(.appearance, value: appearanceValue)
                     // Each value is the choice a person looks for on that page, or nothing.
                     row(.reading, value: Text(settings.verticalPages ? "Up and down" : "Sideways"))
-                    row(.recitation, value: Recitation.reciter(for: settings.riwayah).map { Text(verbatim: $0.name(locale)) })
+                    row(.recitation, value: Recitation.reciter(for: settings.riwayah).map { Text(verbatim: $0.title(locale).name) })
                     row(.numbers, value: numbersValue)
                 }
                 Section {

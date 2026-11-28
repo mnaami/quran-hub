@@ -1,6 +1,11 @@
 package com.quranhub.app.ui.reader
 
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.WindowInsets
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -24,12 +29,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -416,6 +420,7 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface,
         modifier = expandOnSwipeUp, // the handle too; the content below watches for itself
+        contentWindowInsets = { sheetInsets() },
     ) {
         if (!expanded) {
             Column(Modifier.fillMaxWidth().then(expandOnSwipeUp).animateContentSize().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -444,7 +449,7 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
                 }
             }
         } else {
-            Column(Modifier.fillMaxWidth().sheetHeight(0.94f)) {
+            Column(Modifier.fillMaxWidth().nestedScroll(KeepUpwardScroll).sheetHeight(0.98f)) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = remember(actions.ayah, choice.book) { LazyListState() },
                     contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     item(key = "header") { header() }
@@ -562,8 +567,9 @@ internal fun StudySheet(pack: DevPack, actions: AyahActions, onDismiss: () -> Un
     }
     fun go(i: Int) { if (i in ayahs.indices) scope.launch { pager.animateScrollToPage(i) } }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().sheetHeight(0.78f)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { sheetInsets() }) {
+        Column(Modifier.fillMaxWidth().nestedScroll(KeepUpwardScroll).sheetHeight(0.82f)) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.ayah_n, actions.ayah.ayah), style = MaterialTheme.typography.titleMedium,
@@ -755,8 +761,9 @@ private fun TafsirGlance(actions: AyahActions, onOpen: () -> Unit) {
 @Composable
 private fun LiftReader(pack: DevPack, actions: AyahActions, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().sheetHeight(0.94f)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { sheetInsets() }) {
+        Column(Modifier.fillMaxWidth().nestedScroll(KeepUpwardScroll).sheetHeight(0.98f)) {
             SheetHeader(pack, actions) { CloseButton(onDismiss) }
             Spacer(Modifier.height(8.dp))
             TafsirPanel(actions.ayah, actions.store, onAyahChange = actions::moveTo,
@@ -766,17 +773,31 @@ private fun LiftReader(pack: DevPack, actions: AyahActions, onDismiss: () -> Uni
 }
 
 /**
- * A fixed share of the room a sheet has: the window less the status bar, the navigation bar and the drag
- * handle. A sheet that reaches the status bar gets extra top padding from Material, which grows it, which
- * moves it down, which drops the padding again: on the Xiaomi the full tafsir jumped ~140 px up and down
- * several times a second. fillMaxHeight(fraction) ran into the same loop. Kept clear of the top, it holds still.
+ * Insets for a tall ModalBottomSheet: the navigation bar only. With Material's default, a fast upward fling
+ * overshot the sheet past the status bar, where the top inset changed its size, which restarted the settle
+ * animation with its velocity, forever (the full tafsir bounced by itself on the Xiaomi).
  */
+@Composable
+internal fun sheetInsets(): WindowInsets = WindowInsets.navigationBars
+
+/**
+ * Keeps what is left of an upward scroll or fling inside the sheet's content, so reaching the end of a long
+ * tafsir doesn't throw the sheet upward. Downward leftovers still reach the sheet: pulling down closes it.
+ */
+internal object KeepUpwardScroll : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+        if (available.y < 0f) Offset(0f, available.y) else Offset.Zero
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
+        if (available.y < 0f) Velocity(0f, available.y) else Velocity.Zero
+}
+
+/** A share of the room a tall sheet has: the window less the status bar, the navigation bar and the drag handle. */
 @Composable
 internal fun Modifier.sheetHeight(fraction: Float): Modifier {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
-    val top = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density)
-    val bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(density)
+    val bars = WindowInsets.statusBars.getTop(density) + WindowInsets.navigationBars.getBottom(density)
     val handle = with(density) { 64.dp.roundToPx() }
-    return height(with(density) { ((window - top - bottom - handle).coerceAtLeast(0) * fraction).toDp() })
+    return height(with(density) { ((window - bars - handle).coerceAtLeast(0) * fraction).toDp() })
 }

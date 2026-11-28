@@ -165,7 +165,7 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
                 stringResource(if (state.verticalPages) R.string.page_turning_vertical else R.string.page_turning_sideways)) { onOpen(Topic.Reading) }
             val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
             val reciter = remember(state.riwayah) { com.quranhub.app.audio.Reciters.selected(context, state.riwayah) }
-            TopicRow(Icons.Outlined.GraphicEq, Tint.Recitation, R.string.recitation, reciter?.name(locale)) { onOpen(Topic.Recitation) }
+            TopicRow(Icons.Outlined.GraphicEq, Tint.Recitation, R.string.recitation, reciter?.title(locale)?.name) { onOpen(Topic.Recitation) }
             val recite = remember { com.quranhub.app.recite.ReciteDownloads.get(context) }
             TopicRow(Icons.Outlined.Mic, Tint.Recite, R.string.hifz,
                 if (recite.enabled) stringResource(R.string.settings_on) else null) { onOpen(Topic.Recite) }
@@ -212,10 +212,11 @@ private fun GroupScope.TopicRow(icon: ImageVector, tint: Color, title: Int, valu
         Box(Modifier.size(29.dp).background(tint, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
         }
-        Text(stringResource(title), fontSize = 17.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
-        if (value != null) {
-            Text(value, fontSize = 17.sp, color = colors.secondary, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
-        }
+        // The title keeps its width; a long value (a reciter's name) is cut instead.
+        Text(stringResource(title), fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 14.dp))
+        Text(value.orEmpty(), fontSize = 17.sp, color = colors.secondary, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(start = 12.dp).weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.secondary.copy(alpha = 0.7f),
             modifier = Modifier.padding(start = 4.dp).size(22.dp))
     }
