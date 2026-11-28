@@ -98,7 +98,7 @@ import com.quranhub.app.ui.settings.NavRow
 import com.quranhub.app.ui.settings.groupedColors
 
 @Composable
-private fun bytes(size: Long): String = Formatter.formatShortFileSize(LocalContext.current, size)
+private fun bytes(size: Long): String = com.quranhub.app.ui.fileSize(LocalContext.current, size)
 
 /** Where Downloads is: the root, one riwayah's mushaf, the reciter list, or one reciter. */
 private sealed interface DlRoute {
@@ -138,7 +138,7 @@ fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier =
             is DlRoute.Reciter -> stringResource(if (r.fromList) R.string.reciters else R.string.downloads)
             else -> stringResource(R.string.downloads)
         }
-        GroupedNavBar(title, backLabel, back)
+        GroupedNavBar(title, backLabel, onBack = back)
         when (val r = route) {
             DlRoute.Root -> DownloadsRoot(packs, onOpen = { route = it })
             is DlRoute.Mushaf -> MushafPacks(packs, r.riwayah)
@@ -240,7 +240,8 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
         ExtraDownloads()
         Header(R.string.storage)
         Group {
-            packs.packs(null).forEach { PackItem(it, packs) }
+            // Core holds what the app needs to run, so it has no delete.
+            packs.packs(null).forEach { PackItem(it, packs, deletable = it.kind != "core") }
             // Recite and check's model lives here too, so it is found when freeing space.
             val recite = remember { com.quranhub.app.recite.ReciteDownloads.get(context) }
             // Deleted from Settings › Recite and check, which confirms nothing else is lost.
@@ -493,7 +494,7 @@ private fun ReciterPage(id: String) {
 
 /** One pack inside a group: title, size / state, and one action showing its state. */
 @Composable
-private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager, title: String? = null, confirmDelete: Boolean = false) {
+private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager, title: String? = null, confirmDelete: Boolean = false, deletable: Boolean = true) {
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val state = packs.state(pack.id)
     val size = bytes(pack.size)
@@ -508,7 +509,7 @@ private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager, title: Strin
     }
     var asking by remember { mutableStateOf(false) }
     val name = title ?: if (arabic) pack.titleAr else pack.title
-    NavRow(name, sub, trailing = { PackAction(pack, packs, state, onDelete = if (confirmDelete) ({ asking = true }) else null) })
+    NavRow(name, sub, trailing = { PackAction(pack, packs, state, onDelete = if (confirmDelete) ({ asking = true }) else null, deletable = deletable) })
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
         title = { Text(stringResource(R.string.delete_pack_title, name)) },
@@ -530,7 +531,7 @@ private fun ExtraDownloads() = Unit
 private fun extraDownloadBytes(context: android.content.Context): Long = 0L
 
 @Composable
-private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.State, onDelete: (() -> Unit)? = null) {
+private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.State, onDelete: (() -> Unit)? = null, deletable: Boolean = true) {
     when (state) {
         PackManager.State.NotInstalled, is PackManager.State.Failed -> IconButton(onClick = { packs.download(pack.id) }) {
             Icon(if (state is PackManager.State.Failed) Icons.Outlined.Refresh else Icons.Outlined.Download,
@@ -550,7 +551,7 @@ private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.St
             }
         }
         is PackManager.State.Installed -> Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onDelete?.invoke() ?: packs.delete(pack.id) }) {
+            if (deletable) IconButton(onClick = { onDelete?.invoke() ?: packs.delete(pack.id) }) {
                 Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = groupedColors().secondary)
             }
             Icon(Icons.Filled.CheckCircle, stringResource(R.string.downloaded), tint = Color(0xFF2E9E5B))

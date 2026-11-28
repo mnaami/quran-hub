@@ -161,7 +161,8 @@ private struct SheetHeader: View {
     }
 }
 
-/// Next ayah on the left, previous on the right, in every UI language: the mushaf reads right to left.
+/// Previous / next ayah in the UI's reading direction: next is on the left in Arabic (as the mushaf turns)
+/// and on the right in English, like every other forward control there.
 private struct AyahNavBar: View {
     let model: AyahModel
     let entry: TafsirEntry?
@@ -170,19 +171,18 @@ private struct AyahNavBar: View {
         let next = tafsirNext(store: model.store, entry: entry, ayah: model.ayah, direction: 1)
         let previous = tafsirNext(store: model.store, entry: entry, ayah: model.ayah, direction: -1)
         HStack {
-            Button { step(next) } label: { Label("Next ayah", systemImage: "chevron.left") }
-                .disabled(next == nil)
+            Button { step(previous) } label: { Label("Previous ayah", systemImage: "chevron.backward") }
+                .disabled(previous == nil)
             Spacer()
-            Button { step(previous) } label: {
-                HStack(spacing: 4) { Text("Previous ayah"); Image(systemName: "chevron.right") }
+            Button { step(next) } label: {
+                HStack(spacing: 4) { Text("Next ayah"); Image(systemName: "chevron.forward") }
             }
-            .disabled(previous == nil)
+            .disabled(next == nil)
         }
         .font(.subheadline.weight(.medium))
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.bar)
-        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func step(_ target: AyahRef?) {
@@ -302,7 +302,8 @@ struct AyahCardSheet: View {
                             }
                         }
                     } else {
-                        TafsirDownload(book: book).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        // Short state: just the action, so it stays above the home indicator.
+                        TafsirDownload(book: book, compact: !expanded).frame(maxWidth: .infinity).padding(.vertical, expanded ? 12 : 4)
                     }
                 }
             }
@@ -486,10 +487,11 @@ struct StudySheet: View {
     private var stepper: some View {
         let current = position ?? 0
         return HStack(spacing: 6) {
-            Button { go(current + 1) } label: { Image(systemName: "chevron.left") }
-                .disabled(current + 1 >= ayahs.count).accessibilityLabel(Text("Next ayah"))
+            // Natural direction: in Arabic the HStack mirrors, so next sits on the left.
+            Button { go(current - 1) } label: { Image(systemName: "chevron.backward") }
+                .disabled(current <= 0).accessibilityLabel(Text("Previous ayah"))
             HStack(spacing: 4) {
-                ForEach([current + 1, current, current - 1], id: \.self) { index in
+                ForEach([current - 1, current, current + 1], id: \.self) { index in
                     let isOn = index == current
                     Button { go(index) } label: {
                         Text(verbatim: ayahs.indices.contains(index) ? Digits.format(ayahs[index].ayah, locale: locale) : "")
@@ -504,12 +506,11 @@ struct StudySheet: View {
             }
             .padding(3)
             .background(Color(.tertiarySystemFill), in: Capsule())
-            Button { go(current - 1) } label: { Image(systemName: "chevron.right") }
-                .disabled(current <= 0).accessibilityLabel(Text("Previous ayah"))
+            Button { go(current + 1) } label: { Image(systemName: "chevron.forward") }
+                .disabled(current + 1 >= ayahs.count).accessibilityLabel(Text("Next ayah"))
         }
         .font(.body.weight(.semibold))
         .padding(.vertical, 10)
-        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func go(_ index: Int) {

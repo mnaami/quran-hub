@@ -131,7 +131,7 @@ struct DownloadsView: View {
     }
 
     private func byteString(_ bytes: Int) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        FileSize.string(Int64(bytes))
     }
 }
 
@@ -198,7 +198,7 @@ struct MushafPacksView: View {
     }
 
     private func byteString(_ bytes: Int) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        FileSize.string(Int64(bytes))
     }
 }
 
@@ -250,7 +250,7 @@ struct ReciterRow: View {
             if let job = downloads.job(reciter, surah: nil) {
                 Text("Downloading · \(Int(job.fraction * 100))%").font(.caption).foregroundStyle(.secondary).monospacedDigit()
             } else if bytes > 0 {
-                Text(verbatim: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                Text(verbatim: FileSize.string(bytes))
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
@@ -278,7 +278,8 @@ struct PackRow: View {
         }
         .contentShape(Rectangle())
         .swipeActions {
-            if packs.isInstalled(pack.id) {
+            // Core holds what the app needs to run, so it has no delete.
+            if packs.isInstalled(pack.id) && pack.kind != "core" {
                 Button("Delete", role: .destructive) { packs.delete(pack.id) }
             }
         }
@@ -289,7 +290,7 @@ struct PackRow: View {
     }
 
     private func subtitle(_ state: PackManager.State) -> LocalizedStringKey {
-        let size = ByteCountFormatter.string(fromByteCount: Int64(pack.size), countStyle: .file)
+        let size = FileSize.string(Int64(pack.size))
         switch state {
         case .notInstalled: return "\(size)"
         case .queued: return "Waiting…"

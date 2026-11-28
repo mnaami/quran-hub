@@ -502,5 +502,5 @@ struct ReciterDownloadsView: View {
 
 /// File size for display ("12.3 MB").
 private func audioBytes(_ bytes: Int64) -> String {
-    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    FileSize.string(bytes)
 }

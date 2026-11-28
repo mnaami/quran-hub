@@ -40,7 +40,7 @@ internal fun HifzModelDownloads() {
     val context = LocalContext.current
     val d = remember { ReciteDownloads.get(context) }
     var asking by remember { mutableStateOf(false) }
-    fun size(b: Long) = Formatter.formatShortFileSize(context, b)
+    fun size(b: Long) = com.quranhub.app.ui.fileSize(context, b)
     val needed = d.files.sumOf { it.bytes }
     val tier = stringResource(if (d.tierName == "full") R.string.recite_tier_full else R.string.recite_tier_lite)
     val title = stringResource(R.string.hifz_model_title, tier)

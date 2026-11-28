@@ -124,22 +124,13 @@ fun TafsirPanel(ayah: AyahRef, store: MushafStore?, onAyahChange: (AyahRef) -> U
             if (entry != null) EntryText(book, entry) else TafsirDownload(book, packs)
         }
         HorizontalDivider()
-        // The mushaf reads right to left in every UI language: next is always on the left.
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { next(1)?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onAyahChange(it) } },
-                    enabled = next(1) != null) {
-                    Icon(Icons.Filled.ChevronLeft, null)
-                    Text(stringResource(R.string.next_ayah))
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { next(-1)?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onAyahChange(it) } },
-                    enabled = next(-1) != null) {
-                    Text(stringResource(R.string.previous_ayah))
-                    Icon(Icons.Filled.ChevronRight, null)
-                }
-            }
-        }
+        AyahStepButtons(
+            onNext = { next(1)?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onAyahChange(it) } },
+            hasNext = next(1) != null,
+            onPrevious = { next(-1)?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onAyahChange(it) } },
+            hasPrevious = next(-1) != null,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
     }
 }
 
@@ -242,12 +233,33 @@ internal fun TafsirDownload(book: TafsirBook, packs: PackManager) {
                 }
                 when {
                     info != null -> Button(onClick = { packs.download(info.id, priority = true) }) {
-                        Text(stringResource(R.string.download_size, Formatter.formatShortFileSize(context, info.size.toLong())))
+                        Text(stringResource(R.string.download_size, com.quranhub.app.ui.fileSize(context, info.size.toLong())))
                     }
                     packs.loading -> CircularProgressIndicator(Modifier.size(28.dp))
                     else -> Text(stringResource(R.string.tafsir_needs_internet), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
+            }
+        }
+    }
+}
+
+/** Previous / next ayah, in the UI's reading direction: in Arabic next is on the left (as the mushaf turns),
+ *  in English next is on the right, like every other forward control there. */
+@Composable
+internal fun AyahStepButtons(onNext: () -> Unit, hasNext: Boolean, onPrevious: () -> Unit, hasPrevious: Boolean,
+                             modifier: Modifier = Modifier) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (rtl) {
+                TextButton(onClick = onNext, enabled = hasNext) { Icon(Icons.Filled.ChevronLeft, null); Text(stringResource(R.string.next_ayah)) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onPrevious, enabled = hasPrevious) { Text(stringResource(R.string.previous_ayah)); Icon(Icons.Filled.ChevronRight, null) }
+            } else {
+                TextButton(onClick = onPrevious, enabled = hasPrevious) { Icon(Icons.Filled.ChevronLeft, null); Text(stringResource(R.string.previous_ayah)) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onNext, enabled = hasNext) { Text(stringResource(R.string.next_ayah)); Icon(Icons.Filled.ChevronRight, null) }
             }
         }
     }

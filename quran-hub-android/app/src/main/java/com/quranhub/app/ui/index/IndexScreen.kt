@@ -206,8 +206,9 @@ private fun SurahRow(surah: SurahInfo, namesFont: FontFamily?, colors: IndexColo
                     SurahCalligraphy(surah, namesFont)
                     Text("$place · $ayat", style = MaterialTheme.typography.bodySmall, color = colors.secondary)
                 }
+                // Labelled like the English rows ("صفحة ٥٠"), so it doesn't read as a stray number at the edge.
                 surah.startPage?.let {
-                    Text(it.localized(), style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
+                    Text(stringResource(R.string.page_n, it), style = MaterialTheme.typography.bodySmall, color = colors.secondary)
                 }
             } else {
                 // Other languages: the transliterated name on the left, the Arabic on the right.
@@ -256,7 +257,7 @@ private fun JuzRow(juz: JuzInfo, surah: SurahInfo?, colors: IndexColors, onClick
                         style = MaterialTheme.typography.bodySmall, color = colors.secondary)
                 }
             }
-            Text(juz.startPage.localized(), style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
+            Text(stringResource(R.string.page_n, juz.startPage), style = MaterialTheme.typography.bodySmall, color = colors.secondary)
         }
         Separator(colors)
     }

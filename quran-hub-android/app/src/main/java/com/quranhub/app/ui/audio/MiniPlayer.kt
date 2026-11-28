@@ -1,5 +1,9 @@
 package com.quranhub.app.ui.audio
 
+import com.quranhub.app.ui.reader.sheetMaxHeight
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.foundation.layout.Box
@@ -228,8 +232,11 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
     var showsPicker by remember { mutableStateOf(false) }
     if (showsPicker) ReciterPickerSheet(riwayah, store, onDismiss = { showsPicker = false })
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
+    // Landscape: the half-height stop would show only the reciter.
+    val short = LocalConfiguration.current.screenHeightDp < 480
+    ModalBottomSheet(onDismissRequest = onDismiss, contentWindowInsets = { com.quranhub.app.ui.reader.sheetInsets() },
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = short)) {
+        Column(Modifier.sheetMaxHeight().nestedScroll(com.quranhub.app.ui.reader.KeepUpwardScroll).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recitation), style = MaterialTheme.typography.titleLarge)
 
@@ -331,9 +338,30 @@ private fun <T> Chips(values: List<T>, selected: T, label: (T) -> String, onSele
     }
 }
 
+/** Scrolls sideways, and fades the edge that has more chips past it, so a cut chip reads as "scroll for more". */
 @Composable
-private fun Modifier.horizontalScrollCompat(): Modifier =
-    this.then(Modifier.horizontalScroll(rememberScrollState()))
+private fun Modifier.horizontalScrollCompat(): Modifier {
+    val scroll = rememberScrollState()
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    return this
+        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fade = 32.dp.toPx()
+            fun edge(visible: Boolean, atStart: Boolean) {
+                if (!visible) return
+                val left = atStart != rtl // the reading start is on the right in Arabic
+                val x0 = if (left) 0f else size.width - fade
+                val colors = if (left) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
+                drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(colors, startX = x0, endX = x0 + fade),
+                    topLeft = androidx.compose.ui.geometry.Offset(x0, 0f), size = androidx.compose.ui.geometry.Size(fade, size.height),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
+            edge(scroll.canScrollBackward, atStart = true)
+            edge(scroll.canScrollForward, atStart = false)
+        }
+        .horizontalScroll(scroll)
+}
 
 private const val SPEED_MIN = 0.5f
 private const val SPEED_MAX = 2f
@@ -357,7 +385,7 @@ fun speedLabel(speed: Float, locale: java.util.Locale): String =
  * Arabic, repeating while held, disabled at the limits), a detent with a haptic at 1× and a reset.
  */
 @Composable
-private fun SpeedControl(speed: Float, onChange: (Float) -> Unit) {
+internal fun SpeedControl(speed: Float, onChange: (Float) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by androidx.compose.runtime.rememberUpdatedState(speed)

@@ -53,10 +53,16 @@ fun BookmarksScreen(state: AppState, pack: DevPack, bookmarksVersion: Int, modif
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
-                Icon(Icons.Outlined.BookmarkBorder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Outlined.BookmarkBorder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(48.dp))
                 Text(stringResource(R.string.bookmarks_empty_title), style = MaterialTheme.typography.titleMedium)
+                // Balanced lines: no lone last word.
                 Text(stringResource(R.string.bookmarks_empty_body), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.FilledTonalButton(onClick = { state.tab = com.quranhub.app.Tab.Read }) {
+                    Text(stringResource(R.string.open_reader))
+                }
             }
             return
         }

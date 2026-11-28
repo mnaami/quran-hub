@@ -1,5 +1,11 @@
 package com.quranhub.app.ui.reader
 
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.WindowInsets
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -23,10 +29,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -281,28 +288,20 @@ private fun CloseButton(onClick: () -> Unit) {
     }
 }
 
-/** Next ayah on the left, previous on the right, in every UI language: the mushaf reads right to left. */
+/** Previous / next ayah under the tafsir, in the UI's reading direction. */
 @Composable
 private fun AyahNavBar(actions: AyahActions, entry: TafsirEntry?) {
     val haptics = LocalHapticFeedback.current
     val next = tafsirNext(actions.store, entry, actions.ayah, 1)
     val previous = tafsirNext(actions.store, entry, actions.ayah, -1)
     HorizontalDivider()
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { next?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); actions.moveTo(it) } },
-                enabled = next != null) {
-                Icon(Icons.Filled.ChevronLeft, null)
-                Text(stringResource(R.string.next_ayah))
-            }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { previous?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); actions.moveTo(it) } },
-                enabled = previous != null) {
-                Text(stringResource(R.string.previous_ayah))
-                Icon(Icons.Filled.ChevronRight, null)
-            }
-        }
-    }
+    AyahStepButtons(
+        onNext = { next?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); actions.moveTo(it) } },
+        hasNext = next != null,
+        onPrevious = { previous?.let { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); actions.moveTo(it) } },
+        hasPrevious = previous != null,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+    )
 }
 
 private val quoteStyle @Composable get() = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
@@ -367,7 +366,9 @@ private fun DownloadBox(book: TafsirBook, height: Dp) {
 @Composable
 internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: Boolean, onDismiss: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    var expanded by remember { mutableStateOf(startOnTafsir && actions.offersTafsir) }
+    // Landscape: too short for the peek, so the sheet opens full; the tafsir link opens at the tafsir itself.
+    val short = LocalConfiguration.current.screenHeightDp < 480
+    var expanded by remember { mutableStateOf((startOnTafsir || short) && actions.offersTafsir) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val choice = rememberTafsirChoice()
@@ -378,13 +379,17 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
     val actionRow: @Composable () -> Unit = { Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            // Narrow phones (Xiaomi, 375 dp) cut "Play from here" short with the default padding:
+            // tighter padding, and the label shrinks a step rather than truncating.
             Button(onClick = { actions.play(); onDismiss() }, modifier = Modifier.weight(1f).height(48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                 // The theme leaves onPrimary at Material's purple in dark mode; deep green reads on the mint.
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     contentColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF0D281E) else Color.White)) {
                 Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.play_from_here), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.play_from_here), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
             }
             RoundAction(if (actions.bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                 stringResource(if (actions.bookmarked) R.string.remove_bookmark else R.string.bookmark), on = actions.bookmarked) {
@@ -417,6 +422,7 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface,
         modifier = expandOnSwipeUp, // the handle too; the content below watches for itself
+        contentWindowInsets = { sheetInsets() },
     ) {
         if (!expanded) {
             Column(Modifier.fillMaxWidth().then(expandOnSwipeUp).animateContentSize().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -445,8 +451,8 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
                 }
             }
         } else {
-            Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f)) {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = remember(actions.ayah, choice.book) { LazyListState() },
+            Column(Modifier.fillMaxWidth().nestedScroll(KeepUpwardScroll).sheetHeight(0.98f)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = remember(actions.ayah, choice.book) { LazyListState(if (short && startOnTafsir) 3 else 0) },
                     contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     item(key = "header") { header() }
                     item(key = "ayah") { AyahVerse(pack, actions, fontSize = 24, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
@@ -563,8 +569,9 @@ internal fun StudySheet(pack: DevPack, actions: AyahActions, onDismiss: () -> Un
     }
     fun go(i: Int) { if (i in ayahs.indices) scope.launch { pager.animateScrollToPage(i) } }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.78f)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { sheetInsets() }) {
+        Column(Modifier.fillMaxWidth().nestedScroll(KeepUpwardScroll).sheetHeight(0.82f)) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.ayah_n, actions.ayah.ayah), style = MaterialTheme.typography.titleMedium,
@@ -635,17 +642,19 @@ internal fun StudySheet(pack: DevPack, actions: AyahActions, onDismiss: () -> Un
                 }
             }
             HorizontalDivider()
-            // Stepper: arrows and the neighbouring ayah numbers, next on the left.
+            // Stepper: arrows and the neighbouring ayah numbers; next on the left in Arabic, on the right in English.
+            val stepRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 val current = pager.currentPage
+                val leftStep = if (stepRtl) 1 else -1
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { go(current + 1) }, enabled = current + 1 < ayahs.size) {
-                        Icon(Icons.Filled.ChevronLeft, stringResource(R.string.next_ayah))
+                    IconButton(onClick = { go(current + leftStep) }, enabled = (current + leftStep) in ayahs.indices) {
+                        Icon(Icons.Filled.ChevronLeft, stringResource(if (stepRtl) R.string.next_ayah else R.string.previous_ayah))
                     }
                     Row(Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), CircleShape).padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(current + 1, current, current - 1).forEach { i ->
+                        listOf(current + leftStep, current, current - leftStep).forEach { i ->
                             val a = ayahs.getOrNull(i)
                             val on = i == current
                             Box(Modifier.widthIn(min = 48.dp).height(32.dp)
@@ -658,8 +667,8 @@ internal fun StudySheet(pack: DevPack, actions: AyahActions, onDismiss: () -> Un
                             }
                         }
                     }
-                    IconButton(onClick = { go(current - 1) }, enabled = current > 0) {
-                        Icon(Icons.Filled.ChevronRight, stringResource(R.string.previous_ayah))
+                    IconButton(onClick = { go(current - leftStep) }, enabled = (current - leftStep) in ayahs.indices) {
+                        Icon(Icons.Filled.ChevronRight, stringResource(if (stepRtl) R.string.previous_ayah else R.string.next_ayah))
                     }
                 }
             }
@@ -754,12 +763,50 @@ private fun TafsirGlance(actions: AyahActions, onOpen: () -> Unit) {
 @Composable
 private fun LiftReader(pack: DevPack, actions: AyahActions, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { sheetInsets() }) {
+        Column(Modifier.fillMaxWidth().nestedScroll(KeepUpwardScroll).sheetHeight(0.98f)) {
             SheetHeader(pack, actions) { CloseButton(onDismiss) }
             Spacer(Modifier.height(8.dp))
             TafsirPanel(actions.ayah, actions.store, onAyahChange = actions::moveTo,
                 modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
         }
     }
+}
+
+/**
+ * Insets for a tall ModalBottomSheet: the navigation bar only. With Material's default, a fast upward fling
+ * overshot the sheet past the status bar, where the top inset changed its size, which restarted the settle
+ * animation with its velocity, forever (the full tafsir bounced by itself on the Xiaomi).
+ */
+@Composable
+internal fun sheetInsets(): WindowInsets = WindowInsets.navigationBars
+
+/**
+ * Keeps what is left of an upward scroll or fling inside the sheet's content, so reaching the end of a long
+ * tafsir doesn't throw the sheet upward. Downward leftovers still reach the sheet: pulling down closes it.
+ */
+internal object KeepUpwardScroll : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+        if (available.y < 0f) Offset(0f, available.y) else Offset.Zero
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
+        if (available.y < 0f) Velocity(0f, available.y) else Velocity.Zero
+}
+
+/** As tall as its content, up to the room below the status bar. */
+@Composable
+internal fun Modifier.sheetMaxHeight(): Modifier = heightIn(max = sheetRoom())
+
+/** A share of the room a tall sheet has: the window less the status bar, the navigation bar and the drag handle. */
+@Composable
+internal fun Modifier.sheetHeight(fraction: Float): Modifier = height(sheetRoom() * fraction)
+
+@Composable
+private fun sheetRoom(): Dp {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val bars = WindowInsets.statusBars.getTop(density) + WindowInsets.navigationBars.getBottom(density)
+    val handle = with(density) { 64.dp.roundToPx() }
+    return with(density) { (window - bars - handle).coerceAtLeast(0).toDp() }
 }

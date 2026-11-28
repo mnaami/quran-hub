@@ -29,13 +29,21 @@ struct SurahQuickIndex: View {
     @State private var previewPage: Int?
     /// The last tapped row, to recognise a double tap.
     @State private var lastTap: (surah: Int, time: TimeInterval)?
+    /// Surahs | Juz; the last choice is remembered (as on Android).
+    @AppStorage("quickIndexJuz") private var juzMode = false
+    @State private var chosenJuz: Int?
+    @State private var lastJuzTap: (juz: Int, time: TimeInterval)?
 
     var body: some View {
         let store = Mushaf.store(for: riwayah)
         let surahs = store?.surahs ?? []
         let followed = followPage.flatMap { store?.surah(forPage: $0)?.number }
         let selected = chosen ?? followed ?? currentSurah
-        let startPage = pickedPage ?? (chosen == nil ? followPage : nil)
+        let juzs = store?.juz ?? []
+        let selectedJuz = chosenJuz ?? followPage.flatMap { store?.juz(forPage: $0) }
+            ?? store?.page(of: AyahRef(surah: currentSurah, ayah: 1)).flatMap { store?.juz(forPage: $0) } ?? 1
+        let startPage = pickedPage ?? (juzMode && chosenJuz != nil ? juzs.first { $0.number == chosenJuz }?.startPage : nil)
+            ?? (chosen == nil ? followPage : nil)
             ?? surahs.first { $0.number == selected }?.startPage
             ?? store?.page(of: AyahRef(surah: selected, ayah: 1))
 
@@ -45,6 +53,19 @@ struct SurahQuickIndex: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onDismiss)
             HStack(alignment: .top, spacing: 10) {
+                VStack(spacing: 8) {
+                if !juzs.isEmpty {
+                    Picker("", selection: $juzMode) {
+                        Text("Surahs").tag(false)
+                        Text("Juz").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .onChange(of: juzMode) { onTouch(); pickedPage = nil }
+                }
+                if juzMode && !juzs.isEmpty {
+                    juzList(juzs, selected: selectedJuz, store: store)
+                } else {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 2) {
@@ -65,6 +86,8 @@ struct SurahQuickIndex: View {
                         withAnimation(glides ? .snappy(duration: 0.25) : nil) { proxy.scrollTo(surah, anchor: .center) }
                     }
                     .modifier(TouchOnScroll(onTouch: onTouch))
+                }
+                }
                 }
                 VStack(spacing: 8) {
                     if let shown = previewPage ?? startPage {
@@ -102,6 +125,65 @@ struct SurahQuickIndex: View {
             .padding(.horizontal, 12)
             .padding(.top, 64)
         }
+    }
+
+    /// The 30 juz: number, opening words, where it starts, start page. One tap previews, two open.
+    private func juzList(_ juzs: [JuzInfo], selected: Int, store: MushafStore?) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(juzs) { juz in
+                        juzRow(juz, selected: juz.number == selected, store: store).id(juz.number)
+                    }
+                }
+            }
+            .onAppear { proxy.scrollTo(selected, anchor: .center) }
+            .onChange(of: followPage) { _, page in
+                guard let page else { return }
+                pickedPage = page
+                guard let juz = store?.juz(forPage: page), juz != selected else { return }
+                chosenJuz = juz
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { proxy.scrollTo(juz, anchor: .center) }
+            }
+            .modifier(TouchOnScroll(onTouch: onTouch))
+        }
+    }
+
+    private func juzRow(_ juz: JuzInfo, selected: Bool, store: MushafStore?) -> some View {
+        let opening = (store?.ayahWords(juz.start) ?? [])
+            .map { $0.replacingOccurrences(of: "۞", with: "").trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.prefix(3).joined(separator: " ")
+        let name = store?.surahs.first { $0.number == juz.start.surah }?.displayName(locale) ?? ""
+        return Button {
+            onTouch()
+            let now = ProcessInfo.processInfo.systemUptime
+            let isDouble = lastJuzTap.map { $0.juz == juz.number && now - $0.time < 0.35 } ?? false
+            lastJuzTap = (juz.number, now)
+            chosenJuz = juz.number
+            pickedPage = nil
+            if isDouble { onOpen(juz.startPage) }
+        } label: {
+            HStack(spacing: 8) {
+                Text(juz.number, format: .number).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel)).frame(width: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    if opening.isEmpty {
+                        Text("Juz \(juz.number)").font(.subheadline)
+                    } else {
+                        Text(verbatim: opening).font(.system(size: 17)).lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .environment(\.layoutDirection, .rightToLeft)
+                    }
+                    Text(verbatim: "\(name) \(Digits.format(juz.start.surah, locale: locale)):\(Digits.format(juz.start.ayah, locale: locale))")
+                        .font(.caption2).foregroundStyle(Color(uiColor: .secondaryLabel)).lineLimit(1)
+                }
+                Text(juz.startPage, format: .number).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(selected ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func row(_ surah: SurahInfo, selected: Bool, store: MushafStore?) -> some View {

@@ -239,7 +239,7 @@ private fun ResultRow(hit: SearchHit, query: String, store: MushafStore?, onClic
     }
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(store?.surahs?.firstOrNull { it.number == hit.ayah.surah }?.nameArabic.orEmpty(),
+            Text(store?.surahs?.firstOrNull { it.number == hit.ayah.surah }?.displayName().orEmpty(),
                 style = MaterialTheme.typography.titleSmall)
             Text(" ${hit.ayah.surah.localized()}:${hit.ayah.ayah.localized()}", style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

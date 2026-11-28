@@ -2,6 +2,8 @@
 
 package com.quranhub.app.ui.reader
 
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
@@ -445,11 +447,13 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     // The status bar hides with the chrome (swipe from the edge shows it briefly), and comes
     // back when leaving the reader.
     val view = androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(state.readerChrome) {
+    // Search opens over the reader: it needs the status bar back (else a black band sits above its field).
+    val showBars = state.readerChrome || state.showsSearch
+    DisposableEffect(showBars) {
         val window = (view.context as? android.app.Activity)?.window
         val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
         controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (state.readerChrome) controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        if (showBars) controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         else controller?.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars()) }
     }
@@ -496,7 +500,14 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 // Pinch zooms this page; it zooms back out once another page is shown.
                 val zoom = remember { ZoomState() }
                 LaunchedEffect(pagerState.settledPage) { if (pagerState.settledPage != index) zoom.reset() }
-                LandscapeFit(Modifier.fillMaxSize().padding(bottom = if (reciting) 72.dp else 0.dp)) {
+                // The bars sit above the gesture area, so the page (and its number) must clear both.
+                val gestureArea = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+                val barRoom = when {
+                    TestMe.running -> 96.dp + gestureArea
+                    reciting -> 68.dp + gestureArea
+                    else -> 0.dp
+                }
+                LandscapeFit(Modifier.fillMaxSize().padding(bottom = barRoom)) {
                     Box(Modifier.fillMaxSize().pinchZoom(zoom, panVertically = true).zoomed(zoom)) {
                         MushafPage(
                             page = page, riwayah = riwayah, pack = pack, highlight = highlight,
@@ -533,6 +544,15 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             )
         }
 
+        // Paper behind the top bar: no slices of the first lines above, beside or under it.
+        val barBottom = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding() + 74.dp
+        AnimatedVisibility(
+            visible = state.readerChrome && !state.autoScrolling, enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Box(Modifier.fillMaxWidth().height(barBottom).background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(0f to paper, 0.9f to paper, 1f to paper.copy(alpha = 0f))))
+        }
         AnimatedVisibility(
             visible = state.readerChrome && !state.autoScrolling,
             enter = ChromeMotion.enter(fromTop = true),
@@ -704,7 +724,9 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
                     val pageLine = stringResource(R.string.page_juz_line, page.localized(), (juz ?: 1).localized())
                     Text(if (juz != null) pageLine else stringResource(R.string.page_line, page.localized()),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1)
+                        // On a 375 dp phone with four actions "Page 23 · Juz 2" lost its number: shrink a step instead.
+                        maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize))
                 }
             }
             androidx.compose.material3.IconButton(onClick = onPlay, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
