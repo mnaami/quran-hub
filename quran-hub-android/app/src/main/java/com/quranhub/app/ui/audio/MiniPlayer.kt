@@ -1,5 +1,7 @@
 package com.quranhub.app.ui.audio
 
+import com.quranhub.app.ui.reader.sheetMaxHeight
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.Add
@@ -230,8 +232,11 @@ fun RecitationOptionsSheet(store: MushafStore?, onDismiss: () -> Unit) {
     var showsPicker by remember { mutableStateOf(false) }
     if (showsPicker) ReciterPickerSheet(riwayah, store, onDismiss = { showsPicker = false })
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
+    // Landscape: the half-height stop would show only the reciter.
+    val short = LocalConfiguration.current.screenHeightDp < 480
+    ModalBottomSheet(onDismissRequest = onDismiss, contentWindowInsets = { com.quranhub.app.ui.reader.sheetInsets() },
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = short)) {
+        Column(Modifier.sheetMaxHeight().nestedScroll(com.quranhub.app.ui.reader.KeepUpwardScroll).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recitation), style = MaterialTheme.typography.titleLarge)
 
@@ -380,7 +385,7 @@ fun speedLabel(speed: Float, locale: java.util.Locale): String =
  * Arabic, repeating while held, disabled at the limits), a detent with a haptic at 1× and a reset.
  */
 @Composable
-private fun SpeedControl(speed: Float, onChange: (Float) -> Unit) {
+internal fun SpeedControl(speed: Float, onChange: (Float) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by androidx.compose.runtime.rememberUpdatedState(speed)

@@ -444,6 +444,7 @@ private struct ReaderTopBar: View {
     let riwayah: Riwayah
     let onAutoScroll: () -> Void
     let onSurahTap: () -> Void
+    @Environment(\.pageStyle) private var pageStyle
     @Environment(Router.self) private var router
     @State private var player = RecitationPlayer.shared
     @Environment(\.locale) private var locale
@@ -469,9 +470,9 @@ private struct ReaderTopBar: View {
                 if let surah, !locale.isArabicUI {
                     Text(verbatim: surah.nameSimple).font(.subheadline.weight(.semibold)).lineLimit(1)
                 }
-                if let juz = store?.juz(forPage: page) {
-                    Text("Juz \(juz)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
+                // Same line as on Android: "Page 23 · Juz 2".
+                (Text("Page \(page)") + (store?.juz(forPage: page).map { Text(verbatim: " · ") + Text("Juz \($0)") } ?? Text(verbatim: "")))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(minWidth: 64, alignment: .leading)
             Group {
@@ -509,6 +510,14 @@ private struct ReaderTopBar: View {
         .frame(maxWidth: 640)
         .padding(.horizontal, 16)
         .padding(.top, 4)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        // Paper behind the bar: no slices of the first lines through, above or under it.
+        .background {
+            LinearGradient(stops: [.init(color: pageStyle.background, location: 0), .init(color: pageStyle.background, location: 0.92),
+                                   .init(color: pageStyle.background.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .top)
+        }
     }
 }
 

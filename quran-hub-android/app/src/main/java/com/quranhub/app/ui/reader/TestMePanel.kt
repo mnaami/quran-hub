@@ -1,5 +1,7 @@
 package com.quranhub.app.ui.reader
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.verticalScroll
 import android.text.format.Formatter
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -94,8 +96,10 @@ internal fun PracticeSheet(
     var wholeSurah by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { sheetInsets() }) {
+        // Scrolls in landscape, where Start would be cut off.
+        Column(Modifier.fillMaxWidth().sheetMaxHeight().nestedScroll(KeepUpwardScroll).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.practice), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 4.dp))

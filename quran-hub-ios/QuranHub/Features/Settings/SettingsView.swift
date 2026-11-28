@@ -248,9 +248,7 @@ private struct ReadingSettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         Form {
-            Section {
-                ReadingPreview()
-            }
+            // Each option below carries its own drawing, so no preview on top.
             Section {
                 Toggle(isOn: $settings.keepScreenOn) {
                     HStack(spacing: 12) {
@@ -353,13 +351,11 @@ private struct ThumbRow<Thumb: View>: View {
 private struct RecitationSettingsView: View {
     @Environment(AppSettings.self) private var settings
     @State private var pickerVisits = 0
+    @State private var player = RecitationPlayer.shared
 
     var body: some View {
         @Bindable var settings = settings
         Form {
-            Section {
-                RecitationPreview()
-            }
             Section {
                 // Re-read when coming back from the picker.
                 NavigationLink { ReciterPickerView(riwayah: settings.riwayah) } label: {
@@ -369,8 +365,12 @@ private struct RecitationSettingsView: View {
             } header: {
                 Text("Reciter") + Text(verbatim: " · ") + Text(settings.riwayah.localizedName)
             }
+            Section("Speed") {
+                SpeedControl(rate: Binding(get: { player.rate }, set: { player.rate = $0 }))
+            }
             Section {
                 Toggle("Follow page when I swipe", isOn: $settings.audioFollowsSwipes)
+                RecitationPreview()
             } footer: {
                 Text("While reciting, turning to another page starts from that page's first ayah.")
             }

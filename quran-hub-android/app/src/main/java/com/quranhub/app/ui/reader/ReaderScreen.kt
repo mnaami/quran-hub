@@ -2,6 +2,8 @@
 
 package com.quranhub.app.ui.reader
 
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
@@ -498,7 +500,14 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 // Pinch zooms this page; it zooms back out once another page is shown.
                 val zoom = remember { ZoomState() }
                 LaunchedEffect(pagerState.settledPage) { if (pagerState.settledPage != index) zoom.reset() }
-                LandscapeFit(Modifier.fillMaxSize().padding(bottom = if (reciting) 72.dp else 0.dp)) {
+                // The bars sit above the gesture area, so the page (and its number) must clear both.
+                val gestureArea = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+                val barRoom = when {
+                    TestMe.running -> 96.dp + gestureArea
+                    reciting -> 68.dp + gestureArea
+                    else -> 0.dp
+                }
+                LandscapeFit(Modifier.fillMaxSize().padding(bottom = barRoom)) {
                     Box(Modifier.fillMaxSize().pinchZoom(zoom, panVertically = true).zoomed(zoom)) {
                         MushafPage(
                             page = page, riwayah = riwayah, pack = pack, highlight = highlight,
@@ -535,6 +544,15 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             )
         }
 
+        // Paper behind the top bar: no slices of the first lines above, beside or under it.
+        val barBottom = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding() + 74.dp
+        AnimatedVisibility(
+            visible = state.readerChrome && !state.autoScrolling, enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Box(Modifier.fillMaxWidth().height(barBottom).background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(0f to paper, 0.9f to paper, 1f to paper.copy(alpha = 0f))))
+        }
         AnimatedVisibility(
             visible = state.readerChrome && !state.autoScrolling,
             enter = ChromeMotion.enter(fromTop = true),

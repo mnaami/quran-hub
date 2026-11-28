@@ -366,7 +366,9 @@ private fun DownloadBox(book: TafsirBook, height: Dp) {
 @Composable
 internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: Boolean, onDismiss: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    var expanded by remember { mutableStateOf(startOnTafsir && actions.offersTafsir) }
+    // Landscape: too short for the peek, so the sheet opens full; the tafsir link opens at the tafsir itself.
+    val short = LocalConfiguration.current.screenHeightDp < 480
+    var expanded by remember { mutableStateOf((startOnTafsir || short) && actions.offersTafsir) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val choice = rememberTafsirChoice()
@@ -450,7 +452,7 @@ internal fun AyahCardSheet(pack: DevPack, actions: AyahActions, startOnTafsir: B
             }
         } else {
             Column(Modifier.fillMaxWidth().nestedScroll(KeepUpwardScroll).sheetHeight(0.98f)) {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = remember(actions.ayah, choice.book) { LazyListState() },
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = remember(actions.ayah, choice.book) { LazyListState(if (short && startOnTafsir) 3 else 0) },
                     contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     item(key = "header") { header() }
                     item(key = "ayah") { AyahVerse(pack, actions, fontSize = 24, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
@@ -792,12 +794,19 @@ internal object KeepUpwardScroll : NestedScrollConnection {
         if (available.y < 0f) Velocity(0f, available.y) else Velocity.Zero
 }
 
+/** As tall as its content, up to the room below the status bar. */
+@Composable
+internal fun Modifier.sheetMaxHeight(): Modifier = heightIn(max = sheetRoom())
+
 /** A share of the room a tall sheet has: the window less the status bar, the navigation bar and the drag handle. */
 @Composable
-internal fun Modifier.sheetHeight(fraction: Float): Modifier {
+internal fun Modifier.sheetHeight(fraction: Float): Modifier = height(sheetRoom() * fraction)
+
+@Composable
+private fun sheetRoom(): Dp {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
     val bars = WindowInsets.statusBars.getTop(density) + WindowInsets.navigationBars.getBottom(density)
     val handle = with(density) { 64.dp.roundToPx() }
-    return height(with(density) { ((window - bars - handle).coerceAtLeast(0) * fraction).toDp() })
+    return with(density) { (window - bars - handle).coerceAtLeast(0).toDp() }
 }

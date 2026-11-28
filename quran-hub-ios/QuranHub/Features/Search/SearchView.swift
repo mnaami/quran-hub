@@ -224,11 +224,13 @@ private struct ResultRow: View {
             Text(highlighted)
                 .font(.title3)
                 .lineLimit(4)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                // Leading of a right-to-left line is the right edge, whatever the UI language.
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .rightToLeft)
         }
-        .foregroundStyle(.primary)
+        // Not `.primary`: inside a button that is the tint, which turned the whole ayah green.
+        .foregroundStyle(Color.primary)
         .padding(.vertical, 2)
     }
 

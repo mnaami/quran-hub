@@ -307,9 +307,8 @@ private fun SurahBandOption(style: com.quranhub.app.ui.reader.SurahBandStyle, se
 
 @Composable
 private fun ReadingPage(state: AppState) {
+    // Each option below carries its own drawing, so no preview on top.
     Spacer(Modifier.height(8.dp))
-    Group { ReadingPreview(state) }
-    Spacer(Modifier.height(28.dp))
     Group {
         SwitchRow(R.string.keep_screen_on, state.keepScreenOn, state::updateKeepScreenOn,
             icon = Icons.Outlined.LightMode)
@@ -413,10 +412,21 @@ private fun RecitationPage(state: AppState) {
         }
     }
     if (showsPicker) com.quranhub.app.ui.audio.ReciterPickerSheet(state.riwayah, null) { showsPicker = false }
-    Spacer(Modifier.height(8.dp))
-    Group { RecitationPreview(state) }
+    // The player loads its saved speed when it first starts; here it may not have yet.
+    remember { com.quranhub.app.audio.RecitationController.init(context) }
+    Header(R.string.speed)
+    Group {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            com.quranhub.app.ui.audio.SpeedControl(com.quranhub.app.audio.RecitationController.speed) {
+                com.quranhub.app.audio.RecitationController.changeSpeed(it)
+            }
+        }
+    }
     Spacer(Modifier.height(28.dp))
-    Group { SwitchRow(R.string.follow_page_swipe, state.audioFollowsSwipes, state::updateAudioFollowsSwipes) }
+    Group {
+        SwitchRow(R.string.follow_page_swipe, state.audioFollowsSwipes, state::updateAudioFollowsSwipes)
+        RecitationPreview(state)
+    }
     Footer(stringResource(R.string.follow_page_swipe_footer))
 }
 
