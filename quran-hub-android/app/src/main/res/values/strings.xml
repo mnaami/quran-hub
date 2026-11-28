@@ -345,4 +345,5 @@
     <string name="about_privacy_text">Quran Hub has no accounts, ads or tracking. Your bookmarks, reading position and settings stay on this device. Mushaf packs and recitations are downloaded only when you ask for them.</string>
     <string name="language_follows_phone">Follows your phone\'s language</string>
     <string name="open_reader">Open the mushaf</string>
+    <string name="welcome_wifi">You\'re on mobile data. Pages you open load now; the rest waits for Wi-Fi.</string>
 </resources>

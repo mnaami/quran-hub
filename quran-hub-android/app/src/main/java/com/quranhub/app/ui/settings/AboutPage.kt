@@ -35,12 +35,7 @@ internal fun AboutPage(onSources: () -> Unit) {
     val (version, build) = remember { appVersion(context) }
     val colors = groupedColors()
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val shape = RoundedCornerShape(17.dp)
-        Box(Modifier.size(76.dp).clip(shape).border(0.5.dp, colors.separator, shape)) {
-            Image(painterResource(R.mipmap.ic_launcher_background), null, Modifier.fillMaxSize().scale(1.5f), contentScale = ContentScale.Crop)
-            // Adaptive layers are 108dp with the visible 72dp in the middle: scale by 1.5 to show what the launcher shows.
-            Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.fillMaxSize().scale(1.5f), contentScale = ContentScale.Crop)
-        }
+        AppIcon(76.dp, 17.dp)
         Text(stringResource(R.string.app_name), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
         Text(stringResource(R.string.about_version, version, build), fontSize = 15.sp, color = colors.secondary, modifier = Modifier.padding(top = 2.dp))
         Text(stringResource(R.string.about_tagline), fontSize = 13.sp, lineHeight = 17.sp, color = colors.secondary,
@@ -63,4 +58,15 @@ internal fun appVersion(context: Context): Pair<String, String> = try {
     (info.versionName ?: "—") to code
 } catch (e: Exception) {
     "—" to "—"
+}
+
+/** The app's icon as the launcher shows it (About, and the first-launch screen). */
+@Composable
+internal fun AppIcon(size: androidx.compose.ui.unit.Dp, corner: androidx.compose.ui.unit.Dp) {
+    val shape = RoundedCornerShape(corner)
+    Box(Modifier.size(size).clip(shape).border(0.5.dp, groupedColors().separator, shape)) {
+        Image(painterResource(R.mipmap.ic_launcher_background), null, Modifier.fillMaxSize().scale(1.5f), contentScale = ContentScale.Crop)
+        // Adaptive layers are 108dp with the visible 72dp in the middle: scale by 1.5 to show what the launcher shows.
+        Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.fillMaxSize().scale(1.5f), contentScale = ContentScale.Crop)
+    }
 }

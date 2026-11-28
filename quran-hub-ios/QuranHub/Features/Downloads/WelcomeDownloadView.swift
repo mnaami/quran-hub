@@ -8,38 +8,53 @@ struct WelcomeDownloadView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var choice: Riwayah = .hafs
 
-    var body: some View {
-        VStack(spacing: 24) {
-            VStack(spacing: 10) {
-                Image(systemName: "book.closed.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(Color.accentColor)
-                Text("Welcome to Quran Hub")
-                    .font(.title2.weight(.bold))
-                Text("Choose your mushaf. It downloads once and then works offline.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.top, 28)
+    @State private var network = NetworkMonitor.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-            VStack(spacing: 12) {
-                ForEach([Riwayah.hafs, .warsh]) { riwayah in
-                    option(riwayah)
+    var body: some View {
+        // Scrolls when large text needs it; the buttons stay at the bottom.
+        ScrollView {
+            VStack(spacing: 24) {
+                VStack(spacing: 10) {
+                    Image("AboutIcon").resizable().scaledToFit().frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        .accessibilityHidden(true)
+                    Text("Welcome to Quran Hub")
+                        .font(.title2.weight(.bold))
+                        .multilineTextAlignment(.center)
+                    Text("Choose your mushaf. It downloads once and then works offline.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.top, 28)
+
+                VStack(spacing: 12) {
+                    ForEach([Riwayah.hafs, .warsh]) { riwayah in
+                        option(riwayah)
+                    }
+                }
+
+                if packs.isLoadingManifest && packs.manifest == nil {
+                    ProgressView()
+                } else if packs.manifest == nil {
+                    Text("Can't reach the download server. You can download later in Settings › Downloads.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button("Try again") { Task { await packs.loadManifest() } }
+                } else if DownloadSettings.wifiOnly && network.isExpensive {
+                    Text("You're on mobile data. Pages you open load now; the rest waits for Wi-Fi.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
             }
-
-            if packs.isLoadingManifest && packs.manifest == nil {
-                ProgressView()
-            } else if packs.manifest == nil {
-                Text("Can't reach the download server. You can download later in Settings › Downloads.")
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-            }
-
-            Spacer(minLength: 0)
-
+            .padding(.horizontal, 24)
+            .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
                 Button {
                     settings.riwayah = choice
@@ -64,11 +79,14 @@ struct WelcomeDownloadView: View {
                 }
                 .padding(.vertical, 4)
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity)
+            .background(.background)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
-        .task { if packs.manifest == nil { await packs.loadManifest() } }
-        .interactiveDismissDisabled(packs.manifest != nil)
+        .task(id: network.isOnline) { if packs.manifest == nil { await packs.loadManifest() } }
+        .interactiveDismissDisabled()
     }
 
     private func option(_ riwayah: Riwayah) -> some View {
@@ -82,14 +100,19 @@ struct WelcomeDownloadView: View {
                     .font(.title3)
                     .foregroundStyle(selected ? Color.accentColor : .secondary)
                 VStack(alignment: .leading, spacing: 3) {
+                    // Very large text: the size goes under the name instead of squeezing it.
                     Text(riwayah.localizedName).font(.headline)
                     Text(riwayah == .hafs ? "Madinah mushaf, read in most of the world" : "Madinah mushaf, read in North and West Africa")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if size > 0 && typeSize.isAccessibilitySize {
+                        Text(FileSize.string(Int64(size))).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
-                if size > 0 {
+                if size > 0 && !typeSize.isAccessibilitySize {
                     Text(FileSize.string(Int64(size)))
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -102,5 +125,6 @@ struct WelcomeDownloadView: View {
                 .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

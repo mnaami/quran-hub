@@ -2389,6 +2389,16 @@
           }
         }
       }
+    },
+    "You're on mobile data. Pages you open load now; the rest waits for Wi-Fi.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت تستخدم بيانات الجوال. تُنزَّل الصفحات التي تفتحها الآن، والباقي ينتظر شبكة Wi-Fi."
+          }
+        }
+      }
     }
   }
 }

@@ -361,4 +361,5 @@
     <string name="about_privacy_text">لا يحتوي Quran Hub على حسابات ولا إعلانات ولا تتبّع. تبقى العلامات وموضع القراءة والإعدادات على هذا الجهاز، ولا تُنزَّل حزم المصاحف والتلاوات إلا عندما تطلبها.</string>
     <string name="language_follows_phone">حسب لغة الهاتف</string>
     <string name="open_reader">افتح المصحف</string>
+    <string name="welcome_wifi">أنت تستخدم بيانات الجوال. تُنزَّل الصفحات التي تفتحها الآن، والباقي ينتظر شبكة Wi-Fi.</string>
 </resources>
