@@ -3,6 +3,9 @@ package com.quranhub.app.ui.downloads
 import com.quranhub.app.audio.AudioDownloads
 import com.quranhub.app.audio.AudioFiles
 import com.quranhub.app.audio.NetworkMonitor
+import com.quranhub.app.ui.reader.sheetMaxHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.luminance
 import com.quranhub.app.audio.StorageCheck
 import com.quranhub.app.data.DownloadSettings
 import com.quranhub.app.audio.Reciters
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -564,11 +568,24 @@ private fun PackAction(pack: PackInfo, packs: PackManager, state: PackManager.St
 @Composable
 fun WelcomeSheet(packs: PackManager, current: Riwayah, onChoose: (Riwayah) -> Unit, onLater: () -> Unit) {
     var choice by rememberSaveable { mutableStateOf(current) }
-    LaunchedEffect(Unit) { if (packs.manifest == null) packs.loadManifest() }
-    ModalBottomSheet(onDismissRequest = onLater, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    /** A load has finished, so a missing manifest is a failure and not just the first frame. */
+    var tried by remember { mutableStateOf(false) }
+    LaunchedEffect(NetworkMonitor.isOnline) {
+        NetworkMonitor.start(context)
+        if (packs.manifest == null) packs.loadManifest()
+        tried = true
+    }
+    // Only a button closes it: a stray tap outside or Back would mean "never ask again".
+    ModalBottomSheet(onDismissRequest = {}, contentWindowInsets = { com.quranhub.app.ui.reader.sheetInsets() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden }),
+        sheetGesturesEnabled = false, dragHandle = null,
+        properties = androidx.compose.material3.ModalBottomSheetProperties(shouldDismissOnBackPress = false)) {
+        // Scrolls when large text or a short screen needs it.
+        Column(Modifier.fillMaxWidth().sheetMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 28.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Filled.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
+            com.quranhub.app.ui.settings.AppIcon(64.dp, 15.dp)
             Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.welcome_body), textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -581,7 +598,7 @@ fun WelcomeSheet(packs: PackManager, current: Riwayah, onChoose: (Riwayah) -> Un
                         .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
                             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), RoundedCornerShape(16.dp))
                         .border(1.5.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(16.dp))
-                        .clickable { choice = riwayah }
+                        .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { choice = riwayah }
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -596,13 +613,22 @@ fun WelcomeSheet(packs: PackManager, current: Riwayah, onChoose: (Riwayah) -> Un
                     if (size > 0) Text(bytes(size), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            AnimatedVisibility(packs.manifest == null && !packs.loading) {
-                Text(stringResource(R.string.welcome_offline), color = Color(0xFFE08A00), textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodySmall)
+            if (packs.manifest == null && tried && !packs.loading) {
+                Text(stringResource(R.string.welcome_offline), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { scope.launch { packs.loadManifest() } }) { Text(stringResource(R.string.try_again)) }
+            } else if (packs.manifest == null) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+            } else if (DownloadSettings.wifiOnly && NetworkMonitor.isExpensive) {
+                Text(stringResource(R.string.welcome_wifi), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(8.dp))
             Button(onClick = { onChoose(choice) }, enabled = packs.manifest != null,
-                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp),
+                // Dark mode: deep green on the mint, not Material's purple.
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    contentColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF0D281E) else Color.White)) {
                 Text(stringResource(R.string.download), style = MaterialTheme.typography.titleMedium)
             }
             TextButton(onClick = onLater) { Text(stringResource(R.string.later)) }
