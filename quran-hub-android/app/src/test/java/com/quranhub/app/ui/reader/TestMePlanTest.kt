@@ -38,6 +38,29 @@ class TestMePlanTest {
         assertEquals(10, TestMePlan.revealedAfter(order, 6, WordKey(1, 3, 2)))
     }
 
+    @Test fun onlyTheExpectedAyahIsListenedFor() {
+        val words = TestMePlan.words(TestMePlan.range(1, 1, 3)) { counts.getValue(it) }
+        // Nothing shown yet: ayah 1 is expected.
+        assertEquals(true, TestMePlan.accepts(words, 0, WordKey(1, 1, 3)))
+        // The same words elsewhere in the Quran, or further on in the passage, are ignored.
+        assertEquals(false, TestMePlan.accepts(words, 0, WordKey(2, 1, 1)))
+        assertEquals(false, TestMePlan.accepts(words, 0, WordKey(1, 3, 1)))
+        // The opening words of the next ayah count (a missed last word must not stop the test), the rest do not.
+        assertEquals(true, TestMePlan.accepts(words, 2, WordKey(1, 2, 1)))
+        assertEquals(true, TestMePlan.accepts(words, 2, WordKey(1, 2, 2)))
+        assertEquals(false, TestMePlan.accepts(words, 2, WordKey(1, 2, 3)))
+        // Ayah 1 done: ayah 2 is expected, and ayah 1 again is just a repeat.
+        assertEquals(true, TestMePlan.accepts(words, 4, WordKey(1, 2, 4)))
+        assertEquals(false, TestMePlan.accepts(words, 4, WordKey(1, 1, 2)))
+        // Review takes skip ayahs: the next ayah is the next one in the passage, not in the mushaf.
+        val review = TestMePlan.words(listOf(AyahRef(1, 1), AyahRef(1, 3))) { counts.getValue(it) }
+        assertEquals(true, TestMePlan.accepts(review, 3, WordKey(1, 3, 1)))
+        assertEquals(false, TestMePlan.accepts(review, 3, WordKey(1, 2, 1)))
+        // All shown, or no lock: nothing counts.
+        assertEquals(false, TestMePlan.accepts(words, 10, WordKey(1, 3, 2)))
+        assertEquals(false, TestMePlan.accepts(words, 0, null))
+    }
+
     @Test fun fadeIsQuickAndCapped() {
         assertEquals(150, TestMePlan.fadeMillis(1))
         assertEquals(600, TestMePlan.fadeMillis(30))

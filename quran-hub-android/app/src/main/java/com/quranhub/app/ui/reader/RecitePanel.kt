@@ -58,11 +58,11 @@ object ReciteColors {
     val current = Color(0x332E7D32)
 }
 
-/** The marks Recite and check puts on the page: the word being recited and each mistake. */
-fun reciteMarks(store: MushafStore?): Map<WordKey, WordMark> {
+/** The marks Recite and check puts on the page: the word being recited ([current]) and each mistake. */
+fun reciteMarks(store: MushafStore?, current: WordKey? = ReciteController.current?.key()): Map<WordKey, WordMark> {
     val out = HashMap<WordKey, WordMark>()
     if (ReciteController.status == Status.Listening) {
-        ReciteController.current?.let { out[it.key()] = WordMark.Current }
+        current?.let { out[it] = WordMark.Current }
     }
     ReciteController.mistakes.values.forEach { m ->
         // A skipped passage is marked from its first word to the end of that ayah.
