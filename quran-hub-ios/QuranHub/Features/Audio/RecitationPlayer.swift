@@ -95,10 +95,6 @@ final class RecitationPlayer {
     private var surahItem: AVPlayerItem?
     /// Surah whose successor was already asked for.
     private var prefetchedAfter: Int?
-    /// Surah files: the surah listened to and for how long, and whether its download was asked for.
-    private var listenedSurah: Int?
-    private var listenedMs = 0
-    private var surahDownloadAsked = false
     private static let slowAfter = 8
     private static let retryDelay = 4
     private static let maxAutoRetries = 3
@@ -157,7 +153,6 @@ final class RecitationPlayer {
         error = nil
         retries = 0
         prefetchedAfter = nil
-        listenedSurah = nil
         lastMs = nil
         activateSession()
         load(plan.start(at: ayah))
@@ -526,30 +521,6 @@ final class RecitationPlayer {
         if let position, let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 {
             prefetchSurahFiles(position, fraction: time.seconds / duration)
         }
-        if let position, player.timeControlStatus == .playing { keepListenedSurah(position, tickMs: 40) }
-    }
-
-    /// Surah files with "Keep played audio": the player streams only a little ahead, so the file
-    /// would be whole only near the surah's end. Once it has been listened to a little, it is
-    /// downloaded whole (a Downloads job: follows the Wi-Fi-only setting, needs free space).
-    private func keepListenedSurah(_ current: PlaybackPosition, tickMs: Int) {
-        guard let reciter, let plan else { return }
-        let surah = current.item.ayah.surah
-        if listenedSurah != surah {
-            listenedSurah = surah
-            listenedMs = 0
-            surahDownloadAsked = false
-        }
-        listenedMs += tickMs
-        guard KeepPlayed.shouldDownloadSurah(enabled: DownloadSettings.keepPlayed, surahFiles: reciter.mode == .surah,
-                                             listenedMs: listenedMs, alreadyAsked: surahDownloadAsked) else { return }
-        surahDownloadAsked = true
-        guard surah >= 1, surah <= plan.versesCount.count else { return }
-        let count = plan.versesCount[surah - 1]
-        let downloads = AudioDownloads.shared
-        guard !downloads.isDownloaded(reciter, surah: surah, count: count),
-              StorageCheck.hasRoom(needed: 0, free: StorageCheck.freeBytes) else { return }
-        downloads.download(reciter, surahs: [(surah: surah, count: count)], label: surah)
     }
 
     /// A repeat inside a streamed file: move to the kept copy once it is there, instead of fetching again.
