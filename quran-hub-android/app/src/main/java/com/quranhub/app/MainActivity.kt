@@ -126,6 +126,8 @@ fun QuranHubApp() {
                 // `--es debug.settingsTopic recite` opens that topic.
                 intent?.getStringExtra("debug.settingsTopic")?.let { t -> it.tab = Tab.Settings; it.settingsTopic = t }
                 if (intent?.hasExtra("debug.index") == true) it.tab = Tab.Index
+                // `--es debug.settingsLook hyperos|material` draws Settings like that phone's Settings app.
+                intent?.getStringExtra("debug.settingsLook")?.let { l -> com.quranhub.app.ui.settings.SettingsLook.forced = l == "hyperos" }
             }
             if (BuildConfig.DEBUG && intent?.hasExtra("debug.scrubPreview") == true) {
                 it.debugScrubPreview = intent.getIntExtra("debug.scrubPreview", 0).takeIf { p -> p > 0 }

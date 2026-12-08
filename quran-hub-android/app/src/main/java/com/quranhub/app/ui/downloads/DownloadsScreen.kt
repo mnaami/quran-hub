@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import com.quranhub.app.ui.settings.Footer
 import com.quranhub.app.ui.settings.Group
 import com.quranhub.app.ui.settings.GroupScope
+import com.quranhub.app.ui.settings.Chevron
 import com.quranhub.app.ui.settings.GroupedNavBar
 import com.quranhub.app.ui.settings.Header
 import com.quranhub.app.ui.settings.NavRow
@@ -201,6 +202,7 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
                 NavRow(stringResource(riwayahLabel(riwayah)), sub, onClick = { onOpen(DlRoute.Mushaf(riwayah)) }, trailing = {
                     if (missing.isEmpty() && !busy) Icon(Icons.Filled.CheckCircle, stringResource(R.string.downloaded), tint = Color(0xFF2E9E5B),
                         modifier = Modifier.padding(start = 8.dp).size(22.dp))
+                    Chevron()
                 })
             }
         }
