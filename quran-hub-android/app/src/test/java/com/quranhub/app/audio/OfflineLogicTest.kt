@@ -123,6 +123,15 @@ class OfflineLogicTest {
         assertFalse(KeepPlayed.isTailGap(100_000, -1)) // nothing from the start
     }
 
+    @Test fun aListenedSurahFileIsDownloadedWholeOnce() {
+        val enough = KeepPlayed.SURAH_LISTEN_MS
+        assertTrue(KeepPlayed.shouldDownloadSurah(enabled = true, surahFiles = true, listenedMs = enough, alreadyAsked = false))
+        assertFalse(KeepPlayed.shouldDownloadSurah(enabled = true, surahFiles = true, listenedMs = enough - 1, alreadyAsked = false))
+        assertFalse(KeepPlayed.shouldDownloadSurah(enabled = true, surahFiles = true, listenedMs = enough, alreadyAsked = true))
+        assertFalse(KeepPlayed.shouldDownloadSurah(enabled = false, surahFiles = true, listenedMs = enough, alreadyAsked = false))
+        assertFalse(KeepPlayed.shouldDownloadSurah(enabled = true, surahFiles = false, listenedMs = enough, alreadyAsked = false))
+    }
+
     @Test fun keptCopyMustBeWhole() {
         assertTrue(KeepPlayed.isWhole(1_000, 1_000))
         assertFalse(KeepPlayed.isWhole(999, 1_000))

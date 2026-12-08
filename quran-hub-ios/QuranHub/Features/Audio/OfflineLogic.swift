@@ -110,6 +110,14 @@ enum KeepPlayed {
         return StorageCheck.hasRoom(needed: length, free: free)
     }
 
+    /// A surah file listened to this long is downloaded whole, since the player only buffers a little ahead.
+    static let surahListenMs = 20_000
+
+    /// Whether to download the whole surah file now playing (once per surah; the caller checks it isn't downloaded).
+    static func shouldDownloadSurah(enabled: Bool, surahFiles: Bool, listenedMs: Int, alreadyAsked: Bool) -> Bool {
+        enabled && surahFiles && !alreadyAsked && listenedMs >= surahListenMs
+    }
+
     /// The copy is whole: exactly `length` bytes.
     static func isWhole(size: Int64, length: Int64?) -> Bool {
         guard let length, length > 0 else { return false }

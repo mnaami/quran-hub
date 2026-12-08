@@ -96,6 +96,10 @@ object RecitationController {
     private var networkWatch: Job? = null
     /** Surah whose successor was already asked for. */
     private var prefetchedAfter: Int? = null
+    /** Surah files: the surah listened to and for how long, and whether its download was asked for. */
+    private var listenedSurah: Int? = null
+    private var listenedMs = 0L
+    private var surahDownloadAsked = false
 
     /** The player wrapped so the notification's next / previous follow the recitation plan. */
     val sessionPlayer: Player by lazy {
@@ -201,6 +205,7 @@ object RecitationController {
         error = null
         retries = 0
         prefetchedAfter = null
+        listenedSurah = null
         connectSession()
         load(plan!!.start(from))
         resume()
@@ -389,6 +394,28 @@ object RecitationController {
         AudioCache.prefetch(appContext, listOf(AudioFiles.uri(appContext, reciter, name)), reciter)
     }
 
+    /**
+     * Surah files with "Keep played audio": the player streams only about a minute ahead, so the
+     * file would be whole only after the surah ends. Once it has been listened to a little, it is
+     * downloaded whole (Downloads job: follows the Wi-Fi-only setting, needs free space).
+     */
+    private fun keepListenedSurah(current: PlaybackPosition, tickMs: Long) {
+        val reciter = reciter ?: return
+        val surah = current.item.ayah.surah
+        if (listenedSurah != surah) {
+            listenedSurah = surah
+            listenedMs = 0
+            surahDownloadAsked = false
+        }
+        listenedMs += tickMs
+        if (!KeepPlayed.shouldDownloadSurah(DownloadSettings.keepPlayed, reciter.surahFiles, listenedMs, surahDownloadAsked)) return
+        surahDownloadAsked = true
+        val count = plan?.versesCount?.getOrNull(surah - 1) ?: return
+        if (AudioDownloads.isDownloaded(appContext, reciter, surah, count)) return
+        if (!StorageCheck.hasRoom(0, AudioDownloads.freeBytes(appContext))) return
+        AudioDownloads.download(appContext, reciter, listOf(surah to count), surah)
+    }
+
     /** A repeat range is fetched whole, so its repeats never need the network. */
     private fun repeatRangeCovered(plan: PlaybackPlan): Boolean =
         plan.options.range != null && !(DownloadSettings.wifiOnly && NetworkMonitor.isExpensive)
@@ -441,7 +468,7 @@ object RecitationController {
                 delay(40)
                 if (timings != null && position != null && isPlaying) {
                     surahStep(fileEnded = false)
-                    position?.let { prefetchNextSurah(it) }
+                    position?.let { prefetchNextSurah(it); keepListenedSurah(it, 40) }
                 }
             }
         }

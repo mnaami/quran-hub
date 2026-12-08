@@ -121,6 +121,13 @@ object KeepPlayed {
     fun isTailGap(length: Long, contiguous: Long): Boolean =
         contiguous > 0 && contiguous < length && length - contiguous <= TAIL_GAP_BYTES
 
+    /** A surah file listened to this long is downloaded whole, since the player only buffers about a minute ahead. */
+    const val SURAH_LISTEN_MS = 20_000L
+
+    /** Whether to download the whole surah file now playing (once per surah; the caller checks it isn't downloaded). */
+    fun shouldDownloadSurah(enabled: Boolean, surahFiles: Boolean, listenedMs: Long, alreadyAsked: Boolean): Boolean =
+        enabled && surahFiles && !alreadyAsked && listenedMs >= SURAH_LISTEN_MS
+
     /** The copy is whole: exactly [length] bytes. */
     fun isWhole(size: Long, length: Long?): Boolean =
         length != null && length > 0 && DownloadResume.verify(size, length) == DownloadResume.Verdict.Complete

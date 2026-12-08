@@ -110,6 +110,15 @@ final class OfflineLogicTests: XCTestCase {
         XCTAssertFalse(KeepPlayed.canKeep(enabled: true, downloaded: false, length: 1_000, cached: 1_000, free: room - 1))
     }
 
+    func testAListenedSurahFileIsDownloadedWholeOnce() {
+        let enough = KeepPlayed.surahListenMs
+        XCTAssertTrue(KeepPlayed.shouldDownloadSurah(enabled: true, surahFiles: true, listenedMs: enough, alreadyAsked: false))
+        XCTAssertFalse(KeepPlayed.shouldDownloadSurah(enabled: true, surahFiles: true, listenedMs: enough - 1, alreadyAsked: false))
+        XCTAssertFalse(KeepPlayed.shouldDownloadSurah(enabled: true, surahFiles: true, listenedMs: enough, alreadyAsked: true))
+        XCTAssertFalse(KeepPlayed.shouldDownloadSurah(enabled: false, surahFiles: true, listenedMs: enough, alreadyAsked: false))
+        XCTAssertFalse(KeepPlayed.shouldDownloadSurah(enabled: true, surahFiles: false, listenedMs: enough, alreadyAsked: false))
+    }
+
     func testKeptCopyMustBeWhole() {
         XCTAssertTrue(KeepPlayed.isWhole(size: 1_000, length: 1_000))
         XCTAssertFalse(KeepPlayed.isWhole(size: 999, length: 1_000))
