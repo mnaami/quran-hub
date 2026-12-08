@@ -99,4 +99,29 @@ final class OfflineLogicTests: XCTestCase {
         XCTAssertTrue(StorageCheck.hasRoom(needed: 100, free: 100 + StorageCheck.marginBytes))
         XCTAssertFalse(StorageCheck.hasRoom(needed: 101, free: 100 + StorageCheck.marginBytes))
     }
+
+    func testKeepsOnlyWholeFilesWithRoom() {
+        let room = 1_000 + StorageCheck.marginBytes
+        XCTAssertTrue(KeepPlayed.canKeep(enabled: true, downloaded: false, length: 1_000, cached: 1_000, free: room))
+        XCTAssertFalse(KeepPlayed.canKeep(enabled: false, downloaded: false, length: 1_000, cached: 1_000, free: room))
+        XCTAssertFalse(KeepPlayed.canKeep(enabled: true, downloaded: true, length: 1_000, cached: 1_000, free: room))
+        XCTAssertFalse(KeepPlayed.canKeep(enabled: true, downloaded: false, length: 1_000, cached: 999, free: room))
+        XCTAssertFalse(KeepPlayed.canKeep(enabled: true, downloaded: false, length: nil, cached: 1_000, free: room))
+        XCTAssertFalse(KeepPlayed.canKeep(enabled: true, downloaded: false, length: 1_000, cached: 1_000, free: room - 1))
+    }
+
+    func testKeptCopyMustBeWhole() {
+        XCTAssertTrue(KeepPlayed.isWhole(size: 1_000, length: 1_000))
+        XCTAssertFalse(KeepPlayed.isWhole(size: 999, length: 1_000))
+        XCTAssertFalse(KeepPlayed.isWhole(size: 1_001, length: 1_000))
+        XCTAssertFalse(KeepPlayed.isWhole(size: 1_000, length: nil))
+        XCTAssertFalse(KeepPlayed.isWhole(size: 0, length: 0))
+    }
+
+    func testKeepsAFileWhenThePlayerLeavesIt() {
+        XCTAssertEqual(KeepPlayed.leftFile(old: "001001.mp3", new: "001002.mp3"), "001001.mp3")
+        XCTAssertEqual(KeepPlayed.leftFile(old: "001007.mp3", new: nil), "001007.mp3")
+        XCTAssertNil(KeepPlayed.leftFile(old: "002.mp3", new: "002.mp3"))
+        XCTAssertNil(KeepPlayed.leftFile(old: nil, new: "001001.mp3"))
+    }
 }

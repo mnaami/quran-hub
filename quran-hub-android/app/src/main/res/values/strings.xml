@@ -108,6 +108,8 @@
     <!-- Audio recitation -->
     <string name="follow_page_swipe">Follow page when I swipe</string>
     <string name="follow_page_swipe_footer">While reciting, turning to another page starts from that page\'s first ayah.</string>
+    <string name="keep_played_audio">Keep played audio</string>
+    <string name="keep_played_audio_footer">Ayat you listen to are saved on this phone for offline listening. You can delete them in Downloads.</string>
     <string name="delete_audio">Delete downloads</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>

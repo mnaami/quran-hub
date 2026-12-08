@@ -1430,6 +1430,26 @@
         }
       }
     },
+    "Keep played audio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاحتفاظ بالصوت بعد الاستماع"
+          }
+        }
+      }
+    },
+    "Ayat you listen to are saved on this phone for offline listening. You can delete them in Downloads.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُحفظ الآيات التي تستمع إليها على هذا الهاتف للاستماع دون اتصال. يمكنك حذفها من التنزيلات."
+          }
+        }
+      }
+    },
     "Follow page when I swipe": {
       "localizations": {
         "ar": {

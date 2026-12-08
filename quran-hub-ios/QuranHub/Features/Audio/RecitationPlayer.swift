@@ -18,6 +18,11 @@ final class RecitationPlayer {
     /// What is playing (or paused); nil when stopped.
     private(set) var position: PlaybackPosition? {
         didSet {
+            // The player left a file: if all of it was fetched, keep it with the downloads.
+            if let reciter, let file = KeepPlayed.leftFile(old: oldValue.map { reciter.fileName($0.item) },
+                                                           new: position.map { reciter.fileName($0.item) }) {
+                AudioStreamCache.keepAndNotify(reciter, file: file)
+            }
             #if DEBUG
             if let ayah = position?.item.ayah, ayah != oldValue?.item.ayah || position?.ayahPlay != oldValue?.ayahPlay {
                 print("[recitation] \(ayah.surah):\(ayah.ayah) play \(position?.ayahPlay ?? 0) at \(currentMs) ms")
@@ -131,6 +136,10 @@ final class RecitationPlayer {
 
     /// Start reciting at `ayah` with `reciter`. `store` gives the riwayah's ayah counts and surah names.
     func play(from ayah: AyahRef, reciter: Reciter, store: MushafStore) {
+        // Another reciter: the file playing until now belongs to the old one.
+        if let old = self.reciter, old.id != reciter.id, let position {
+            AudioStreamCache.keepAndNotify(old, file: old.fileName(position.item))
+        }
         self.reciter = reciter
         riwayah = reciter.riwayah
         surahName = { [weak store] in store?.surahName($0) }

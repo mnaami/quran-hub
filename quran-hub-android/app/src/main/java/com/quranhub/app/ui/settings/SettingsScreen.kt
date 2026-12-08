@@ -418,6 +418,14 @@ private fun RecitationPage(state: AppState) {
         RecitationPreview(state)
     }
     Footer(stringResource(R.string.follow_page_swipe_footer))
+    Spacer(Modifier.height(28.dp))
+    remember { com.quranhub.app.data.DownloadSettings.load(context) }
+    Group {
+        SwitchRow(R.string.keep_played_audio, com.quranhub.app.data.DownloadSettings.keepPlayed, {
+            com.quranhub.app.data.DownloadSettings.changeKeepPlayed(context, it)
+        })
+    }
+    Footer(stringResource(R.string.keep_played_audio_footer))
 }
 
 @Composable
