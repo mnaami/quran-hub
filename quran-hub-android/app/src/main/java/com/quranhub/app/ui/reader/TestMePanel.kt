@@ -235,10 +235,10 @@ private fun statusLine(touch: Boolean, status: Status): String = when {
     status == Status.Loading -> stringResource(R.string.recite_loading)
     status == Status.Finishing -> stringResource(R.string.recite_finishing)
     status is Status.Error -> stringResource(R.string.recite_error, status.message)
-    ReciteController.tracker == "locked" -> ReciteController.current?.let { stringResource(R.string.recite_following, it.ayah.localized()) }
-        ?: stringResource(R.string.recite_listening)
+    // Only the expected ayah is listened for: show the ayah of the last word heard there.
     ReciteController.tracker == "lost" -> stringResource(R.string.recite_lost)
-    else -> stringResource(R.string.recite_listening)
+    else -> TestMe.heard?.let { stringResource(R.string.recite_following, it.ayah.localized()) }
+        ?: stringResource(R.string.recite_listening)
 }
 
 @Composable

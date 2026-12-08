@@ -269,7 +269,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         TestMe.onCurrent()
         val word = com.quranhub.app.recite.ReciteController.current ?: return@LaunchedEffect
         val page = store?.pageOf(word.ayahRef) ?: return@LaunchedEffect
-        if ((reciteOpen || TestMe.running) && page != pagerState.currentPage + 1 && !pagerState.isScrollInProgress) pagerState.animateScrollToPage(page - 1)
+        // Test me turns pages only for words it accepted (below), never for a match elsewhere.
+        if (reciteOpen && page != pagerState.currentPage + 1 && !pagerState.isScrollInProgress) pagerState.animateScrollToPage(page - 1)
     }
     LaunchedEffect(com.quranhub.app.recite.ReciteController.status) { TestMe.onStatus(com.quranhub.app.recite.ReciteController.status) }
     // Test me: the last word of the take is shown, so let the checker finish (and chain the next Review take);
@@ -284,9 +285,9 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             com.quranhub.app.recite.ReciteController.stop()
         }
     }
-    // By touch: turn the page when the next word is on the next one.
+    // Test me (touch or microphone): turn the page when the next word is on the next one.
     LaunchedEffect(TestMe.revealed, TestMe.running) {
-        if (!TestMe.running || !TestMe.touch) return@LaunchedEffect
+        if (!TestMe.running) return@LaunchedEffect
         val s = store ?: return@LaunchedEffect
         val word = TestMe.words.getOrNull(TestMe.revealed) ?: return@LaunchedEffect
         val current = pagerState.currentPage + 1

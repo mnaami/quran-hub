@@ -63,7 +63,7 @@ object TestMe {
         this.ayahs = ayahs
         words = TestMePlan.words(ayahs) { store.ayahWords(it).size }
         order = words.withIndex().associate { it.value to it.index }
-        revealed = 0; hint = null; hints = 0; recited = 0
+        revealed = 0; hint = null; hints = 0; recited = 0; heard = null
         selfMistakes.clear(); earlier.clear()
         segments = TestMePlan.segments(ayahs); segment = 0; stopped = false
         startedAt = SystemClock.elapsedRealtime(); elapsed = 0; listened = 0; listenFrom = 0
@@ -72,10 +72,16 @@ object TestMe {
         if (!touch) ReciteController.start(context, segments[0], wav)
     }
 
-    /** The tracker locked on a word (microphone). */
+    /** Microphone: the last word the tracker locked on inside the expected ayah (see [TestMePlan.accepts]). */
+    var heard by mutableStateOf<WordKey?>(null); private set
+
+    /** The tracker locked on a word (microphone); only the expected ayah counts. */
     fun onCurrent() {
         if (!running || touch) return
-        revealed = TestMePlan.revealedAfter(order, revealed, ReciteController.current?.let(::layoutKey))
+        val word = ReciteController.current?.let(::layoutKey) ?: return
+        if (!TestMePlan.accepts(words, revealed, word)) return
+        heard = word
+        revealed = TestMePlan.revealedAfter(order, revealed, word)
     }
 
     /** The take's status changed (microphone): counts listening time, chains Review takes, ends the session. */
@@ -151,7 +157,7 @@ object TestMe {
         if (phase == Phase.Off) return
         if (!touch) ReciteController.stop(discard = true)
         phase = Phase.Off
-        order = emptyMap(); words = emptyList(); revealed = 0; hint = null
+        order = emptyMap(); words = emptyList(); revealed = 0; hint = null; heard = null
         selfMistakes.clear(); earlier.clear()
     }
 
@@ -170,7 +176,7 @@ object TestMe {
     fun marks(store: MushafStore?): Map<WordKey, WordMark> {
         val out = HashMap<WordKey, WordMark>()
         if (!touch) {
-            out.putAll(reciteMarks(store))
+            out.putAll(reciteMarks(store, current = heard))
             earlier.forEach { out[layoutKey(it.word)] = WordMark.Mistake }
         }
         selfMistakes.forEach { out[it] = WordMark.Mistake }
