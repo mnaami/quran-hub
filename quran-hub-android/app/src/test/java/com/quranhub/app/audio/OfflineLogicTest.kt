@@ -104,4 +104,37 @@ class OfflineLogicTest {
         assertEquals("https://a/", AudioFiles.streamBase(low, expensive = false))
         assertEquals("https://a/", AudioFiles.streamBase(base, expensive = true))
     }
+
+    @Test fun keepsOnlyWholeFilesWithRoom() {
+        val room = 1_000 + StorageCheck.MARGIN_BYTES
+        assertTrue(KeepPlayed.canKeep(enabled = true, downloaded = false, length = 1_000, cached = 1_000, free = room))
+        assertFalse(KeepPlayed.canKeep(enabled = false, downloaded = false, length = 1_000, cached = 1_000, free = room))
+        assertFalse(KeepPlayed.canKeep(enabled = true, downloaded = true, length = 1_000, cached = 1_000, free = room))
+        assertFalse(KeepPlayed.canKeep(enabled = true, downloaded = false, length = 1_000, cached = 999, free = room))
+        assertFalse(KeepPlayed.canKeep(enabled = true, downloaded = false, length = null, cached = 1_000, free = room))
+        assertFalse(KeepPlayed.canKeep(enabled = true, downloaded = false, length = 1_000, cached = 1_000, free = room - 1))
+    }
+
+    @Test fun onlyAShortMissingEndIsFetched() {
+        assertTrue(KeepPlayed.isTailGap(154_771, 154_643)) // a 128-byte ID3v1 tag
+        assertTrue(KeepPlayed.isTailGap(100_000, 100_000 - KeepPlayed.TAIL_GAP_BYTES))
+        assertFalse(KeepPlayed.isTailGap(100_000, 100_000 - KeepPlayed.TAIL_GAP_BYTES - 1)) // left mid-way
+        assertFalse(KeepPlayed.isTailGap(100_000, 100_000)) // already whole
+        assertFalse(KeepPlayed.isTailGap(100_000, -1)) // nothing from the start
+    }
+
+    @Test fun keptCopyMustBeWhole() {
+        assertTrue(KeepPlayed.isWhole(1_000, 1_000))
+        assertFalse(KeepPlayed.isWhole(999, 1_000))
+        assertFalse(KeepPlayed.isWhole(1_001, 1_000))
+        assertFalse(KeepPlayed.isWhole(1_000, null))
+        assertFalse(KeepPlayed.isWhole(0, 0))
+    }
+
+    @Test fun keepsAFileWhenThePlayerLeavesIt() {
+        assertEquals("001001.mp3", KeepPlayed.leftFile("001001.mp3", "001002.mp3"))
+        assertEquals("001007.mp3", KeepPlayed.leftFile("001007.mp3", null))
+        assertNull(KeepPlayed.leftFile("002.mp3", "002.mp3"))
+        assertNull(KeepPlayed.leftFile(null, "001001.mp3"))
+    }
 }

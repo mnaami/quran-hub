@@ -47,6 +47,11 @@ object RecitationController {
         private set(value) {
             val old = positionState.value
             positionState.value = value
+            // The player left a file: if all of it was fetched, keep it with the downloads.
+            reciter?.let { r ->
+                KeepPlayed.leftFile(old?.let { r.fileName(it.item) }, value?.let { r.fileName(it.item) })
+                    ?.let { AudioCache.keep(appContext, r, it) }
+            }
             if (com.quranhub.app.BuildConfig.DEBUG && value != null &&
                 (value.item.ayah != old?.item?.ayah || value.ayahPlay != old.ayahPlay)) {
                 android.util.Log.d("Recitation", "${value.item.ayah.surah}:${value.item.ayah.ayah} play ${value.ayahPlay} at ${player?.currentPosition} ms")
@@ -180,6 +185,8 @@ object RecitationController {
     /** Start reciting at [ayah] with [reciter]; [store] gives the riwayah's ayah counts and surah names. */
     fun play(context: Context, from: AyahRef, reciter: Reciter, store: MushafStore) {
         init(context)
+        // Another reciter: the file playing until now belongs to the old one.
+        if (reciter != this.reciter) position?.let { this.reciter?.let { r -> AudioCache.keep(appContext, r, r.fileName(it.item)) } }
         this.reciter = reciter
         lastStore = store
         surahName = { store.surahName(it) }
@@ -365,7 +372,7 @@ object RecitationController {
         val reciter = reciter ?: return
         if (repeatRangeCovered(plan)) return
         val files = Prefetch.aheadFiles(plan, current) { reciter.fileName(it) }
-        AudioCache.prefetch(appContext, files.map { AudioFiles.uri(appContext, reciter, it) })
+        AudioCache.prefetch(appContext, files.map { AudioFiles.uri(appContext, reciter, it) }, reciter)
     }
 
     /** Surah files: start on the next surah near the end of this one, if the plan goes there. */
@@ -379,7 +386,7 @@ object RecitationController {
         val next = Prefetch.nextSurah(plan, current, exo.currentPosition.toDouble() / exo.duration) ?: return
         prefetchedAfter = surah
         val name = reciter.fileName(RecitationItem(com.quranhub.app.data.AyahRef(next, 1)))
-        AudioCache.prefetch(appContext, listOf(AudioFiles.uri(appContext, reciter, name)))
+        AudioCache.prefetch(appContext, listOf(AudioFiles.uri(appContext, reciter, name)), reciter)
     }
 
     /** A repeat range is fetched whole, so its repeats never need the network. */
@@ -394,7 +401,7 @@ object RecitationController {
         // Surah files are large: only the first few of a long range.
         val limit = if (reciter.surahFiles) 3 else Prefetch.RANGE_FILE_LIMIT
         val files = Prefetch.rangeFiles(plan, range, limit) { reciter.fileName(it) }
-        AudioCache.prefetch(appContext, files.map { AudioFiles.uri(appContext, reciter, it) })
+        AudioCache.prefetch(appContext, files.map { AudioFiles.uri(appContext, reciter, it) }, reciter)
     }
 
     /** The player moved on to the queued item by itself. */

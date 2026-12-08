@@ -102,6 +102,33 @@ object DownloadResume {
     }
 }
 
+/** Saving a played (streamed) file with the downloads. Pure; same rules as iOS KeepPlayed. */
+object KeepPlayed {
+    /**
+     * Whether a stream whose cache holds [cached] bytes of [length] may be saved: the setting is
+     * on, it isn't downloaded yet, its full size is known and all of it is fetched, and there is room.
+     */
+    fun canKeep(enabled: Boolean, downloaded: Boolean, length: Long?, cached: Long, free: Long): Boolean =
+        enabled && !downloaded && length != null && length > 0 && cached == length && StorageCheck.hasRoom(length, free)
+
+    /** At most this much missing at the end still counts as played through (tags the player skips). */
+    const val TAIL_GAP_BYTES = 16L * 1024
+
+    /**
+     * A file cached from its start for [contiguous] of its [length] bytes, missing only a short end:
+     * the player played it through without reading its trailing tag. A file left mid-way is not.
+     */
+    fun isTailGap(length: Long, contiguous: Long): Boolean =
+        contiguous > 0 && contiguous < length && length - contiguous <= TAIL_GAP_BYTES
+
+    /** The copy is whole: exactly [length] bytes. */
+    fun isWhole(size: Long, length: Long?): Boolean =
+        length != null && length > 0 && DownloadResume.verify(size, length) == DownloadResume.Verdict.Complete
+
+    /** The file to save when the player leaves [old] for [new] (null: stopped), or null while the same file plays on. */
+    fun leftFile(old: String?, new: String?): String? = old?.takeIf { it != new }
+}
+
 object StorageCheck {
     /** Kept free after a download, so the phone isn't left full. */
     const val MARGIN_BYTES = 100L * 1024 * 1024

@@ -34,9 +34,17 @@ final class NetworkMonitor {
     }
 }
 
-/// Settings › Downloads › "Download over Wi-Fi only" (on by default). Same as Android DownloadSettings.
+/// Settings › Downloads › "Download over Wi-Fi only" and Settings › Recitation › "Keep played audio"
+/// (both on by default). Same as Android DownloadSettings.
 enum DownloadSettings {
     static let wifiOnlyKey = "downloads.wifiOnly"
+    static let keepPlayedKey = "downloads.keepPlayed"
+
+    /// A streamed file, once fully fetched, is saved with the downloads.
+    static var keepPlayed: Bool {
+        get { UserDefaults.standard.object(forKey: keepPlayedKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: keepPlayedKey) }
+    }
 
     static var wifiOnly: Bool {
         get { UserDefaults.standard.object(forKey: wifiOnlyKey) as? Bool ?? true }

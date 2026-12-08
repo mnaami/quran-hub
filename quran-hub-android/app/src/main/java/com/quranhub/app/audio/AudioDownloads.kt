@@ -71,6 +71,9 @@ object AudioDownloads {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var attached = false
 
+    /** A played file was saved with the downloads (AudioCache.keep). */
+    fun filesChanged() { revision++ }
+
     fun key(reciter: Reciter, surah: Int?) = "${reciter.id}/${surah ?: "all"}"
 
     /** Follow the work queue; called once at app start. */

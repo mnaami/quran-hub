@@ -352,6 +352,7 @@ private struct RecitationSettingsView: View {
     @Environment(AppSettings.self) private var settings
     @State private var pickerVisits = 0
     @State private var player = RecitationPlayer.shared
+    @AppStorage(DownloadSettings.keepPlayedKey) private var keepPlayed = true
 
     var body: some View {
         @Bindable var settings = settings
@@ -373,6 +374,11 @@ private struct RecitationSettingsView: View {
                 RecitationPreview()
             } footer: {
                 Text("While reciting, turning to another page starts from that page's first ayah.")
+            }
+            Section {
+                Toggle("Keep played audio", isOn: $keepPlayed)
+            } footer: {
+                Text("Ayat you listen to are saved on this phone for offline listening. You can delete them in Downloads.")
             }
         }
         .navigationTitle("Recitation")

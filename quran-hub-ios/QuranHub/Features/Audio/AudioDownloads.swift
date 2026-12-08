@@ -42,6 +42,9 @@ final class AudioDownloads {
     private(set) var failures: [String: Failure] = [:]
     /// Bumped when files change, so views re-read sizes.
     private(set) var revision = 0
+    /// A played file was saved with the downloads (`AudioStreamCache.keep`).
+    func filesChanged() { revision += 1 }
+
     /// Called by the app delegate when background events for our session finish.
     @ObservationIgnored var backgroundCompletion: (() -> Void)?
 

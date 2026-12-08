@@ -101,6 +101,25 @@ enum StreamCacheLRU {
     }
 }
 
+/// Saving a played (streamed) file with the downloads. Pure; same rules as Android KeepPlayed.
+enum KeepPlayed {
+    /// Whether a stream whose cache holds `cached` bytes of `length` may be saved: the setting is
+    /// on, it isn't downloaded yet, its full size is known and all of it is fetched, and there is room.
+    static func canKeep(enabled: Bool, downloaded: Bool, length: Int64?, cached: Int64, free: Int64) -> Bool {
+        guard enabled, !downloaded, let length, length > 0, cached == length else { return false }
+        return StorageCheck.hasRoom(needed: length, free: free)
+    }
+
+    /// The copy is whole: exactly `length` bytes.
+    static func isWhole(size: Int64, length: Int64?) -> Bool {
+        guard let length, length > 0 else { return false }
+        return DownloadSize.isComplete(size: size, expected: length)
+    }
+
+    /// The file to save when the player leaves `old` for `new` (nil: stopped), or nil while the same file plays on.
+    static func leftFile(old: String?, new: String?) -> String? { old != new ? old : nil }
+}
+
 enum StorageCheck {
     /// Kept free after a download, so the phone isn't left full.
     static let marginBytes: Int64 = 100 * 1024 * 1024
