@@ -86,7 +86,7 @@ import androidx.compose.ui.unit.Dp
 private enum class Topic { Mushaf, Appearance, Reading, Recitation, Recite, Numbers, Downloads, Language, About, Sources }
 
 /** Settings: a short index of topics, each showing its current value; details are one level down.
- *  Drawn like iOS grouped lists (same look as the iPhone app), not Material lists. */
+ *  Drawn as Material 3 grouped lists, like Android's own Settings app (the iPhone app keeps iOS lists). */
 @Composable
 fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -153,8 +153,8 @@ private val Topic.title: Int get() = when (this) {
 private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Text(stringResource(R.string.tab_settings), fontSize = 34.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 12.dp))
+        Text(stringResource(R.string.tab_settings), fontSize = 36.sp,
+            modifier = Modifier.padding(start = 8.dp, top = 40.dp, bottom = 24.dp))
         Group {
             TopicRow(Icons.Outlined.MenuBook, Tint.Mushaf, R.string.mushaf, stringResource(riwayahName(state.riwayah))) { onOpen(Topic.Mushaf) }
             val paper = stringResource(pageThemeName(state.pageTheme))
@@ -175,7 +175,7 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
                 DigitStyle.Western -> "123"
             }) { onOpen(Topic.Numbers) }
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(16.dp))
         Group {
             TopicRow(Icons.Outlined.Download, Tint.Downloads, R.string.downloads, null) { onOpen(Topic.Downloads) }
             TopicRow(Icons.Outlined.Language, Tint.Language, R.string.language, languageName(context)) {
@@ -189,7 +189,7 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
     }
 }
 
-/** Icon tiles in the app's greens and inks rather than a rainbow (same as iOS). */
+/** Icon circles in the app's greens and inks rather than a rainbow (same tints as iOS). */
 private object Tint {
     val Mushaf = Color(0xFF1D6B52)
     val Appearance = Color(0xFF6E5A3C)
@@ -204,39 +204,36 @@ private object Tint {
 
 @Composable
 private fun GroupScope.TopicRow(icon: ImageVector, tint: Color, title: Int, value: String?, onClick: () -> Unit) {
-    Separator(57.dp)
+    Separator(0.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(29.dp).background(tint, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Box(Modifier.size(40.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
-        // The title keeps its width; a long value (a reciter's name) is cut instead.
-        Text(stringResource(title), fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 14.dp))
-        Text(value.orEmpty(), fontSize = 17.sp, color = colors.secondary, maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(start = 12.dp).weight(1f))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.secondary.copy(alpha = 0.7f),
-            modifier = Modifier.padding(start = 4.dp).size(22.dp))
+        // As in Android Settings: the current value is the line under the title; a long one (a reciter's name) is cut.
+        Column(Modifier.padding(start = 16.dp).weight(1f)) {
+            Text(stringResource(title), fontSize = 18.sp, maxLines = 1)
+            if (!value.isNullOrEmpty()) Text(value, fontSize = 14.sp, color = colors.secondary, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
     }
 }
 
 @Composable
 internal fun <T> GroupScope.ChoiceRows(options: List<Triple<T, String, String?>>, selected: T, onSelect: (T) -> Unit) {
     options.forEach { (value, label, sub) ->
-        Separator(16.dp)
+        Separator(0.dp)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected == value, role = Role.RadioButton) { onSelect(value) }
-                .padding(horizontal = 16.dp, vertical = 9.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected == value, role = Role.RadioButton) { onSelect(value) }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
+            SettingsRadio(selected == value)
+            Column(Modifier.padding(start = 16.dp).weight(1f)) {
                 Text(label, fontSize = 17.sp)
-                if (sub != null) Text(sub, fontSize = 13.sp, color = colors.secondary)
-            }
-            if (selected == value) {
-                Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                if (sub != null) Text(sub, fontSize = 14.sp, color = colors.secondary)
             }
         }
     }
@@ -268,7 +265,7 @@ private fun AppearancePage(state: AppState) {
     Header(R.string.surah_headers)
     Group {
         com.quranhub.app.ui.reader.SurahBandStyle.entries.forEachIndexed { i, style ->
-            if (i > 0) Separator(16.dp)
+            Separator(0.dp)
             SurahBandOption(style, selected = state.surahBand == style) { state.updateSurahBand(style) }
         }
     }
@@ -299,9 +296,7 @@ private fun SurahBandOption(style: com.quranhub.app.ui.reader.SurahBandStyle, se
             }
             Text(label, fontSize = 15.sp, color = colors.secondary, modifier = Modifier.padding(top = 6.dp))
         }
-        Box(Modifier.padding(start = 12.dp).size(22.dp)) {
-            if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
-        }
+        Box(Modifier.padding(start = 12.dp)) { SettingsRadio(selected) }
     }
 }
 
@@ -338,7 +333,7 @@ private fun ReadingPage(state: AppState) {
             ProgressStyle.MushafMap to R.string.style_map,
             ProgressStyle.Filmstrip to R.string.style_filmstrip,
         ).forEach { (style, label) ->
-            Separator(16.dp)
+            Separator(0.dp)
             val selected = state.progressStyle == style
             Row(
                 Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { state.updateProgressStyle(style) }
@@ -349,9 +344,7 @@ private fun ReadingPage(state: AppState) {
                     ProgressStrip(style)
                     Text(stringResource(label), fontSize = 15.sp, color = colors.secondary, modifier = Modifier.padding(top = 6.dp))
                 }
-                Box(Modifier.padding(start = 12.dp).size(22.dp)) {
-                    if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
-                }
+                Box(Modifier.padding(start = 12.dp)) { SettingsRadio(selected) }
             }
         }
     }
@@ -366,7 +359,7 @@ private fun <T> GroupScope.ThumbRows(
     thumb: @Composable (T) -> Unit,
 ) {
     options.forEach { (value, label, sub) ->
-        Separator(84.dp)
+        Separator(0.dp)
         Row(
             Modifier.fillMaxWidth().selectable(selected == value, role = Role.RadioButton) { onSelect(value) }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -377,9 +370,7 @@ private fun <T> GroupScope.ThumbRows(
                 Text(label, fontSize = 17.sp)
                 if (sub != null) Text(sub, fontSize = 13.sp, color = colors.secondary)
             }
-            Box(Modifier.padding(start = 12.dp).size(22.dp)) {
-                if (selected == value) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
-            }
+            Box(Modifier.padding(start = 12.dp)) { SettingsRadio(selected == value) }
         }
     }
 }
@@ -393,7 +384,7 @@ private fun RecitationPage(state: AppState) {
     val reciter = remember(state.riwayah, showsPicker) { com.quranhub.app.audio.Reciters.selected(context, state.riwayah) }
     Header(stringResource(R.string.reciter) + " · " + stringResource(riwayahName(state.riwayah)))
     Group {
-        Separator(68.dp)
+        Separator(0.dp)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable { showsPicker = true }.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -403,12 +394,11 @@ private fun RecitationPage(state: AppState) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(reciter.title(locale).name, fontSize = 17.sp, maxLines = 1)
-                    com.quranhub.app.ui.audio.subtitle(reciter, locale)?.let { Text(it, fontSize = 13.sp, color = groupedColors().secondary, maxLines = 1) }
+                    com.quranhub.app.ui.audio.subtitle(reciter, locale)?.let { Text(it, fontSize = 14.sp, color = groupedColors().secondary, maxLines = 1) }
                 }
             } else {
                 Text(stringResource(R.string.reciter), Modifier.weight(1f), fontSize = 17.sp)
             }
-            Chevron()
         }
     }
     if (showsPicker) com.quranhub.app.ui.audio.ReciterPickerSheet(state.riwayah, null) { showsPicker = false }

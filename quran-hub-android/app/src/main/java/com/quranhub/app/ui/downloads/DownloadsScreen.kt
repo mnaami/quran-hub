@@ -92,7 +92,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.sp
-import com.quranhub.app.ui.settings.Chevron
 import com.quranhub.app.ui.settings.Footer
 import com.quranhub.app.ui.settings.Group
 import com.quranhub.app.ui.settings.GroupScope
@@ -202,7 +201,6 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
                 NavRow(stringResource(riwayahLabel(riwayah)), sub, onClick = { onOpen(DlRoute.Mushaf(riwayah)) }, trailing = {
                     if (missing.isEmpty() && !busy) Icon(Icons.Filled.CheckCircle, stringResource(R.string.downloaded), tint = Color(0xFF2E9E5B),
                         modifier = Modifier.padding(start = 8.dp).size(22.dp))
-                    Chevron()
                 })
             }
         }
@@ -213,11 +211,7 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
                 AudioDownloads.applyNetworkSetting(context)
                 packs.applyNetworkSetting()
             }, trailing = {
-                androidx.compose.material3.Switch(checked = DownloadSettings.wifiOnly, onCheckedChange = {
-                    DownloadSettings.change(context, it)
-                    AudioDownloads.applyNetworkSetting(context)
-                    packs.applyNetworkSetting()
-                })
+                com.quranhub.app.ui.settings.SettingsSwitch(DownloadSettings.wifiOnly, groupedColors())
             })
         }
         Footer(stringResource(R.string.wifi_only_footer))

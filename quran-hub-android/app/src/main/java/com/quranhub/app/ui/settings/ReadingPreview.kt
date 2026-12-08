@@ -205,13 +205,10 @@ internal fun ProgressStrip(style: ProgressStyle) {
     }
 }
 
-/** Leading tile of a Reading switch; the same icons as the preview's badges. */
+/** Leading icon of a Reading switch (a plain Material list icon); the same icons as the preview's badges. */
 @Composable
 internal fun ReadingToggleIcon(icon: ImageVector) {
-    Box(Modifier.size(29.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(7.dp)),
-        contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-    }
+    Icon(icon, null, tint = groupedColors().secondary, modifier = Modifier.size(24.dp))
 }
 
 /** Sun = keep screen on; portrait lock = lock portrait. Fade in and out with the switches. */
