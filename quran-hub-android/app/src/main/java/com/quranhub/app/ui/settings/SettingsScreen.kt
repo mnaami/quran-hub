@@ -103,7 +103,7 @@ fun SettingsScreen(state: AppState, modifier: Modifier = Modifier) {
     }
     state.settingsTopic?.let { t ->
         androidx.compose.runtime.LaunchedEffect(t) {
-            if (t == "recite") topic = Topic.Recite
+            topic = Topic.entries.firstOrNull { it.name.equals(t, ignoreCase = true) }
             state.settingsTopic = null
         }
     }
@@ -205,6 +205,24 @@ private object Tint {
 @Composable
 private fun GroupScope.TopicRow(icon: ImageVector, tint: Color, title: Int, value: String?, onClick: () -> Unit) {
     Separator(0.dp)
+    if (colors.hyperOs) {
+        // HyperOS Settings: rounded-square icon, title, the value and a chevron at the end.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(30.dp).background(tint, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(19.dp))
+            }
+            // The title keeps its width; a long value (a reciter's name) is cut instead.
+            Text(stringResource(title), fontSize = 18.sp, maxLines = 1, modifier = Modifier.padding(start = 16.dp))
+            Text(value.orEmpty(), fontSize = 15.sp, color = colors.secondary, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(start = 12.dp).weight(1f))
+            Chevron()
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -230,11 +248,13 @@ internal fun <T> GroupScope.ChoiceRows(options: List<Triple<T, String, String?>>
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SettingsRadio(selected == value)
-            Column(Modifier.padding(start = 16.dp).weight(1f)) {
+            // Material puts the radio button first; HyperOS puts the check at the end.
+            if (!colors.hyperOs) SettingsRadio(selected == value)
+            Column(Modifier.padding(start = if (colors.hyperOs) 0.dp else 16.dp).weight(1f)) {
                 Text(label, fontSize = 17.sp)
                 if (sub != null) Text(sub, fontSize = 14.sp, color = colors.secondary)
             }
+            if (colors.hyperOs) SettingsRadio(selected == value)
         }
     }
 }
@@ -399,6 +419,7 @@ private fun RecitationPage(state: AppState) {
             } else {
                 Text(stringResource(R.string.reciter), Modifier.weight(1f), fontSize = 17.sp)
             }
+            Chevron()
         }
     }
     if (showsPicker) com.quranhub.app.ui.audio.ReciterPickerSheet(state.riwayah, null) { showsPicker = false }
