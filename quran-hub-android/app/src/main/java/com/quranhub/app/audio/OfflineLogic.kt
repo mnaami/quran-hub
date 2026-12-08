@@ -121,6 +121,12 @@ object KeepPlayed {
     fun isTailGap(length: Long, contiguous: Long): Boolean =
         contiguous > 0 && contiguous < length && length - contiguous <= TAIL_GAP_BYTES
 
+    /**
+     * Whether a file fetched ahead is saved as soon as it is fetched. Ayah files: yes, they are
+     * small and about to play. Surah files: no, only once listened through to the end.
+     */
+    fun keepsFetchedAhead(surahFiles: Boolean): Boolean = !surahFiles
+
     /** The copy is whole: exactly [length] bytes. */
     fun isWhole(size: Long, length: Long?): Boolean =
         length != null && length > 0 && DownloadResume.verify(size, length) == DownloadResume.Verdict.Complete

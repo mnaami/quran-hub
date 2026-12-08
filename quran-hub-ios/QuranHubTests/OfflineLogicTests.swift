@@ -110,6 +110,11 @@ final class OfflineLogicTests: XCTestCase {
         XCTAssertFalse(KeepPlayed.canKeep(enabled: true, downloaded: false, length: 1_000, cached: 1_000, free: room - 1))
     }
 
+    func testSurahFilesFetchedAheadAreNotKept() {
+        XCTAssertTrue(KeepPlayed.keepsFetchedAhead(surahFiles: false))
+        XCTAssertFalse(KeepPlayed.keepsFetchedAhead(surahFiles: true))
+    }
+
     func testKeptCopyMustBeWhole() {
         XCTAssertTrue(KeepPlayed.isWhole(size: 1_000, length: 1_000))
         XCTAssertFalse(KeepPlayed.isWhole(size: 999, length: 1_000))

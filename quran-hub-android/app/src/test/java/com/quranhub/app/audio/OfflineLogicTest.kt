@@ -123,6 +123,11 @@ class OfflineLogicTest {
         assertFalse(KeepPlayed.isTailGap(100_000, -1)) // nothing from the start
     }
 
+    @Test fun surahFilesFetchedAheadAreNotKept() {
+        assertTrue(KeepPlayed.keepsFetchedAhead(surahFiles = false))
+        assertFalse(KeepPlayed.keepsFetchedAhead(surahFiles = true))
+    }
+
     @Test fun keptCopyMustBeWhole() {
         assertTrue(KeepPlayed.isWhole(1_000, 1_000))
         assertFalse(KeepPlayed.isWhole(999, 1_000))
