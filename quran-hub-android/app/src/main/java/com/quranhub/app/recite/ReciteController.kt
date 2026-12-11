@@ -12,6 +12,20 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.quranhub.app.data.AyahRef
+import dev.tilawa.Passage
+import dev.tilawa.SessionPolicy
+import dev.tilawa.Tilawa
+import dev.tilawa.TilawaException
+import dev.tilawa.TilawaOptions
+import dev.tilawa.TilawaSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
@@ -44,8 +58,8 @@ data class Mistake(val id: String, val word: WordRef, val errorClass: String, va
 }
 
 /**
- * Recite and check: microphone (or a WAV, for testing) → [Listener] (ONNX Runtime) → [TilawaEngine], with the
- * position and mistakes as Compose state for the reader. One take at a time.
+ * Recite and check and Test me: microphone (or a WAV, for testing) → Tilawa's Android SDK (its engine in QuickJS, the
+ * v3 model in ONNX Runtime), with the position and mistakes as Compose state for the reader. One take at a time.
  */
 @SuppressLint("StaticFieldLeak")
 object ReciteController {
@@ -78,8 +92,13 @@ object ReciteController {
 
     val active get() = status == Status.Loading || status == Status.Listening || status == Status.Finishing
 
-    private var engine: TilawaEngine? = null
-    private var model: OrtModel? = null
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** The engine (model + reference, a few seconds to load): kept between takes, for the tier it was made with. */
+    private var tilawa: Tilawa? = null
+    private var tilawaTier: String? = null
+    private var loading: Deferred<Tilawa>? = null
+    private var session: TilawaSession? = null
     private var recorder: Thread? = null
     private var worker: Thread? = null
     @Volatile private var recording = false
@@ -94,38 +113,49 @@ object ReciteController {
         status = Status.Loading
         tracker = "acquiring"; current = null; candidates = emptyList(); level = -90f; mistakes.clear()
         this.passage = passage
-        val tier = downloads.tier
-        val manifest = tier.manifest
         val app = context.applicationContext
         val generation = ++takes
-        // The model (ONNX Runtime) and the engine (WebView + reference index) load at the same time; listening
-        // starts once both are ready.
-        var engineReady = false
-        fun begin() {
-            if (generation != takes || !engineReady || model == null || status != Status.Loading) return
-            engine?.start(passage, confirmAfterNextWord = HifzPrefs.get(app).strictness == Strictness.Relaxed)
-            status = Status.Listening
-            startAudio(Listener(manifest, model!!), wav)
+        val relaxed = HifzPrefs.get(app).strictness == Strictness.Relaxed
+        scope.launch {
+            try {
+                val engine = engine(app, downloads.tierName)
+                if (generation != takes) return@launch
+                val s = engine.startMemorization(Passage(passage.first, passage.second, passage.third),
+                    SessionPolicy(confirm = if (relaxed) SessionPolicy.Confirm.AfterNextWord else null))
+                if (generation != takes) { s.dispose(); return@launch }
+                session = s
+                // Events arrive on the engine thread; the reader's state changes on the main thread.
+                launch { s.events.collect { e -> val json = JSONObject(e.json); main.post { if (generation == takes) handle(json) } } }
+                status = Status.Listening
+                startAudio(s, wav, generation)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e(TAG, "start", e)
+                if (generation == takes) status = Status.Error((e as? TilawaException)?.name ?: e.message ?: e.javaClass.simpleName)
+            }
         }
-        engine = TilawaEngine(app, downloads.local(ReciteDownloads.REFERENCE), manifest, object : TilawaEngine.Callbacks {
-            override fun onReady() { engineReady = true; begin() }
-            override fun onError(message: String) { Log.w(TAG, "engine: $message"); status = Status.Error(message) }
-            override fun onEvent(event: JSONObject) = handle(event)
-            override fun onEnded(mistakes: String) {
-                Log.i(TAG, "ended: $mistakes")
-                status = Status.Ended
-                release()
-            }
-        })
-        Thread {
-            val m = runCatching { OrtModel(downloads.local(tier.file), manifest) }
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                if (generation != takes) { m.getOrNull()?.close(); return@post }
-                m.onFailure { status = Status.Error(it.message ?: "model"); return@post }
-                model = m.getOrThrow()
-                begin()
-            }
-        }.start()
+    }
+
+    /** The loaded engine for [tier], loading it (once) if needed. Telemetry off: nothing leaves the phone. */
+    private suspend fun engine(app: Context, tier: String): Tilawa {
+        tilawa?.let { if (tilawaTier == tier) return it }
+        releaseEngine()
+        val job = loading ?: scope.async {
+            Tilawa.create(app, TilawaOptions(tier = tier, models = "v3", telemetry = false))
+        }.also { loading = it }
+        return try {
+            job.await().also { tilawa = it; tilawaTier = tier }
+        } finally {
+            if (loading === job) loading = null
+        }
+    }
+
+    /** Lets the engine go (another model size, or the files deleted). */
+    fun releaseEngine() {
+        val t = tilawa ?: return
+        tilawa = null; tilawaTier = null
+        scope.launch { runCatching { t.dispose() } }
     }
 
     private var takes = 0
@@ -148,11 +178,8 @@ object ReciteController {
     }
 
     private fun release() {
-        engine?.close(); engine = null
-        val m = model; model = null
-        // The worker may still be inside a model call; close once it is done.
-        val w = worker; worker = null
-        Thread { w?.join(2000); m?.close() }.start()
+        session?.dispose(); session = null
+        worker = null
         recorder = null
     }
 
@@ -163,9 +190,10 @@ object ReciteController {
                 val word = WordRef.of(e.optJSONObject("expected"))
                     ?: e.optJSONArray("observed")?.optJSONObject(0)?.optJSONObject("word")?.let { WordRef.of(it) }
                 if (word != null && tracker == "locked") current = word
-                val observed = e.optJSONArray("observed")
-                candidates = if (observed == null) emptyList()
-                else (0 until observed.length()).mapNotNull { WordRef.of(observed.optJSONObject(it)?.optJSONObject("word")) }
+                // The places the tracker weighs, best first: observed, then (while ambiguous) its other hypotheses.
+                candidates = listOfNotNull(e.optJSONArray("observed"), e.optJSONArray("hypotheses")).flatMap { a ->
+                    (0 until a.length()).mapNotNull { WordRef.of(a.optJSONObject(it)?.optJSONObject("word")) }
+                }.distinct()
             }
             "checker" -> {
                 val id = e.getString("id")
@@ -178,26 +206,31 @@ object ReciteController {
         }
     }
 
-    @SuppressLint("MissingPermission")
-    private fun startAudio(listener: Listener, wav: File?) {
+    /** Audio (microphone or WAV) → the session, one push at a time; at the end the session decides what is open. */
+    private fun startAudio(session: TilawaSession, wav: File?, generation: Int) {
         queue.clear()
         recording = true
-        val engine = engine ?: return
-        val main = android.os.Handler(android.os.Looper.getMainLooper())
         worker = Thread {
             try {
+                var seconds = 0.0
                 while (true) {
                     val chunk = queue.take()
                     if (chunk === END) break
-                    listener.push(chunk)?.let { engine.push(it) }
+                    runBlocking { session.pushAudio(chunk, SAMPLE_RATE) }
+                    seconds += chunk.size.toDouble() / SAMPLE_RATE
                 }
-                listener.end()?.let { engine.push(it) }
-                Log.i(TAG, "listener done: ${listener.seconds} s")
-                engine.end()
+                runBlocking { session.end() }
+                Log.i(TAG, "listener done: ${"%.2f".format(seconds)} s")
+                main.post {
+                    if (generation != takes) return@post
+                    status = Status.Ended
+                    release()
+                }
             } catch (_: InterruptedException) {
             } catch (e: Throwable) {
+                if (generation != takes) return@Thread
                 Log.e(TAG, "listener", e)
-                main.post { status = Status.Error(e.message ?: e.javaClass.simpleName) }
+                main.post { if (generation == takes) status = Status.Error((e as? TilawaException)?.name ?: e.message ?: e.javaClass.simpleName) }
             }
         }.apply { name = "recite-listener"; start() }
         recorder = Thread {
@@ -213,7 +246,7 @@ object ReciteController {
     }
 
     private fun readMic() {
-        val rate = Fbank.SAMPLE_RATE
+        val rate = SAMPLE_RATE
         val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         @SuppressLint("MissingPermission")
         val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO,
@@ -266,4 +299,5 @@ object ReciteController {
     }
 
     private const val TAG = "Recite"
+    private const val SAMPLE_RATE = 16_000
 }

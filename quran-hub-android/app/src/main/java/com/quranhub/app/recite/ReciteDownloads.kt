@@ -35,12 +35,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
-/** A Tilawa model size (`models-v1.json`, bundled: ids, sizes and sha256 only, never the model). */
-data class ModelTier(val tier: String, val id: String, val version: String, val bytes: Long, val sha256: String, val manifest: ModelManifest) {
-    val file get() = RemoteFile("models/$id/$version/model.onnx", "$id@$version.onnx", bytes, sha256)
+/** A Tilawa model size (`assets/tilawa/models-v3.json`, bundled: ids, sizes and sha256 only, never the model). */
+data class ModelTier(val tier: String, val id: String, val version: String, val fileName: String, val bytes: Long, val sha256: String) {
+    /** On tilawa.dev/v3 under models/; in the SDK's cache as `id@version/model.onnx`, the key the SDK looks for. */
+    val file get() = RemoteFile("models/$id/$version/$fileName", "$id@$version/$fileName", bytes, sha256)
 }
 
-/** A file on tilawa.dev/v1 (immutable paths) and where it goes in the app's files. */
+/**
+ * A file on tilawa.dev/v3 (immutable paths) and its key in the Tilawa SDK's cache: we download it there ourselves
+ * (Wi-Fi rule, resume, progress), and the SDK finds it in place and never downloads it again.
+ */
 data class RemoteFile(val path: String, val localName: String, val bytes: Long, val sha256: String)
 
 /**
@@ -60,16 +64,22 @@ class ReciteDownloads private constructor(private val context: Context) {
     private val prefs = context.getSharedPreferences("recite", Context.MODE_PRIVATE)
     private val work = WorkManager.getInstance(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    val dir = File(context.filesDir, "tilawa").apply { mkdirs() }
+    /** The Tilawa SDK's cache (`Tilawa.create` reads `noBackupFilesDir/tilawa`). */
+    val dir = File(context.noBackupFilesDir, "tilawa").apply { mkdirs() }
+
+    private val registry = JSONObject(context.assets.open("tilawa/models-v3.json").bufferedReader().readText())
 
     val tiers: List<ModelTier> = run {
-        val root = JSONObject(context.assets.open("tilawa/models-v1.json").bufferedReader().readText())
-        val a = root.getJSONArray("tiers")
+        val a = registry.getJSONArray("tiers")
         (0 until a.length()).map { i ->
             val t = a.getJSONObject(i)
-            ModelTier(t.getString("tier"), t.getString("id"), t.getString("version"), t.getLong("bytes"),
-                t.getString("sha256"), ModelManifest.parse(t.getJSONObject("manifest")))
+            ModelTier(t.getString("tier"), t.getString("id"), t.getString("version"), t.getString("file"), t.getLong("bytes"), t.getString("sha256"))
         }
+    }
+
+    /** The Quran reference the v3 models use, at its SDK cache key. */
+    val reference: RemoteFile = registry.getJSONObject("reference").let {
+        RemoteFile(it.getString("path"), it.getString("path"), it.getLong("bytes"), it.getString("sha256"))
     }
 
     /** Settings › Recite and check is on. */
@@ -81,16 +91,23 @@ class ReciteDownloads private constructor(private val context: Context) {
     private val workStates = mutableStateMapOf<String, State>()
 
     val tier: ModelTier get() = tiers.first { it.tier == tierName }
-    val files: List<RemoteFile> get() = listOf(tier.file, REFERENCE)
+    val files: List<RemoteFile> get() = listOf(tier.file, reference)
 
     init {
         scope.launch { work.getWorkInfosByTagFlow(TAG).collect(::onWork) }
+        // Tilawa 1.0's files (v1 model, ref-v2) lived in filesDir/tilawa: the v3 ones replace them.
+        val old = File(context.filesDir, "tilawa")
+        if (old.exists()) scope.launch(Dispatchers.IO) {
+            old.deleteRecursively()
+            File(context.cacheDir, "tilawa-parts").deleteRecursively()
+            withContext(Dispatchers.Main) { revision++; if (enabled) downloadMissing() }
+        }
     }
 
     fun local(file: RemoteFile) = File(dir, file.localName)
     fun isInstalled(file: RemoteFile) = local(file).let { it.exists() && it.length() == file.bytes }
     val ready: Boolean get() { revision; return files.all(::isInstalled) }
-    val usedBytes: Long get() { revision; return dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L }
+    val usedBytes: Long get() { revision; return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
 
     /** Model and reference together. */
     val state: State get() {
@@ -130,7 +147,8 @@ class ReciteDownloads private constructor(private val context: Context) {
         tierName = name
         prefs.edit { putString("tier", name) }
         // One model at a time on the phone: the other size goes once this one is chosen.
-        scope.launch(Dispatchers.IO) { local(old).delete(); partOf(old).delete(); withContext(Dispatchers.Main) { revision++ } }
+        ReciteController.releaseEngine()
+        scope.launch(Dispatchers.IO) { local(old).parentFile?.deleteRecursively(); partOf(old).delete(); withContext(Dispatchers.Main) { revision++ } }
         if (enabled) downloadMissing()
     }
 
@@ -151,6 +169,7 @@ class ReciteDownloads private constructor(private val context: Context) {
     fun delete() {
         files.forEach { work.cancelUniqueWork("tilawa-${it.localName}") }
         workStates.clear()
+        ReciteController.releaseEngine()
         scope.launch(Dispatchers.IO) {
             dir.listFiles()?.forEach { it.deleteRecursively() }
             File(context.cacheDir, "tilawa-parts").deleteRecursively()
@@ -158,7 +177,7 @@ class ReciteDownloads private constructor(private val context: Context) {
         }
     }
 
-    internal fun partOf(file: RemoteFile) = File(File(context.cacheDir, "tilawa-parts").apply { mkdirs() }, "${file.localName}.part")
+    internal fun partOf(file: RemoteFile) = File(File(context.cacheDir, "tilawa-parts").apply { mkdirs() }, "${file.localName.replace('/', '_')}.part")
 
     private fun onWork(infos: List<WorkInfo>) {
         val next = HashMap<String, State>()
@@ -183,10 +202,7 @@ class ReciteDownloads private constructor(private val context: Context) {
     }
 
     companion object {
-        const val BASE = "https://tilawa.dev/v1/"
-        /** `reference/ref-v2.json` as listed in https://tilawa.dev/v1/manifest.json. */
-        val REFERENCE = RemoteFile("reference/ref-v2.json", "ref-v2.json", 4_749_281,
-            "f236384ea91e81ad554ba2777bc4073c3ff41e34120343a8a474571c577b7727")
+        const val BASE = "https://tilawa.dev/v3/"
         const val TAG = "tilawa"
         const val KEY_PATH = "path"
         const val KEY_NAME = "name"
@@ -217,7 +233,7 @@ class TilawaDownloadWorker(context: Context, params: WorkerParameters) : Corouti
             download(URL(ReciteDownloads.BASE + file.path), part, file.bytes)
             if (part.length() != file.bytes) throw IntegrityException("${file.localName}: ${part.length()} of ${file.bytes} bytes")
             if (PackStorage.sha256(part) != file.sha256) throw IntegrityException("${file.localName}: checksum mismatch")
-            val target = d.local(file)
+            val target = d.local(file).apply { parentFile?.mkdirs() }
             if (!part.renameTo(target)) { part.copyTo(target, overwrite = true); part.delete() }
             Result.success()
         } catch (e: IntegrityException) {

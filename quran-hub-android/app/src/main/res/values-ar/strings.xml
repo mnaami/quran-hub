@@ -299,7 +299,7 @@
     <string name="recite_skipped_passage">مقطع متجاوز</string>
     <string name="recite_ayah_word">الآية %1$s · الكلمة %2$s</string>
     <string name="recite_error">حدث خطأ: %1$s</string>
-    <string name="recite_credit">تصحيح التلاوة بمحرك Tilawa (github.com/yazinsai/tilawa) من yazinsai: الشيفرة برخصة MIT وأوزان النموذج برخصة CC BY 4.0. دُرّب النموذج وقُيّم على بيانات tlog من Tarteel (CC BY) وQuranic Universal Ayahs ومعيار المحاذاة QUD من QUD Technologies (CC BY)، وهو مقطّر من obadx/muaalem-model-v3_2 (MIT) ويستخدم قائمة أصوات quran-transcript (MIT) وبنية k2-fsa icefall (Apache 2.0). ومرجع نص القرآن فيه مأخوذ من النص العثماني لموقع تنزيل (tanzil.net). يعمل على ONNX Runtime (MIT).</string>
+    <string name="recite_credit">تصحيح التلاوة بمحرك Tilawa 2.4 (github.com/yazinsai/tilawa) من yazinsai: الشيفرة ومكتبة أندرويد برخصة MIT وأوزان نموذج v3 برخصة CC BY 4.0. دُرّب النموذج على tlog من Tarteel (CC BY 4.0)، وeveryayah وikhlas_recitations وmuaalem-annotated-v3 وqdat وquran-recitation-errors (MIT)، وfawazahmed0/quran-audio (CC0)، وQuran-Ayah-Corpus وQuranic-Recitation-Data (Apache 2.0)، وتسجيلات بموافقة أصحابها من tilawa.dev. ومرجع نص القرآن فيه محوّل إلى أصوات بأداة quran-transcript (MIT) من النص العثماني لموقع تنزيل (tanzil.net). يعمل على QuickJS (MIT) وONNX Runtime (MIT).</string>
     <!-- الحفظ: اختبر حفظي -->
     <string name="hifz">الحفظ</string>
     <string name="practice">تدرّب</string>

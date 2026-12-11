@@ -20,6 +20,9 @@ android {
         // A release build needs an HTTPS/CDN host (see README).
         val manifestUrl = providers.gradleProperty("quranHubManifestUrl").getOrElse("http://127.0.0.1:8080/manifest.json")
         buildConfigField("String", "DEFAULT_MANIFEST_URL", "\"$manifestUrl\"")
+        // ARM phones only: ONNX Runtime (from the Tilawa SDK) is 26-36 MB per ABI, stored uncompressed, and the x86
+        // builds would add ~90 MB for emulators we don't use (the Mac's are arm64).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
@@ -48,7 +51,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     // Recite and check: runs Tilawa's listener model (downloaded on demand, never bundled).
-    implementation(libs.onnxruntime.android)
+    // Tilawa (recitation tracking and mistakes): its own engine in QuickJS with ONNX Runtime, from Maven Central.
+    implementation(libs.tilawa.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "source": "@tilawa/core 2.4.0 dist/models-v3.json (ids, sizes, sha256; the model itself is downloaded)",
+  "base": "https://tilawa.dev/v3/",
+  "reference": {
+    "path": "reference/ref-v3.json",
+    "bytes": 8517268,
+    "sha256": "9e9cdfa8e6cf394306b0980d9a0db33040aa187fbb1ad2c797271eaf555ed077"
+  },
+  "tiers": [
+    {
+      "tier": "lite",
+      "id": "tilawa-v3-lite-c16-l256-int8",
+      "version": "1",
+      "file": "model.onnx",
+      "bytes": 24869045,
+      "sha256": "532f6195f75e4801ce4f99797de891debc5dc6bde27d9cfc4d9a8ab87409533a"
+    },
+    {
+      "tier": "full",
+      "id": "tilawa-v3-full-c16-l256-int8",
+      "version": "1",
+      "file": "model.onnx",
+      "bytes": 68114094,
+      "sha256": "411d8e8b2767953c456bb0fe1daa937b7de8631f8e88e8fbed647c3b09c4f6b0"
+    }
+  ]
+}
