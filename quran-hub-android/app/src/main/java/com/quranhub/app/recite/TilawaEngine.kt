@@ -57,10 +57,13 @@ class TilawaEngine(context: Context, private val reference: File, private val ma
         web.loadUrl("https://$HOST/")
     }
 
-    /** Starts a session; memorization when [passage] is given (surah, from ayah, to ayah), else free recitation. */
-    fun start(passage: Triple<Int, Int, Int>?) {
+    /**
+     * Starts a session; memorization when [passage] is given (surah, from ayah, to ayah), else free recitation.
+     * [confirmAfterNextWord]: a mistake is confirmed only once the next word is heard too (relaxed checking).
+     */
+    fun start(passage: Triple<Int, Int, Int>?, confirmAfterNextWord: Boolean = false) {
         val (s, a, b) = passage ?: Triple(0, 0, 0)
-        js("TilawaBridge.start('${if (passage != null) "memorization" else "free"}', $s, $a, $b, false)")
+        js("TilawaBridge.start('${if (passage != null) "memorization" else "free"}', $s, $a, $b, $confirmAfterNextWord)")
     }
 
     fun push(evidence: PhonemeEvidence) = js("TilawaBridge.push(${JSONObject.quote(evidence.toJson())})")

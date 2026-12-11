@@ -103,7 +103,7 @@ object ReciteController {
         var engineReady = false
         fun begin() {
             if (generation != takes || !engineReady || model == null || status != Status.Loading) return
-            engine?.start(passage)
+            engine?.start(passage, confirmAfterNextWord = HifzPrefs.get(app).strictness == Strictness.Relaxed)
             status = Status.Listening
             startAudio(Listener(manifest, model!!), wav)
         }

@@ -323,6 +323,11 @@
     <string name="reveal_bars_sub">A soft bar the width of each hidden word</string>
     <string name="reveal_blank">Blank</string>
     <string name="reveal_blank_sub">Only the ayah markers show</string>
+    <string name="hifz_mistakes">Mistakes</string>
+    <string name="hifz_strict">Strict</string>
+    <string name="hifz_strict_sub">A mistake counts as soon as it is heard.</string>
+    <string name="hifz_relaxed">Relaxed</string>
+    <string name="hifz_relaxed_sub">Waits for the next word too, so a word you correct at once, or one the phone mishears, is not counted.</string>
     <string name="hifz_footer">Test me hides the passage and shows each word as you recite it. Without the listening model, or in Warsh, it works by touch.</string>
     <string name="hifz_model_title">Listening model (%1$s)</string>
     <string name="hifz_model_footer">Used by Test me and Recite and check to follow your recitation on the phone. Change the size in Settings › Hifz.</string>
