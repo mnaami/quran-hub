@@ -64,6 +64,11 @@ object ReciteController {
     var tracker by mutableStateOf("acquiring"); private set
     /** The word the reciter is on (once the tracker has locked). */
     var current by mutableStateOf<WordRef?>(null); private set
+    /**
+     * Every word the tracker is considering, best first, including before it locks (acquiring, or ambiguous
+     * between places that sound alike). Test me, which knows the ayah to expect, uses these to show words at once.
+     */
+    var candidates by mutableStateOf<List<WordRef>>(emptyList()); private set
     /** Input level in dBFS, for the meter. */
     var level by mutableFloatStateOf(-90f); private set
     /** Mistakes by checker id; resolved and uncertain ones are dropped. */
@@ -87,32 +92,38 @@ object ReciteController {
         val downloads = ReciteDownloads.get(context)
         if (!downloads.ready) { status = Status.Error("model not downloaded"); return }
         status = Status.Loading
-        tracker = "acquiring"; current = null; level = -90f; mistakes.clear()
+        tracker = "acquiring"; current = null; candidates = emptyList(); level = -90f; mistakes.clear()
         this.passage = passage
         val tier = downloads.tier
         val manifest = tier.manifest
         val app = context.applicationContext
         val generation = ++takes
+        // The model (ONNX Runtime) and the engine (WebView + reference index) load at the same time; listening
+        // starts once both are ready.
+        var engineReady = false
+        fun begin() {
+            if (generation != takes || !engineReady || model == null || status != Status.Loading) return
+            engine?.start(passage)
+            status = Status.Listening
+            startAudio(Listener(manifest, model!!), wav)
+        }
+        engine = TilawaEngine(app, downloads.local(ReciteDownloads.REFERENCE), manifest, object : TilawaEngine.Callbacks {
+            override fun onReady() { engineReady = true; begin() }
+            override fun onError(message: String) { Log.w(TAG, "engine: $message"); status = Status.Error(message) }
+            override fun onEvent(event: JSONObject) = handle(event)
+            override fun onEnded(mistakes: String) {
+                Log.i(TAG, "ended: $mistakes")
+                status = Status.Ended
+                release()
+            }
+        })
         Thread {
             val m = runCatching { OrtModel(downloads.local(tier.file), manifest) }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 if (generation != takes) { m.getOrNull()?.close(); return@post }
                 m.onFailure { status = Status.Error(it.message ?: "model"); return@post }
                 model = m.getOrThrow()
-                engine = TilawaEngine(app, downloads.local(ReciteDownloads.REFERENCE), manifest, object : TilawaEngine.Callbacks {
-                    override fun onReady() {
-                        engine?.start(passage)
-                        status = Status.Listening
-                        startAudio(Listener(manifest, model!!), wav)
-                    }
-                    override fun onError(message: String) { Log.w(TAG, "engine: $message"); status = Status.Error(message) }
-                    override fun onEvent(event: JSONObject) = handle(event)
-                    override fun onEnded(mistakes: String) {
-                        Log.i(TAG, "ended: $mistakes")
-                        status = Status.Ended
-                        release()
-                    }
-                })
+                begin()
             }
         }.start()
     }
@@ -128,7 +139,7 @@ object ReciteController {
             worker?.interrupt()
             release()
             status = Status.Idle
-            mistakes.clear(); current = null; passage = null
+            mistakes.clear(); current = null; candidates = emptyList(); passage = null
             return
         }
         if (status != Status.Listening) return
@@ -152,6 +163,9 @@ object ReciteController {
                 val word = WordRef.of(e.optJSONObject("expected"))
                     ?: e.optJSONArray("observed")?.optJSONObject(0)?.optJSONObject("word")?.let { WordRef.of(it) }
                 if (word != null && tracker == "locked") current = word
+                val observed = e.optJSONArray("observed")
+                candidates = if (observed == null) emptyList()
+                else (0 until observed.length()).mapNotNull { WordRef.of(observed.optJSONObject(it)?.optJSONObject("word")) }
             }
             "checker" -> {
                 val id = e.getString("id")
