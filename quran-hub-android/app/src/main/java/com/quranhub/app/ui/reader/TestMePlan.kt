@@ -51,6 +51,10 @@ object TestMePlan {
 
     const val LEAD = 2
 
+    /** The best of the tracker's [candidates] (best first) that [accepts] takes, or null. */
+    fun firstAccepted(words: List<WordKey>, revealed: Int, candidates: List<WordKey>): WordKey? =
+        candidates.firstOrNull { accepts(words, revealed, it) }
+
     /** How long the words fade in: about 150 ms a word, at most 600 ms however many come back at once. */
     fun fadeMillis(words: Int): Int = (words * 150).coerceIn(0, 600)
 }

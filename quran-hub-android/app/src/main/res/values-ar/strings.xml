@@ -316,6 +316,8 @@
     <string name="test_me_from_here">اختبر حفظي من هنا</string>
     <string name="tm_hint">تلميح</string>
     <string name="tm_next">التالية</string>
+    <string name="tm_ready_wait">انتظر لحظة ثم ابدأ القراءة</string>
+    <string name="tm_go">ابدأ القراءة</string>
     <string name="tm_touch_status">المس للإظهار</string>
     <string name="tm_touch_sub">اضغط مطولًا على كلمة أخطأت فيها</string>
     <string name="tm_progress">%1$s من %2$s كلمة</string>
@@ -337,6 +339,11 @@
     <string name="reveal_bars_sub">شريط خفيف بعرض كل كلمة مخفية</string>
     <string name="reveal_blank">فراغ</string>
     <string name="reveal_blank_sub">تظهر علامات الآيات فقط</string>
+    <string name="hifz_mistakes">الأخطاء</string>
+    <string name="hifz_strict">صارم</string>
+    <string name="hifz_strict_sub">يُحتسب الخطأ فور سماعه.</string>
+    <string name="hifz_relaxed">متسامح</string>
+    <string name="hifz_relaxed_sub">ينتظر الكلمة التالية أيضًا، فلا يُحتسب ما صحّحته فورًا أو ما أخطأ الهاتف في سماعه.</string>
     <string name="hifz_footer">يُخفي «اختبر حفظي» المقطع ويُظهر كل كلمة عند تلاوتها. من دون نموذج الاستماع، أو في رواية ورش، يعمل باللمس.</string>
     <string name="hifz_model_title">نموذج الاستماع (%1$s)</string>
     <string name="hifz_model_footer">يستخدمه «اختبر حفظي» و«التسميع والتصحيح» لمتابعة تلاوتك على الهاتف. غيّر الحجم من الإعدادات › الحفظ.</string>

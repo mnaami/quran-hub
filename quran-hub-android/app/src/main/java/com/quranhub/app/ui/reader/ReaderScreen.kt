@@ -265,8 +265,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         if (TestMe.running) TestMe.stop() else TestMe.close()
     }
     // Follow the reciter onto the next page.
+    LaunchedEffect(com.quranhub.app.recite.ReciteController.candidates) { TestMe.onCurrent() }
     LaunchedEffect(com.quranhub.app.recite.ReciteController.current) {
-        TestMe.onCurrent()
         val word = com.quranhub.app.recite.ReciteController.current ?: return@LaunchedEffect
         val page = store?.pageOf(word.ayahRef) ?: return@LaunchedEffect
         // Test me turns pages only for words it accepted (below), never for a match elsewhere.
@@ -598,6 +598,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                     })
             }
         }
+        TestMeGetReady(Modifier.align(Alignment.Center))
         Column(
             // Narrower on wide screens (landscape), centred.
             Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset).widthIn(max = 640.dp),

@@ -25,6 +25,7 @@ import com.quranhub.app.data.Riwayah
 import com.quranhub.app.recite.HifzPrefs
 import com.quranhub.app.recite.ReciteDownloads
 import com.quranhub.app.recite.RevealStyle
+import com.quranhub.app.recite.Strictness
 
 /** Settings › Hifz: Recite and check, and how Test me hides words. Recite and check: the switch (turning it on downloads the model), model size, download and delete. */
 @Composable
@@ -53,6 +54,15 @@ internal fun RecitePage(state: AppState) {
         ), hifz.revealStyle, hifz::chooseRevealStyle)
     }
     Footer(stringResource(R.string.hifz_footer))
+
+    // How sure the checker must be before a mistake counts.
+    Header(R.string.hifz_mistakes)
+    Group {
+        ChoiceRows(listOf(
+            Triple(Strictness.Strict, stringResource(R.string.hifz_strict), stringResource(R.string.hifz_strict_sub)),
+            Triple(Strictness.Relaxed, stringResource(R.string.hifz_relaxed), stringResource(R.string.hifz_relaxed_sub)),
+        ), hifz.strictness, hifz::chooseStrictness)
+    }
 
     // Model and download only matter once Recite and check is on (or something is left to delete).
     if (d.enabled || d.usedBytes > 0 || d.state != ReciteDownloads.State.NotInstalled) {

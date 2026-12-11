@@ -75,11 +75,14 @@ object TestMe {
     /** Microphone: the last word the tracker locked on inside the expected ayah (see [TestMePlan.accepts]). */
     var heard by mutableStateOf<WordKey?>(null); private set
 
-    /** The tracker locked on a word (microphone); only the expected ayah counts. */
+    /**
+     * The tracker moved (microphone). Only the expected ayah counts, so its words show as soon as the tracker
+     * considers them, without waiting for it to lock: it hesitates for a while between places that sound alike
+     * (الم opens six surahs) and at the start of every take.
+     */
     fun onCurrent() {
         if (!running || touch) return
-        val word = ReciteController.current?.let(::layoutKey) ?: return
-        if (!TestMePlan.accepts(words, revealed, word)) return
+        val word = TestMePlan.firstAccepted(words, revealed, ReciteController.candidates.map(::layoutKey)) ?: return
         heard = word
         revealed = TestMePlan.revealedAfter(order, revealed, word)
     }
