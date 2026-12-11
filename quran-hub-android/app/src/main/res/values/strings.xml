@@ -300,6 +300,8 @@
     <string name="test_me_from_here">Test me from here</string>
     <string name="tm_hint">Hint</string>
     <string name="tm_next">Next</string>
+    <string name="tm_ready_wait">Wait a moment, then start reciting</string>
+    <string name="tm_go">Start reciting</string>
     <string name="tm_touch_status">Tap to reveal</string>
     <string name="tm_touch_sub">Long-press a word you got wrong</string>
     <string name="tm_progress">%1$s of %2$s words</string>

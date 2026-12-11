@@ -50,6 +50,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -187,6 +189,53 @@ private fun ModelOffer(d: ReciteDownloads) {
                 TextButton(onClick = { if (d.enabled) d.downloadMissing() else d.enable() }) {
                     Text(stringResource(if (s is ReciteDownloads.State.Failed) R.string.try_again else R.string.recite_download))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Test me with the microphone: while the model and engine load, a card in the middle of the page says to wait
+ * (a microphone with rings spreading out); once listening starts it turns to "Start reciting" for a moment.
+ */
+@Composable
+internal fun TestMeGetReady(modifier: Modifier = Modifier) {
+    val status = ReciteController.status
+    val loading = TestMe.running && !TestMe.touch && status == Status.Loading
+    var go by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var wasLoading by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(loading, status) {
+        if (loading) { wasLoading = true; go = false; return@LaunchedEffect }
+        if (wasLoading && TestMe.running && status == Status.Listening) {
+            wasLoading = false; go = true
+            kotlinx.coroutines.delay(1400)
+        }
+        wasLoading = false; go = false
+    }
+    androidx.compose.animation.AnimatedVisibility(loading || go, modifier,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.9f),
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.9f)) {
+        val accent by animateColorAsState(if (go) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary, label = "ready")
+        val rings = androidx.compose.animation.core.rememberInfiniteTransition(label = "rings")
+        val t by rings.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearEasing)), label = "t")
+        Surface(shape = RoundedCornerShape(28.dp), tonalElevation = 3.dp, shadowElevation = 8.dp) {
+            Column(Modifier.padding(horizontal = 28.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(96.dp).drawBehind {
+                    // Two rings spreading out from the microphone, half a cycle apart.
+                    for (k in 0..1) {
+                        val f = (t + k * 0.5f) % 1f
+                        drawCircle(accent.copy(alpha = 0.35f * (1f - f)), radius = size.minDimension / 2 * (0.5f + 0.5f * f))
+                    }
+                }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
+                        Icon(if (go) Icons.Filled.CheckCircle else Icons.Outlined.Mic, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                    }
+                }
+                Text(stringResource(if (go) R.string.tm_go else R.string.recite_loading), fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp))
+                if (!go) Text(stringResource(R.string.tm_ready_wait), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

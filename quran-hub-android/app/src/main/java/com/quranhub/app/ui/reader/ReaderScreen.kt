@@ -598,6 +598,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                     })
             }
         }
+        TestMeGetReady(Modifier.align(Alignment.Center))
         Column(
             // Narrower on wide screens (landscape), centred.
             Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset).widthIn(max = 640.dp),
