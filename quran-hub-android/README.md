@@ -20,7 +20,7 @@ Android versions lay out the text with the system shaper.
 cd quran-hub-android
 ./gradlew assembleDebug testDebugUnitTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.quranhub.app/.MainActivity
+adb shell am start -n com.verathic.quranhub.app/com.quranhub.app.MainActivity
 ```
 
 Xiaomi / POCO phones also need **Developer options › Install via USB** turned

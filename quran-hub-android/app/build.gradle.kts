@@ -19,7 +19,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.quranhub.app"
+        // Store id (permanent once on Play). The Kotlin namespace stays com.quranhub.app.
+        applicationId = "com.verathic.quranhub.app"
         minSdk = 26
         targetSdk = 37
         // Play needs a higher versionCode for every upload: -PversionCode=N (or bump the default here).
