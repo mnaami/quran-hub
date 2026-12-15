@@ -35,7 +35,7 @@ fun SourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Text(stringResource(R.string.sources), style = MaterialTheme.typography.headlineMedium)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Text(stringResource(R.string.warsh_mushaf), style = MaterialTheme.typography.titleSmall,
+            Text(stringResource(R.string.mushaf), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
             KfgqpcCredit()
             Text(stringResource(R.string.tafsir), style = MaterialTheme.typography.titleSmall,
@@ -68,8 +68,8 @@ fun SourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
 /** The attribution KFGQPC asked for, always in both Arabic and English, whatever the app language. */
 object KfgqpcCreditText {
-    const val ARABIC = "خط ونص رواية ورش عن نافع من مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة، يُستخدم بإذنه ودون أي تعديل."
-    const val ENGLISH = "Warsh ʿan Nāfiʿ font and text by the King Fahd Complex for the Printing of the Holy Quran, Madinah. Used with permission, unmodified."
+    const val ARABIC = "خط ونص روايتي حفص عن عاصم وورش عن نافع من مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة، يُستخدم بإذنه ودون أي تعديل."
+    const val ENGLISH = "Ḥafṣ ʿan ʿĀṣim and Warsh ʿan Nāfiʿ fonts and text by the King Fahd Complex for the Printing of the Holy Quran, Madinah. Used with permission, unmodified."
 }
 
 @Composable

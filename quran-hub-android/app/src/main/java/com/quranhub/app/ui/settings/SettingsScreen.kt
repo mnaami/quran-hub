@@ -270,7 +270,7 @@ private fun MushafPage(state: AppState) {
             Triple(Riwayah.Warsh, stringResource(R.string.warsh), stringResource(R.string.settings_warsh_from_nafi)),
         ), state.riwayah, state::updateRiwayah)
     }
-    if (state.riwayah == Riwayah.Warsh) KfgqpcCredit(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+    KfgqpcCredit(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
 }
 
 @Composable

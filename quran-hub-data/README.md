@@ -8,7 +8,7 @@
 > not be modified in any way. Production resource packs need written
 > permission from Quran Foundation (or another licensed source).
 
-## Hafs page layout (QPC V2)
+## Hafs page layout (QPC V2, dev comparison only)
 
 ```bash
 /usr/bin/python3 scripts/build_hafs_layout.py               # pages 1-3 (default)
@@ -55,6 +55,20 @@ Output (`out/`, git-ignored):
 
 Lines that have no words (surah headers and basmalah lines) are not in `words`.
 The reader fills them in from where the next surah starts.
+
+## Hafs and Warsh layouts (KFGQPC official files) — what ships
+
+Both riwayat are built from KFGQPC's Mushaf Publisher 3.16, which holds the
+word-by-word layout of each (tables Hafs_Word / Warsh_Word) and their QCF4 page
+fonts. Hafs: 604 pages, 6236 ayat, fonts QCF4_Hafs_01_W..47_W; juz and quarter
+starts match the QPC build exactly. KFGQPC's permission covers both (Hafs
+confirmed by Mohammed 2026-12-15). The QPC Hafs build below stays for comparison
+only and must not be published.
+
+```bash
+python3 scripts/build_warsh_layout.py --publisher ~/Downloads/Mushaf-Publisher-3.16.zip --riwayah hafs
+python3 scripts/build_warsh_layout.py --publisher ~/Downloads/Mushaf-Publisher-3.16.zip --riwayah warsh
+```
 
 ## Warsh layout (KFGQPC official files)
 

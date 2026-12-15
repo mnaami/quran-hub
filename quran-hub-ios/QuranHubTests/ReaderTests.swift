@@ -8,7 +8,7 @@ final class PageGeometryTests: XCTestCase {
     private func geometry(page: Int) throws -> PageGeometry {
         let store = try XCTUnwrap(LayoutStore.hafsDevPack)
         let layout = try XCTUnwrap(store.page(page))
-        let font = try XCTUnwrap(PageFontLoader.postScriptName(forPage: page))
+        let font = try XCTUnwrap(store.fontName(forPage: page))
         return PageGeometry(layout: layout, unitWidths: GlyphMeasurer.unitWidths(for: layout, fontName: font), size: size)
     }
 
@@ -110,7 +110,8 @@ final class AyahTextTests: XCTestCase {
         let words = store.ayahWords(AyahRef(surah: 1, ayah: 2))
         XCTAssertEqual(words.count, 4)
         let text = AyahText.copyText(words: words, ayah: AyahRef(surah: 1, ayah: 2))
-        XCTAssertTrue(text.hasPrefix("ٱلْحَمْدُ"), text)
+        // KFGQPC Unicode text: sukun is U+06E1, as in their Uthmanic Hafs font.
+        XCTAssertTrue(text.hasPrefix("ٱلۡحَمۡدُ"), text)
         XCTAssertTrue(text.hasSuffix(" [1:2]"), text)
     }
 

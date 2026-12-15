@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Build versioned, downloadable resource packs + manifest.json from out/.
 
-DEV/PROTOTYPE ONLY: the Hafs (Quran.com / QPC) data is not licensed for
-distribution. Warsh (KFGQPC, official files) is used with KFGQPC's permission
-(docs/warsh-sources.md). Packs are for local testing against quran-hub-server's
-dev server. Do not upload them anywhere public.
+Hafs and Warsh come from KFGQPC's official files (build_warsh_layout.py
+--riwayah hafs|warsh), used with KFGQPC's permission (docs/warsh-sources.md).
+The older Hafs build (build_hafs_layout.py, Quran.com / QPC) is not licensed
+for distribution: never publish packs built from it. Tafsir books carry their
+own licences (docs/); publish only those cleared for release.
 
 Usage:
     /usr/bin/python3 scripts/build_packs.py                     # -> ../quran-hub-server/public
@@ -17,8 +18,10 @@ The search index (build_search.py) is added to the layout DBs first.
 
 Packs (each a deterministic zip; files at the zip root):
     core              shared fonts (surah-name calligraphy)
-    hafs-layout       hafs_layout.db (pages, words, surahs, juz, rub) - also feeds the index
-    hafs-fonts-NN     QPC V2 page fonts for juz NN (pages by juz start), NN = 01..30
+    hafs-layout       hafs_layout.db (KFGQPC) + QCF4_Hafs_01_W (pages 1-15 and every basmalah)
+                      + QCF4_QBSML (surah names); also feeds the index
+    hafs-fonts-NN     QCF4_Hafs_NN_W.ttf, NN = 02..47 (pages from page_fonts); for the older
+                      QPC build: p<N>.ttf for juz NN, NN = 01..30
     warsh-layout      warsh_layout.db (build_warsh_layout.py) + QCF4_Warsh_01_W (pages 1-14 and
                       every basmalah) + QCF4_QBSML (surah names)
     warsh-fonts-NN    QCF4_Warsh_NN_W.ttf, NN = 02..50 (pages from page_fonts)
@@ -72,10 +75,30 @@ def juz_ranges(db: Path) -> list[tuple[int, int, int]]:
     return [(i + 1, s, (starts[i + 1] - 1) if i + 1 < 30 else 604) for i, s in enumerate(starts)]
 
 
-def warsh_font_ranges(db: Path) -> list[tuple[str, int, int]]:
-    """(font file, first page, last page) of the QCF4 Warsh page fonts."""
+def font_ranges(db: Path) -> list[tuple[str, int, int]]:
+    """(font file, first page, last page) of a KFGQPC layout's QCF4 page fonts; [] for the QPC build."""
+    if not sqlite3.connect(db).execute("SELECT 1 FROM sqlite_master WHERE name = 'page_fonts'").fetchone():
+        return []
     return sqlite3.connect(db).execute(
         "SELECT font_file, MIN(page), MAX(page) FROM page_fonts GROUP BY font_file ORDER BY MIN(page)").fetchall()
+
+
+def kfgqpc_specs(riwayah: str, name: str, name_ar: str, db: Path, ranges, fonts: Path) -> list[dict]:
+    """Layout pack (DB + the first page font, which also has every basmalah, + surah names) and one
+    pack per other QCF4 page font."""
+    first_font = ranges[0][0]
+    specs = [dict(id=f"{riwayah}-layout", riwayah=riwayah, kind="layout", title=f"{name} page layout",
+                  titleAr=f"تخطيط صفحات {name_ar}", pages=[1, 604],
+                  files=[db, fonts / first_font, fonts / "QCF4_QBSML.ttf"])]
+    for font, first, last in ranges:
+        if font == first_font:
+            continue
+        number = int(font.split("_")[2])
+        specs.append(dict(
+            id=f"{riwayah}-fonts-{number:02d}", riwayah=riwayah, kind="fonts",
+            title=f"{name} pages {first}-{last}", titleAr=f"{name_ar} - الصفحات {first}-{last}",
+            pages=[first, last], files=[fonts / font]))
+    return specs
 
 
 def main() -> int:
@@ -103,25 +126,20 @@ def main() -> int:
     specs: list[dict] = [
         dict(id="core", riwayah=None, kind="core", title="Core", titleAr="الأساسيات",
              pages=None, files=[fonts / "sura_names.ttf"]),
-        dict(id="hafs-layout", riwayah="hafs", kind="layout", title="Hafs page layout",
-             titleAr="تخطيط صفحات حفص", pages=[1, 604], files=[src / "hafs_layout.db"]),
     ]
-    for juz, first, last in juz_ranges(src / "hafs_layout.db"):
-        specs.append(dict(
-            id=f"hafs-fonts-{juz:02d}", riwayah="hafs", kind="fonts",
-            title=f"Hafs juz {juz}", titleAr=f"حفص - الجزء {juz}", pages=[first, last],
-            files=[fonts / f"p{p}.ttf" for p in range(first, last + 1)]))
-    specs.append(dict(id="warsh-layout", riwayah="warsh", kind="layout", title="Warsh page layout",
-                      titleAr="تخطيط صفحات ورش", pages=[1, 604],
-                      files=[src / "warsh_layout.db", fonts / "QCF4_Warsh_01_W.ttf", fonts / "QCF4_QBSML.ttf"]))
-    for font, first, last in warsh_font_ranges(src / "warsh_layout.db"):
-        if font == "QCF4_Warsh_01_W.ttf":
-            continue
-        number = int(font.split("_")[2])
-        specs.append(dict(
-            id=f"warsh-fonts-{number:02d}", riwayah="warsh", kind="fonts",
-            title=f"Warsh pages {first}-{last}", titleAr=f"ورش - الصفحات {first}-{last}", pages=[first, last],
-            files=[fonts / font]))
+    hafs_fonts = font_ranges(src / "hafs_layout.db")
+    if hafs_fonts:
+        specs += kfgqpc_specs("hafs", "Hafs", "حفص", src / "hafs_layout.db", hafs_fonts, fonts)
+    else:
+        specs.append(dict(id="hafs-layout", riwayah="hafs", kind="layout", title="Hafs page layout",
+                          titleAr="تخطيط صفحات حفص", pages=[1, 604], files=[src / "hafs_layout.db"]))
+        for juz, first, last in juz_ranges(src / "hafs_layout.db"):
+            specs.append(dict(
+                id=f"hafs-fonts-{juz:02d}", riwayah="hafs", kind="fonts",
+                title=f"Hafs juz {juz}", titleAr=f"حفص - الجزء {juz}", pages=[first, last],
+                files=[fonts / f"p{p}.ttf" for p in range(first, last + 1)]))
+    specs += kfgqpc_specs("warsh", "Warsh", "ورش", src / "warsh_layout.db",
+                          font_ranges(src / "warsh_layout.db"), fonts)
 
     # Tafsir books (build_tafsir.py): one pack each, any riwayah, fetched from the ayah sheet.
     import build_tafsir

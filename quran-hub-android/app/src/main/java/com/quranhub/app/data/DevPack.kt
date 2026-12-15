@@ -23,7 +23,7 @@ class DevPack private constructor(val context: Context) {
     private var namesTypefaceCache: Typeface? = null
     private val pageFonts = LruCache<Int, Typeface>(40)
     private val missingPageFonts = HashSet<Int>()
-    /** Named font files (Warsh QCF4), by file name; null = looked up and missing. */
+    /** Named font files (KFGQPC QCF4), by file name; null = looked up and missing. */
     private val namedFonts = HashMap<String, Typeface?>()
 
     /** Reopens everything after packs changed. */
@@ -50,10 +50,13 @@ class DevPack private constructor(val context: Context) {
         Riwayah.Warsh -> warsh
     }
 
-    /** Font for [page]'s words: Hafs per-page QPC font, or the Warsh QCF4 font the pack names; null if missing. */
+    /**
+     * Font for [page]'s words: the KFGQPC QCF4 font the layout pack names (page_fonts: Warsh, and Hafs
+     * since the KFGQPC Hafs layout), else the older Hafs per-page font p<N>.ttf; null if missing.
+     */
     fun pageTypeface(page: Int, riwayah: Riwayah = Riwayah.Hafs): Typeface? {
-        if (riwayah == Riwayah.Warsh) return warsh?.pageFontFile(page)?.let(::fontTypeface)
-        return hafsPageTypeface(page)
+        store(riwayah)?.pageFontFile(page)?.let { return fontTypeface(it) }
+        return if (riwayah == Riwayah.Hafs) hafsPageTypeface(page) else null
     }
 
     @Synchronized

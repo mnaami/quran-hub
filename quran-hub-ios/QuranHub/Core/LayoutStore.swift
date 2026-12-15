@@ -105,10 +105,10 @@ final class LayoutStore: MushafStore, @unchecked Sendable {
     private(set) var juz: [JuzInfo] = []
     /// Start pages of the 240 quarter-hizb marks (index 0 = rub 1); empty for older packs.
     private(set) var rubStartPages: [Int] = []
-    /// Font file per page when the pack has several page fonts per file (Warsh QCF4);
-    /// empty for Hafs, which uses `p{page}.ttf`.
+    /// Font file per page when the pack has several page fonts per file (KFGQPC QCF4, Warsh and
+    /// Hafs); empty for the older QPC Hafs pack, which uses `p{page}.ttf`.
     private var pageFonts: [Int: String] = [:]
-    /// Whether surah-name and basmalah lines come from the pack (`line_glyphs`, Warsh).
+    /// Whether surah-name and basmalah lines come from the pack (`line_glyphs`, KFGQPC packs).
     private var hasLineGlyphs = false
     /// Surah-name / basmalah glyphs of loaded pages, by page then line.
     private var lineGlyphCache: [Int: [Int: LineGlyph]] = [:]
