@@ -163,6 +163,7 @@ class PackManager private constructor(private val context: Context) {
     fun download(id: String, priority: Boolean = false) {
         val info = packInfo(id) ?: return
         if (isBusy(id) && !priority) return
+        if (!priority) com.quranhub.app.NotificationPermission.requestIfNeeded(context)
         // Queued for Wi-Fi but the reader needs it now on mobile data: requeue it without that rule.
         val heldForWifi = priority && state(id) == State.Queued && DownloadSettings.wifiOnly &&
             com.quranhub.app.audio.NetworkMonitor.isExpensive
