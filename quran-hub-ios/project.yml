@@ -32,7 +32,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.quranhub.app
         # The one place for the pack manifest URL. Dev default; a release build needs an HTTPS/CDN host (see README).
-        QURANHUB_MANIFEST_URL: "http://localhost:8080/manifest.json"
+        QURANHUB_MANIFEST_URL: "https://quranhub.verathic.com/manifest.json"
         INFOPLIST_KEY_CFBundleDisplayName: Quran Hub
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

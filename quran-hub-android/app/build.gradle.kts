@@ -1,5 +1,7 @@
 import java.util.Properties
 
+val LIVE_MANIFEST_URL = "https://quranhub.verathic.com/manifest.json"
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -26,10 +28,10 @@ android {
         // Play needs a higher versionCode for every upload: -PversionCode=N (or bump the default here).
         versionCode = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
         versionName = providers.gradleProperty("versionName").getOrElse("0.1.0")
-        // The one place for the pack manifest URL; override with -PquranHubManifestUrl=https://... .
-        // Dev default: 127.0.0.1 works on a phone or emulator after `adb reverse tcp:8080 tcp:8080`.
-        // A release build needs an HTTPS/CDN host (see README).
-        val manifestUrl = providers.gradleProperty("quranHubManifestUrl").getOrElse("http://127.0.0.1:8080/manifest.json")
+        // The one place for the pack manifest URL: the live packs server (quran-hub-server/deploy.sh).
+        // For the local dev server: -PquranHubManifestUrl=http://127.0.0.1:8080/manifest.json
+        // and `adb reverse tcp:8080 tcp:8080`.
+        val manifestUrl = providers.gradleProperty("quranHubManifestUrl").getOrElse(LIVE_MANIFEST_URL)
         buildConfigField("String", "DEFAULT_MANIFEST_URL", "\"$manifestUrl\"")
         // ARM phones only: ONNX Runtime (from the Tilawa SDK) is 26-36 MB per ABI, stored uncompressed, and the x86
         // builds would add ~90 MB for emulators we don't use (the Mac's are arm64).
@@ -92,8 +94,8 @@ dependencies {
 
 // A store build must fetch packs from a public HTTPS host, never the local dev server.
 if (gradle.startParameter.taskNames.any { it.contains("Release") }) {
-    val url = providers.gradleProperty("quranHubManifestUrl").orNull
-    check(url != null && url.startsWith("https://")) {
+    val url = providers.gradleProperty("quranHubManifestUrl").getOrElse(LIVE_MANIFEST_URL)
+    check(url.startsWith("https://")) {
         "Release builds need -PquranHubManifestUrl=https://.../manifest.json"
     }
 }
