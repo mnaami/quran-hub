@@ -40,5 +40,7 @@ PY
 
 rsync -az "$stage/packs/" "$TARGET/packs/"
 rsync -az "$stage/manifest.json" "$TARGET/manifest.json"
+# Static pages (privacy policy for the store listing).
+rsync -az site/ "$TARGET/"
 
 echo "Published to https://quranhub.verathic.com/manifest.json"

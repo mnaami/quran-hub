@@ -120,3 +120,19 @@ quranhub.verathic.com {
 ```
 
 3. Build the app with `-PquranHubManifestUrl=https://quranhub.verathic.com/manifest.json`.
+
+## Website
+
+`site/` is the public website at https://quranhub.verathic.com/ (English at `/`, Arabic at
+`/ar/`, privacy policy at `/privacy/`). `deploy.sh` rsyncs it into the server root next to
+`manifest.json` and `packs/`, which it never touches. The two landing pages are generated from
+one template with an English and an Arabic string table:
+
+```sh
+python3 website/build_site.py      # rewrites site/index.html, site/ar/index.html, robots.txt, sitemap.xml
+```
+
+Edit the copy in `website/build_site.py`, not the generated HTML. List only features cleared for
+release (no mp3quran.net reciters or tafsir until their licences are confirmed). Fonts in
+`site/fonts/` are Manrope, IBM Plex Sans Arabic and Amiri (SIL OFL), self-hosted so the site makes
+no third-party requests. Screenshots in `site/assets/*.webp` are 640 px wide WebP.
