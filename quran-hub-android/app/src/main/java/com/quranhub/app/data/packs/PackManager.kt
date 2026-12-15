@@ -61,7 +61,8 @@ class PackManager private constructor(private val context: Context) {
     private val workStates = mutableStateMapOf<String, State>()
 
     var manifestUrl: String
-        get() = prefs.getString("manifestUrl", null) ?: BuildConfig.DEFAULT_MANIFEST_URL
+        // Only debug builds can point at another server (Settings › Downloads); release always uses the built-in one.
+        get() = (if (BuildConfig.DEBUG) prefs.getString("manifestUrl", null) else null) ?: BuildConfig.DEFAULT_MANIFEST_URL
         set(value) = prefs.edit().putString("manifestUrl", value).apply()
 
     init {
