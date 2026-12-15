@@ -90,3 +90,32 @@ version and offer "Update".
 3. Put the bucket behind a custom domain (e.g. `packs.quranhub.app`) with
    HTTPS; R2 and CloudFront both support Range requests.
 4. Set that manifest URL as the release default in the apps.
+
+## Production
+
+The packs are served by the Caddy container on the shared server (169.58.74.238, compose
+project in `/opt/flowise`), the same way as verathic.com: Caddy mounts `/opt/flowise/sites`
+read-only at `/srv/sites`, and `deploy.sh` rsyncs `public/` into `/opt/flowise/sites/quranhub`
+as the `deploy` user. Caddy's `file_server` answers HTTP Range, so app downloads resume.
+
+One-time setup:
+
+1. Cloudflare DNS for verathic.com: an A record `quranhub` -> 169.58.74.238, DNS only (grey
+   cloud), so Caddy can get the Let's Encrypt certificate itself.
+2. On the server, `mkdir /opt/flowise/sites/quranhub` (owned by `deploy`) and add this block to
+   `/opt/flowise/Caddyfile` after the verathic.com blocks, then restart the caddy service
+   (`docker compose -f compose.prod.yaml restart caddy`; the admin API is off, so no reload):
+
+```
+# --- quranhub.verathic.com (Quran Hub resource packs, static) ---------------------------
+# Files are rsynced into /opt/flowise/sites/quranhub by quran-hub-server/deploy.sh.
+quranhub.verathic.com {
+	root * /srv/sites/quranhub
+	@packs path /packs/*
+	header @packs Cache-Control "public, max-age=31536000, immutable"
+	header /manifest.json Cache-Control "no-cache"
+	file_server
+}
+```
+
+3. Build the app with `-PquranHubManifestUrl=https://quranhub.verathic.com/manifest.json`.

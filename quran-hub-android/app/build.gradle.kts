@@ -1,6 +1,15 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Release signing (Play upload key). quran-hub-android/keystore.properties is gitignored and holds
+// storeFile, storePassword, keyAlias, keyPassword. Without it, release builds come out unsigned.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -10,11 +19,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.quranhub.app"
+        // Store id (permanent once on Play). The Kotlin namespace stays com.quranhub.app.
+        applicationId = "com.verathic.quranhub.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // Play needs a higher versionCode for every upload: -PversionCode=N (or bump the default here).
+        versionCode = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
+        versionName = providers.gradleProperty("versionName").getOrElse("0.1.0")
         // The one place for the pack manifest URL; override with -PquranHubManifestUrl=https://... .
         // Dev default: 127.0.0.1 works on a phone or emulator after `adb reverse tcp:8080 tcp:8080`.
         // A release build needs an HTTPS/CDN host (see README).
@@ -25,9 +36,21 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("upload") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("upload")
         }
     }
     compileOptions {
@@ -65,4 +88,12 @@ dependencies {
     testImplementation(libs.sqlite.jdbc)
     // Android's org.json is a stub in local unit tests; use the real one.
     testImplementation(libs.json)
+}
+
+// A store build must fetch packs from a public HTTPS host, never the local dev server.
+if (gradle.startParameter.taskNames.any { it.contains("Release") }) {
+    val url = providers.gradleProperty("quranHubManifestUrl").orNull
+    check(url != null && url.startsWith("https://")) {
+        "Release builds need -PquranHubManifestUrl=https://.../manifest.json"
+    }
 }

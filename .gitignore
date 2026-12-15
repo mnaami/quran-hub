@@ -39,3 +39,7 @@ quran-hub-android/app/src/main/assets/devpack/fonts/*
 # Generated resource packs (quran-hub-data/scripts/build_packs.py)
 quran-hub-server/public/
 __pycache__/
+# Release signing: the upload keystore and its passwords never go in git.
+*.jks
+*.keystore
+quran-hub-android/keystore.properties
