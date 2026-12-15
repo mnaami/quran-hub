@@ -39,3 +39,6 @@ __pycache__/
 *.jks
 *.keystore
 quran-hub-android/keystore.properties
+
+# Signed release bundles (built locally, uploaded to Play)
+/release/
