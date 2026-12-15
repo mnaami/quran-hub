@@ -51,11 +51,12 @@ final class LayoutStoreTests: XCTestCase {
         XCTAssertNil(try store().page(605))
     }
 
-    func testPageFontRegisters() {
-        let name = PageFontLoader.postScriptName(forPage: 1)
+    func testPageFontRegisters() throws {
+        // KFGQPC Hafs: pages 1-15 share QCF4_Hafs_01_W (page_fonts).
+        let name = try store().fontName(forPage: 1)
         XCTAssertNotNil(name)
         XCTAssertNotNil(name.flatMap { UIFont(name: $0, size: 20) })
-        XCTAssertEqual(PageFontLoader.postScriptName(forPage: 1), name, "second lookup is cached")
+        XCTAssertEqual(try store().fontName(forPage: 3), name, "pages 1-3 share one font")
         XCTAssertNil(PageFontLoader.postScriptName(forPage: 0))
     }
 

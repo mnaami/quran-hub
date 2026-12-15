@@ -11,9 +11,9 @@ class LayoutStore(private val db: SqlDb, override val riwayah: Riwayah = Riwayah
     override val rubStartPages: List<Int>
     private val basmalahPre: Map<Int, Boolean>
     private val pageCache = HashMap<Int, PageLayout?>()
-    /** Font file per page (Warsh); empty for Hafs. */
+    /** Font file per page (KFGQPC packs); empty for the older QPC Hafs pack. */
     private val pageFonts: Map<Int, String>
-    /** Whether the pack places surah names and basmalahs itself (`line_glyphs`, Warsh). */
+    /** Whether the pack places surah names and basmalahs itself (`line_glyphs`, KFGQPC packs). */
     private val hasLineGlyphs: Boolean
     private val lineGlyphCache = HashMap<Int, Map<Int, LineGlyph>>()
 

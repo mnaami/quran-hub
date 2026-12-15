@@ -1,25 +1,44 @@
 #!/usr/bin/env bash
 #
-# Publish the resource packs (public/manifest.json + public/packs/) to the production server.
+# Publish the resource packs to the production server.
 #
 #   ./deploy.sh
 #
 # Same setup as verathic.com: the Caddy container in /opt/flowise serves
-# /opt/flowise/sites/quranhub as a static site (see "Production" in README.md), so publishing
-# is a copy. No restart is needed. Packs first, manifest last: a phone never sees a manifest
-# that points at a pack that is not there yet.
+# /opt/flowise/sites/quranhub as https://quranhub.verathic.com (see "Production" in README.md),
+# so publishing is a copy and needs no restart.
+#
+# Only packs cleared for release go out: the Hafs and Warsh mushaf packs (KFGQPC, used with
+# permission). Tafsir books and the core pack (Quran.com surah-name font; the apps bundle it)
+# stay local until their licences are confirmed: add their ids to RELEASED when they are.
+# Packs go first and the manifest last, so a phone never sees a manifest that points at a
+# missing pack. Pack files are immutable (a new version gets a new name); old ones stay for
+# phones on an older manifest.
 
 set -euo pipefail
 
 readonly TARGET="deploy@169.58.74.238:/opt/flowise/sites/quranhub"
+readonly RELEASED='^(hafs|warsh)-(layout|fonts-[0-9]+)$'
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
-
 test -f public/manifest.json || { echo "No public/manifest.json: run quran-hub-data/scripts/build_packs.py first" >&2; exit 1; }
-/usr/bin/python3 -c "import json,sys; json.load(open('public/manifest.json'))"
 
-# Pack files are immutable (a new version gets a new name), so old ones stay for phones on an older manifest.
-rsync -az public/packs/ "$TARGET/packs/"
-rsync -az public/manifest.json "$TARGET/manifest.json"
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+mkdir "$stage/packs"
+/usr/bin/python3 -I - "$RELEASED" public "$stage" <<'PY'
+import json, re, shutil, sys
+from pathlib import Path
+pattern, public, stage = re.compile(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+manifest = json.loads((public / "manifest.json").read_text())
+manifest["packs"] = [p for p in manifest["packs"] if pattern.match(p["id"])]
+for p in manifest["packs"]:
+    shutil.copy2(public / p["url"], stage / p["url"])
+(stage / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+print(f"{len(manifest['packs'])} packs, {sum(p['size'] for p in manifest['packs']) / 1e6:.1f} MB", file=sys.stderr)
+PY
+
+rsync -az "$stage/packs/" "$TARGET/packs/"
+rsync -az "$stage/manifest.json" "$TARGET/manifest.json"
 
 echo "Published to https://quranhub.verathic.com/manifest.json"

@@ -184,7 +184,7 @@ private struct MushafSettingsView: View {
             } header: {
                 Text("Riwayah")
             } footer: {
-                if settings.riwayah == .warsh { KFGQPCCredit() }
+                KFGQPCCredit()
             }
             Section("Display") {
                 Picker("Display", selection: $settings.mode) {

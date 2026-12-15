@@ -7,7 +7,7 @@ struct SourcesView: View {
             Section {
                 KFGQPCCredit()
             } header: {
-                Text("Warsh mushaf")
+                Text("Mushaf")
             }
             Section {
                 ForEach(TafsirBook.all) { book in
@@ -69,8 +69,8 @@ struct SourcesView: View {
 
 /// The attribution KFGQPC asked for, always in both Arabic and English, whatever the app language.
 struct KFGQPCCredit: View {
-    static let arabic = "خط ونص رواية ورش عن نافع من مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة، يُستخدم بإذنه ودون أي تعديل."
-    static let english = "Warsh ʿan Nāfiʿ font and text by the King Fahd Complex for the Printing of the Holy Quran, Madinah. Used with permission, unmodified."
+    static let arabic = "خط ونص روايتي حفص عن عاصم وورش عن نافع من مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة، يُستخدم بإذنه ودون أي تعديل."
+    static let english = "Ḥafṣ ʿan ʿĀṣim and Warsh ʿan Nāfiʿ fonts and text by the King Fahd Complex for the Printing of the Holy Quran, Madinah. Used with permission, unmodified."
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

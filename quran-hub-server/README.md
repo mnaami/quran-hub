@@ -6,11 +6,11 @@ object storage (Cloudflare R2 or S3 + CloudFront); no application server is
 needed. For development, `dev_server.py` serves them locally with HTTP Range
 so app downloads can resume.
 
-> **Do not deploy the current packs publicly.** They are built from the
-> DEV/PROTOTYPE Hafs data (Quran.com API / QPC fonts) and the KFGQPC Warsh
-> data, neither of which is licensed for redistribution yet (see
-> `quran-hub-data/README.md` and `quran-hub-data/docs/warsh-sources.md`).
-> Publish only packs built from data you have written permission to ship.
+> **Publish only packs you have permission to ship.** The Hafs and Warsh
+> mushaf packs come from KFGQPC's official files, used with their permission;
+> `deploy.sh` publishes only those. Tafsir books and the core pack stay local
+> until their licences are confirmed. Never publish packs from the older QPC
+> Hafs build (`build_hafs_layout.py`).
 
 ## Layout
 
@@ -100,10 +100,11 @@ as the `deploy` user. Caddy's `file_server` answers HTTP Range, so app downloads
 
 One-time setup:
 
-1. Cloudflare DNS for verathic.com: an A record `quranhub` -> 169.58.74.238, DNS only (grey
-   cloud), so Caddy can get the Let's Encrypt certificate itself.
+1. Cloudflare DNS for verathic.com: an A record `quranhub` -> 169.58.74.238 (proxied, like
+   verathic.com; Caddy still gets its Let's Encrypt certificate through the HTTP challenge).
 2. On the server, `mkdir /opt/flowise/sites/quranhub` (owned by `deploy`) and add this block to
-   `/opt/flowise/Caddyfile` after the verathic.com blocks, then restart the caddy service
+   `/opt/flowise/Caddyfile` after the verathic.com blocks (done 2026-12-15; backup
+   Caddyfile.bak-20261215), then restart the caddy service
    (`docker compose -f compose.prod.yaml restart caddy`; the admin API is off, so no reload):
 
 ```

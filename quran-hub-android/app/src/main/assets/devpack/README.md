@@ -1,15 +1,14 @@
-# devpack (DEV / PROTOTYPE ONLY)
+# devpack (bundled sample, pages 1-3)
 
-Hafs (QPC V2) layout data and per-page fonts from the Quran.com API and
-static.qurancdn.com, built by `quran-hub-data`. Quran Foundation's terms do not
-allow shipping prepackaged databases or fonts without a signed licence.
-**Remove before any release.**
+Both riwayat come from KFGQPC's Mushaf Publisher 3.16 (official files, unmodified,
+used with KFGQPC's permission; credit مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة),
+built by `quran-hub-data/scripts/build_warsh_layout.py --riwayah hafs|warsh` and
+`make_samples.py`; see quran-hub-data/docs/warsh-sources.md.
 
-Committed: `hafs_layout_sample.db` (pages 1-3 + all surahs and juz),
-`fonts/p1.ttf`-`p3.ttf`, `fonts/sura_names.ttf` (surah-name calligraphy),
-`warsh_layout_sample.db` (KFGQPC's official Warsh word layout, pages 1-3 + all
-surahs, juz and quarter marks), `fonts/QCF4_Warsh_01_W.ttf` and
-`fonts/QCF4_QBSML.ttf`, unmodified, from KFGQPC's Mushaf Publisher 3.16 and used
-with KFGQPC's permission; see quran-hub-data/docs/warsh-sources.md. For all 604
-pages run `scripts/install_devpack.sh` (adds the git-ignored `hafs_layout.db`,
-`fonts/p4.ttf`-`p604.ttf`, `warsh_layout.db` and the other QCF4 Warsh fonts).
+Committed: `hafs_layout_sample.db` and `warsh_layout_sample.db` (pages 1-3 + all
+surahs, juz and quarter marks), `fonts/QCF4_Hafs_01_W.ttf` and
+`fonts/QCF4_Warsh_01_W.ttf` (pages 1-14/15 and every basmalah), `fonts/QCF4_QBSML.ttf`
+(surah names) and `fonts/sura_names.ttf` (Quran.com surah-name calligraphy for the
+index and top bar: not cleared for release yet). Other pages come from the downloadable
+packs. `scripts/install_devpack.sh` copies the full git-ignored DBs and fonts here for
+offline development; never build a store release with them installed.

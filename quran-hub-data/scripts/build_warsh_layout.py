@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Warsh page layout DB and fonts from KFGQPC's official files.
+"""Build the Warsh or Hafs page layout DB and fonts from KFGQPC's official files.
 
 Source: KFGQPC's "مصحف المدينة النبوية للنشر الحاسوبي" (Mushaf Publisher) 3.16,
 published at https://qurancomplex.gov.sa/mushaf-computer-publishing
@@ -9,14 +9,14 @@ with credit (see ../docs/warsh-sources.md).
 
 The download is a Windows installer. This script reads it without running it:
 zip -> SetupProject.msi -> embedded CAB -> files. It takes
-  * the QCF4 Warsh page fonts (QCF4_Warsh_01_W .. _50_W) and the surah-name
-    font (QCF4_QBSML), copied byte for byte;
-  * the word-by-word Warsh layout (tables Warsh_Word, Warsh_Page, Warsh_Sura of
-    the Access database embedded in the app's data library), read with
-    mdbtools and written to SQLite in the same shape as hafs_layout.db.
-Glyph codes and word text are stored as published. Line numbers on the 48
-pages that the source numbers 2-16 are shifted to 1-15, and one ayah number is
-corrected (ERRATA below); nothing else is changed.
+  * the QCF4 page fonts (QCF4_Warsh_01_W .. _50_W, QCF4_Hafs_01_W .. _47_W)
+    and the surah-name font (QCF4_QBSML), copied byte for byte;
+  * the word-by-word layout (tables <Riwayah>_Word, _Page, _Sura of the Access
+    database embedded in the app's data library), read with mdbtools and
+    written to SQLite; Warsh and Hafs get the same shape.
+Glyph codes and word text are stored as published. Warsh only: line numbers on
+the 48 pages that the source numbers 2-16 are shifted to 1-15, and one ayah
+number is corrected (ERRATA below); nothing else is changed. Hafs needs neither.
 
 Needs: `brew install mdbtools` (mdb-export), the Python package `olefile`,
 and bsdtar (built into macOS).
@@ -26,10 +26,11 @@ sample bundled in the apps.
 
 Usage:
     python3 scripts/build_warsh_layout.py --publisher ~/Downloads/Mushaf-Publisher-3.16.zip
+    python3 scripts/build_warsh_layout.py --publisher ... --riwayah hafs
 
 Output:
-    out/warsh_layout.db          pages, words, surahs, juz, rub, page_fonts, line_glyphs, meta
-    out/fonts/QCF4_Warsh_NN_W.ttf, out/fonts/QCF4_QBSML.ttf
+    out/warsh_layout.db | out/hafs_layout.db   pages, words, surahs, juz, rub, page_fonts, line_glyphs, meta
+    out/fonts/QCF4_Warsh_NN_W.ttf | QCF4_Hafs_NN_W.ttf, out/fonts/QCF4_QBSML.ttf
 """
 from __future__ import annotations
 
@@ -53,15 +54,19 @@ SOURCE = ("KFGQPC Mushaf Publisher 3.16 (qurancomplex.gov.sa/files/downloads/Mus
           "used with KFGQPC's permission")
 
 # Word type codes (table Quran_Word_Type in the source).
-WORD, BASMALAH, SURAH_NAME, AYAH_NUMBER, SAJDA = 1, 4, 5, 6, 8
-CHAR_TYPE = {WORD: "word", AYAH_NUMBER: "end", SAJDA: "sajda"}
+WORD, BASMALAH, SURAH_NAME, AYAH_NUMBER, QUARTER, SAJDA = 1, 4, 5, 6, 7, 8
+# QUARTER (the rub el hizb sign drawn before an ayah) appears in Hafs only.
+CHAR_TYPE = {WORD: "word", AYAH_NUMBER: "end", QUARTER: "rub", SAJDA: "sajda"}
 
 # Source row ID -> correct ayah. Row 40061 is the first word of 15:22 (it follows
 # the 15:21 number marker and precedes 15:22 word 2) but is filed under 15:21.
-ERRATA = {40061: (15, 22)}
+ERRATA = {"warsh": {40061: (15, 22)}}
 # Warsh_Sura gives al-Mulk 30 ayat, but its layout (and the Madani count) has 31
-# numbered ayat; the ayah count is taken from the layout.
-SURA_COUNT_ERRATA = {67}
+# numbered ayat; Hafs_Sura gives as-Saffat 181, but its layout (and the Kufan count)
+# has 182. The ayah count is taken from the layout.
+SURA_COUNT_ERRATA = {"warsh": {67}, "hafs": {37}}
+# Hizb quarters with no sign that start at the second surah opening on their page.
+QUARTER_ERRATA = {"hafs": {237: (87, 1), 239: (94, 1)}}
 
 SCHEMA = """
 CREATE TABLE pages (page INTEGER PRIMARY KEY);
@@ -73,7 +78,7 @@ CREATE TABLE words (
     ayah INTEGER NOT NULL,
     word_index INTEGER NOT NULL,    -- 1-based order of the word in its ayah
     glyph_code TEXT NOT NULL,       -- QCF4 glyph, drawn with the page's font (page_fonts)
-    char_type TEXT NOT NULL,        -- word | end (ayah-number marker) | sajda (sajda mark)
+    char_type TEXT NOT NULL,        -- word | end (ayah-number marker) | sajda (sajda mark) | rub (quarter sign)
     text_uthmani TEXT,              -- KFGQPC Unicode text of the word
     PRIMARY KEY (page, line, position)
 );
@@ -94,7 +99,12 @@ CREATE TABLE juz (
     start_surah INTEGER NOT NULL,
     start_ayah INTEGER NOT NULL
 );
-CREATE TABLE rub (number INTEGER PRIMARY KEY, start_page INTEGER NOT NULL);
+CREATE TABLE rub (
+    number INTEGER PRIMARY KEY,
+    start_page INTEGER NOT NULL,
+    start_surah INTEGER NOT NULL,
+    start_ayah INTEGER NOT NULL
+);
 -- Font file for the words of each page.
 CREATE TABLE page_fonts (page INTEGER PRIMARY KEY, font_file TEXT NOT NULL);
 -- Surah-name and basmalah lines, each one glyph.
@@ -176,10 +186,13 @@ def table(mdb: Path, name: str) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(out)))
 
 
-def build(fonts: dict[str, bytes], mdb: Path, out: Path, hafs_db: Path | None) -> Path:
-    words = sorted(table(mdb, "Warsh_Word"), key=lambda r: int(r["ID"]))
-    pages_meta = {int(r["page_no"]): r for r in table(mdb, "Warsh_Page")}
-    suras = {int(r["ID"]): r for r in table(mdb, "Warsh_Sura")}
+def build(fonts: dict[str, bytes], mdb: Path, out: Path, names_db: Path | None, riwayah: str = "warsh") -> Path:
+    prefix = riwayah.capitalize()
+    errata, count_errata = ERRATA.get(riwayah, {}), SURA_COUNT_ERRATA.get(riwayah, set())
+    quarter_errata = QUARTER_ERRATA.get(riwayah, {})
+    words = sorted(table(mdb, f"{prefix}_Word"), key=lambda r: int(r["ID"]))
+    pages_meta = {int(r["page_no"]): r for r in table(mdb, f"{prefix}_Page")}
+    suras = {int(r["ID"]): r for r in table(mdb, f"{prefix}_Sura")}
 
     fonts_dir = out / "fonts"
     fonts_dir.mkdir(parents=True, exist_ok=True)
@@ -198,11 +211,11 @@ def build(fonts: dict[str, bytes], mdb: Path, out: Path, hafs_db: Path | None) -
     shift = {p: min(int(r["LineNo"]) for r in rows) - 1 for p, rows in by_page.items()}
 
     english = {}
-    if hafs_db and hafs_db.exists():
-        english = {n: (s, t) for n, s, t in sqlite3.connect(hafs_db).execute(
+    if names_db and names_db.exists():
+        english = {n: (s, t) for n, s, t in sqlite3.connect(names_db).execute(
             "SELECT number, name_simple, translated_name_en FROM surahs")}
 
-    db_path = out / "warsh_layout.db"
+    db_path = out / f"{riwayah}_layout.db"
     tmp = db_path.with_suffix(".db.tmp")
     tmp.unlink(missing_ok=True)
     con = sqlite3.connect(tmp)
@@ -216,7 +229,7 @@ def build(fonts: dict[str, bytes], mdb: Path, out: Path, hafs_db: Path | None) -
         for r in by_page[page]:
             line = int(r["LineNo"]) - shift[page]
             kind, code = int(r["Type"]), int(r["FontCode"])
-            surah, ayah = ERRATA.get(int(r["ID"]), (int(r["Sura"]), int(r["Verse"])))
+            surah, ayah = errata.get(int(r["ID"]), (int(r["Sura"]), int(r["Verse"])))
             if kind in (BASMALAH, SURAH_NAME):
                 glyph_rows.append((page, line, "basmalah" if kind == BASMALAH else "surah", surah,
                                    f"{r['FontName']}.ttf", chr(code)))
@@ -246,15 +259,15 @@ def build(fonts: dict[str, bytes], mdb: Path, out: Path, hafs_db: Path | None) -
     surah_rows = []
     for n in range(1, 115):
         s = suras[n]
-        if int(s["VerseCount"]) != counts[n] and n not in SURA_COUNT_ERRATA:
-            raise SystemExit(f"surah {n}: {counts[n]} ayat in the layout, {s['VerseCount']} in Warsh_Sura")
+        if int(s["VerseCount"]) != counts[n] and n not in count_errata:
+            raise SystemExit(f"surah {n}: {counts[n]} ayat in the layout, {s['VerseCount']} in {prefix}_Sura")
         simple, translated = english.get(n, ("", ""))
         place = "madinah" if "مدن" in s["Place"] else "makkah"
         surah_rows.append((n, s["Name"], simple, translated, place, counts[n],
                            int(n in has_basmalah and n != 1), int(s["PageNo"])))
     con.executemany("INSERT INTO surahs VALUES (?,?,?,?,?,?,?,?)", surah_rows)
 
-    # Quarter marks: Warsh_Page.Hezb_Info names the hizb quarter that starts on a page.
+    # Quarter marks: <Riwayah>_Page.Hezb_Info names the hizb quarter that starts on a page.
     first_ayah = {}
     for page, line, _, surah, ayah, idx, *_ in word_rows:
         if idx == 1 and page not in first_ayah:
@@ -265,13 +278,33 @@ def build(fonts: dict[str, bytes], mdb: Path, out: Path, hafs_db: Path | None) -
         if m:
             quarter = {"": 0, "1/4": 1, "1/2": 2, "3/4": 3}[m.group(1) or ""]
             rub.setdefault((int(m.group(2)) - 1) * 4 + quarter + 1, page)
-    con.executemany("INSERT INTO rub VALUES (?,?)", sorted(rub.items()))
+    # A quarter starts at its sign (Hafs; in page order), else at a surah that opens on its
+    # page (the source draws no sign there; the first if several open there, see QUARTER_ERRATA), else at the page's first ayah.
+    signs: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    surah_start = {}
+    for page, line, _, surah, ayah, idx, _, kind, _ in word_rows:
+        if kind == "rub":
+            signs[page].append((surah, ayah))
+        if ayah == 1 and idx == 1:
+            surah_start.setdefault(page, (surah, 1))
+    rub_rows = []
+    for number, page in sorted(rub.items()):
+        start = (signs[page].pop(0) if signs[page] else None) or quarter_errata.get(number) \
+            or surah_start.get(page) or first_ayah.get(page, (0, 0))
+        rub_rows.append((number, page, *start))
+    con.executemany("INSERT INTO rub VALUES (?,?,?,?)", rub_rows)
+    starts = {n: (p, s, a) for n, p, s, a in rub_rows}
     juz_rows = []
     for j in range(1, 31):
-        page = rub.get((j - 1) * 8 + 1) or min(p for p, m in pages_meta.items() if int(m["Part"]) == j)
-        juz_rows.append((j, page, *first_ayah.get(page, (0, 0))))
+        n = (j - 1) * 8 + 1
+        if n in starts:
+            juz_rows.append((j, *starts[n]))
+        else:
+            page = min(p for p, m in pages_meta.items() if int(m["Part"]) == j)
+            juz_rows.append((j, page, *(surah_start.get(page) or first_ayah.get(page, (0, 0)))))
     con.executemany("INSERT INTO juz VALUES (?,?,?,?)", juz_rows)
-    con.executemany("INSERT INTO meta VALUES (?,?)", [("source", SOURCE), ("source_sha256", PUBLISHER_SHA256)])
+    con.executemany("INSERT INTO meta VALUES (?,?)", [("source", SOURCE), ("source_sha256", PUBLISHER_SHA256),
+                                                      ("riwayah", riwayah)])
     con.commit()
     con.execute("VACUUM")
     con.close()
@@ -286,13 +319,15 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--publisher", required=True, help="Mushaf-Publisher-3.16.zip from qurancomplex.gov.sa")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "out"))
-    ap.add_argument("--hafs", help="hafs_layout.db for English surah names (default: <out>/hafs_layout.db)")
+    ap.add_argument("--riwayah", choices=["warsh", "hafs"], default="warsh")
+    ap.add_argument("--names", "--hafs", dest="names",
+                    help="a layout DB to copy English surah names from (default: <out>/hafs_layout.db)")
     args = ap.parse_args()
     out = Path(args.out).expanduser()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         fonts, mdb = extract(Path(args.publisher).expanduser(), Path(work))
-        build(fonts, mdb, out, Path(args.hafs).expanduser() if args.hafs else out / "hafs_layout.db")
+        build(fonts, mdb, out, Path(args.names).expanduser() if args.names else out / "hafs_layout.db", args.riwayah)
     return 0
 
 

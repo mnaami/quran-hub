@@ -150,7 +150,7 @@ class WarshLayoutTest {
         assertEquals("QCF4_Warsh_01_W.ttf", warsh.lineGlyph(1, 2)!!.fontFile)
         assertNull(warsh.lineGlyph(1, 3))
         assertEquals("QCF4_Warsh_01_W.ttf", warsh.pageFontFile(1))
-        assertNull(hafs.pageFontFile(1))
+        assertEquals("QCF4_Hafs_01_W.ttf", hafs.pageFontFile(1))
     }
 
     @Test

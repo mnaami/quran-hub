@@ -27,6 +27,7 @@ def trim(full: str, sample: str, sql: str) -> None:
     print(f"{sample}: {target.stat().st_size // 1024} KB", file=sys.stderr)
 
 
-trim("hafs_layout.db", "hafs_layout_sample.db", "DELETE FROM words WHERE page > 3; DELETE FROM pages WHERE page > 3;")
-trim("warsh_layout.db", "warsh_layout_sample.db", "DELETE FROM words WHERE page > 3; DELETE FROM pages WHERE page > 3;"
-     " DELETE FROM line_glyphs WHERE page > 3; DELETE FROM page_fonts WHERE page > 3;")
+# Both are KFGQPC layouts (build_warsh_layout.py --riwayah hafs|warsh), with page fonts and line glyphs.
+for riwayah in ("hafs", "warsh"):
+    trim(f"{riwayah}_layout.db", f"{riwayah}_layout_sample.db", "DELETE FROM words WHERE page > 3; DELETE FROM pages WHERE page > 3;"
+         " DELETE FROM line_glyphs WHERE page > 3; DELETE FROM page_fonts WHERE page > 3;")
