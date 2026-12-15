@@ -61,7 +61,8 @@ class PackManager private constructor(private val context: Context) {
     private val workStates = mutableStateMapOf<String, State>()
 
     var manifestUrl: String
-        get() = prefs.getString("manifestUrl", null) ?: BuildConfig.DEFAULT_MANIFEST_URL
+        // Only debug builds can point at another server (Settings › Downloads); release always uses the built-in one.
+        get() = (if (BuildConfig.DEBUG) prefs.getString("manifestUrl", null) else null) ?: BuildConfig.DEFAULT_MANIFEST_URL
         set(value) = prefs.edit().putString("manifestUrl", value).apply()
 
     init {
@@ -163,6 +164,7 @@ class PackManager private constructor(private val context: Context) {
     fun download(id: String, priority: Boolean = false) {
         val info = packInfo(id) ?: return
         if (isBusy(id) && !priority) return
+        if (!priority) com.quranhub.app.NotificationPermission.requestIfNeeded(context)
         // Queued for Wi-Fi but the reader needs it now on mobile data: requeue it without that rule.
         val heldForWifi = priority && state(id) == State.Queued && DownloadSettings.wifiOnly &&
             com.quranhub.app.audio.NetworkMonitor.isExpensive

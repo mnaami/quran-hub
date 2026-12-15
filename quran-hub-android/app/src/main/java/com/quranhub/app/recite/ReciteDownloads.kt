@@ -130,6 +130,7 @@ class ReciteDownloads private constructor(private val context: Context) {
     fun enable() {
         enabled = true
         prefs.edit { putBoolean("enabled", true) }
+        com.quranhub.app.NotificationPermission.requestIfNeeded(context)
         downloadMissing()
     }
 

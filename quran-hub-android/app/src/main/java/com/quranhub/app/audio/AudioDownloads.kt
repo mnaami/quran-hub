@@ -151,6 +151,7 @@ object AudioDownloads {
     /** Download [surahs] (number to ayah count); [label] null = every surah. */
     fun download(context: Context, reciter: Reciter, surahs: List<Pair<Int, Int>>, label: Int?) {
         attach(context)
+        com.quranhub.app.NotificationPermission.requestIfNeeded(context)
         val key = key(reciter, label)
         if (jobs.containsKey(key)) return
         val app = context.applicationContext

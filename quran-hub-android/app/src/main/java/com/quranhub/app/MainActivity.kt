@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        NotificationPermission.register(this)
         com.quranhub.app.audio.AudioDownloads.attach(this)
         setContent { QuranHubApp() }
         // Debug: `--ei debug.page 301` opens that page.
