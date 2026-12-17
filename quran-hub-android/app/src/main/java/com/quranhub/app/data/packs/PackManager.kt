@@ -1,5 +1,6 @@
 package com.quranhub.app.data.packs
 
+import android.util.Log
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -99,6 +100,7 @@ class PackManager private constructor(private val context: Context) {
             withContext(Dispatchers.IO) { storage.manifestCache.writeText(text) }
             manifestError = null
         } catch (e: Exception) {
+            Log.w("PackManager", "manifest $manifestUrl failed", e)
             manifestError = e.message ?: e.javaClass.simpleName
         } finally {
             loading = false

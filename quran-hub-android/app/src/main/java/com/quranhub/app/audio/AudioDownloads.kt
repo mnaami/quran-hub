@@ -3,6 +3,7 @@ package com.quranhub.app.audio
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.util.Log
 import android.os.StatFs
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -303,7 +304,9 @@ class AudioDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
     private suspend fun fetchWithRetries(url: String, destination: File, parts: File): Boolean {
         repeat(FILE_TRIES) { attempt ->
             if (isStopped) return false
-            if (runCatching { fetch(url, destination, parts) }.getOrDefault(false)) return true
+            val result = runCatching { fetch(url, destination, parts) }
+                .onFailure { Log.w(TAG, "fetch $url failed (try ${attempt + 1})", it) }
+            if (result.getOrDefault(false)) return true
             if (attempt < FILE_TRIES - 1) delay(2_000L shl attempt)
         }
         return false
@@ -326,6 +329,7 @@ class AudioDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             val code = connection.responseCode
             val action = DownloadResume.action(code, have, DownloadResume.contentRangeStart(connection.getHeaderField("Content-Range")))
             if (action == DownloadResume.Action.Fail) {
+                Log.w(TAG, "fetch $url: HTTP $code")
                 // The file is gone or refused: a partial copy of it is of no use.
                 if (code in 400..499) { part.delete(); etagFile.delete() }
                 return false
