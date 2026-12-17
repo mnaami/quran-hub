@@ -88,12 +88,16 @@ object Reciters {
 
     fun selected(context: Context, riwayah: Riwayah): Reciter? {
         val id = context.getSharedPreferences("audio", Context.MODE_PRIVATE).getString("reciter.${riwayah.name}", null)
-        return all(context).firstOrNull { it.id == id } ?: forRiwayah(context, riwayah).firstOrNull()
+        val fallback = forRiwayah(context, riwayah).let { list -> list.firstOrNull { it.id == DEFAULT_HAFS } ?: list.firstOrNull() }
+        return all(context).firstOrNull { it.id == id } ?: fallback
     }
 
-    /** Favourite reciter ids (ids are per riwayah already). */
+    /** Saad Al-Ghamdi: the Hafs reciter until one is chosen, and the first favourite. */
+    const val DEFAULT_HAFS = "ghamdi"
+
+    /** Favourite reciter ids (ids are per riwayah already); never set yet = [DEFAULT_HAFS]. */
     fun favorites(context: Context): Set<String> =
-        context.getSharedPreferences("audio", Context.MODE_PRIVATE).getStringSet("favorites", null).orEmpty().toSet()
+        context.getSharedPreferences("audio", Context.MODE_PRIVATE).getStringSet("favorites", null)?.toSet() ?: setOf(DEFAULT_HAFS)
 
     /** Adds or removes [reciter] from the favourites; returns the new set. */
     fun toggleFavorite(context: Context, reciter: Reciter): Set<String> {
