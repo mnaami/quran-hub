@@ -24,6 +24,30 @@ data class LineGlyph(val isSurahName: Boolean, val surah: Int, val fontFile: Str
 
 enum class Riwayah { Hafs, Warsh }
 
+/**
+ * A printed mushaf the reader can show. Audio, tafsir and ayah numbers follow its [riwayah]; pages (last page,
+ * page jumps, packs) follow the edition. Hafs and Warsh keep the names of their riwayah, so saved settings,
+ * bookmarks and packs from before editions still load.
+ */
+enum class Mushaf(val riwayah: Riwayah, val pageCount: Int = 604, /** Pages are pictures: no per-word data. */ val isImages: Boolean = false) {
+    Hafs(Riwayah.Hafs),
+    Warsh(Riwayah.Warsh),
+    /** المصحف المحمدي, the Moroccan Warsh mushaf (quran-hub-data/scripts/build_muhammadi.py). */
+    Muhammadi(Riwayah.Warsh, pageCount = 638, isImages = true),
+    /** The same mushaf, page for page and line for line, as text (build_muhammadi_text.py). */
+    MuhammadiText(Riwayah.Warsh, pageCount = 638);
+
+    /** One of the two forms of the Muhammadi mushaf; they have the same pages. */
+    val isMuhammadi: Boolean get() = this == Muhammadi || this == MuhammadiText
+
+    /** The manifest's `riwayah` value of this edition's packs. */
+    val packKey: String get() = name.lowercase()
+
+    companion object {
+        fun of(riwayah: Riwayah) = if (riwayah == Riwayah.Hafs) Hafs else Warsh
+    }
+}
+
 /** A row of the printed page. */
 sealed interface LayoutLine {
     data class Words(val words: List<LayoutWord>) : LayoutLine

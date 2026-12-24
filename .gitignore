@@ -10,6 +10,8 @@ __pycache__/
 *.pyc
 # Data pipeline output (regenerate with scripts/build_hafs_layout.py)
 quran-hub-data/out/
+# Line breaks of the printed Muhammadi mushaf: private until their use is cleared
+quran-hub-data/scripts/muhammadi_lines.json
 # Full dev pack installed by quran-hub-data/scripts/install_devpack.sh (large, dev-only).
 # Only the samples (hafs_layout_sample.db, warsh_text_sample.db, small fonts) are committed.
 quran-hub-ios/QuranHub/Resources/DevPack/hafs_layout.db

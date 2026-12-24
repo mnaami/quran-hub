@@ -25,6 +25,11 @@ Packs (each a deterministic zip; files at the zip root):
     warsh-layout      warsh_layout.db (build_warsh_layout.py) + QCF4_Warsh_01_W (pages 1-14 and
                       every basmalah) + QCF4_QBSML (surah names)
     warsh-fonts-NN    QCF4_Warsh_NN_W.ttf, NN = 02..50 (pages from page_fonts)
+    muhammadi-layout  only with --muhammadi (build_muhammadi.py; PRIVATE TEST, not cleared for release): the
+                      DB of the Warsh page-image edition, riwayah "muhammadi" so older apps skip it
+    muhammadi-text      the same mushaf as text (build_muhammadi_text.py, also private): DB and font, riwayah
+                      "muhammaditext"
+    muhammadi-pages-NN  its page images for juz NN, kind "pages"
     tafsir-<id>       tafsir-<id>.db (build_tafsir.py), riwayah null, kind "tafsir"; Hafs ayah numbers
 
 manifest.json (schemaVersion 1):
@@ -68,11 +73,11 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def juz_ranges(db: Path) -> list[tuple[int, int, int]]:
+def juz_ranges(db: Path, last_page: int = 604) -> list[tuple[int, int, int]]:
     starts = [p for (p,) in sqlite3.connect(db).execute("SELECT start_page FROM juz ORDER BY number")]
     if len(starts) != 30:
-        raise SystemExit(f"{db}: expected 30 juz, found {len(starts)} (build all 604 pages first)")
-    return [(i + 1, s, (starts[i + 1] - 1) if i + 1 < 30 else 604) for i, s in enumerate(starts)]
+        raise SystemExit(f"{db}: expected 30 juz, found {len(starts)} (build all pages first)")
+    return [(i + 1, s, (starts[i + 1] - 1) if i + 1 < 30 else last_page) for i, s in enumerate(starts)]
 
 
 def font_ranges(db: Path) -> list[tuple[str, int, int]]:
@@ -101,6 +106,20 @@ def kfgqpc_specs(riwayah: str, name: str, name_ar: str, db: Path, ranges, fonts:
     return specs
 
 
+def muhammadi_specs(src: Path) -> list[dict]:
+    """The Muhammadi mushaf: its text pages (one pack), and as page images its DB and a pack of images per juz."""
+    db, last = src / "muhammadi_layout.db", 638
+    text = [src / "muhammadi_text_layout.db", src / "AALMAGHRIBI.otf"]  # build_muhammadi_text.py, when it has run
+    texts = [dict(id="muhammadi-text", riwayah="muhammaditext", kind="layout", title="Warsh – Muhammadi text pages",
+                  titleAr="المصحف المحمدي - صفحات نصية", pages=[1, last], files=text)] if all(f.exists() for f in text) else []
+    return texts + [dict(id="muhammadi-layout", riwayah="muhammadi", kind="layout", title="Warsh – Muhammadi page layout",
+                 titleAr="تخطيط صفحات المصحف المحمدي", pages=[1, last], files=[db])] + [
+        dict(id=f"muhammadi-pages-{juz:02d}", riwayah="muhammadi", kind="pages",
+             title=f"Muhammadi pages {start}-{end}", titleAr=f"المصحف المحمدي - الصفحات {start}-{end}", pages=[start, end],
+             files=[src / "pages" / f"muhammadi_p{p}.webp" for p in range(start, end + 1)])
+        for juz, start, end in juz_ranges(db, last)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default=str(ROOT / "out"))
@@ -108,6 +127,7 @@ def main() -> int:
     ap.add_argument("--version", type=int, default=None, help="force this version for every pack")
     ap.add_argument("--no-search", action="store_true", help="don't (re)build the search index first")
     ap.add_argument("--min-app-version", default="0.1.0")
+    ap.add_argument("--muhammadi", type=Path, help="also pack this build_muhammadi.py output (private test only)")
     args = ap.parse_args()
 
     src, out = Path(args.src).expanduser(), Path(args.out)
@@ -140,6 +160,9 @@ def main() -> int:
                 files=[fonts / f"p{p}.ttf" for p in range(first, last + 1)]))
     specs += kfgqpc_specs("warsh", "Warsh", "ورش", src / "warsh_layout.db",
                           font_ranges(src / "warsh_layout.db"), fonts)
+
+    if args.muhammadi:
+        specs += muhammadi_specs(args.muhammadi)
 
     # Tafsir books (build_tafsir.py): one pack each, any riwayah, fetched from the ayah sheet.
     import build_tafsir

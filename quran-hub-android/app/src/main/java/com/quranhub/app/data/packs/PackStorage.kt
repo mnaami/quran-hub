@@ -10,6 +10,7 @@ import java.util.zip.ZipInputStream
 data class PackInfo(
     val id: String,
     val version: Int,
+    /** The edition the pack belongs to ([com.quranhub.app.data.Mushaf.packKey]); null for shared packs. */
     val riwayah: String?,
     val kind: String,
     val title: String,
@@ -21,7 +22,10 @@ data class PackInfo(
     val installedSize: Long,
     val files: List<String>,
     val minAppVersion: String,
-)
+) {
+    /** Holds some of the pages (their fonts or images), so it is needed only for those. */
+    val isPages: Boolean get() = kind == "fonts" || kind == "pages"
+}
 
 data class PackManifest(val schemaVersion: Int, val minAppVersion: String, val packs: List<PackInfo>) {
     /** Packs this app version can use. */

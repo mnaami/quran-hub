@@ -14,6 +14,7 @@ class JdbcSqlDb(file: File) : SqlDb {
             statement.executeQuery().use { rs ->
                 val wrapper = object : SqlRow {
                     override fun int(column: Int) = rs.getInt(column + 1)
+                    override fun float(column: Int) = rs.getFloat(column + 1)
                     override fun string(column: Int): String? = rs.getString(column + 1)
                     override fun isNull(column: Int): Boolean { rs.getObject(column + 1); return rs.wasNull() }
                 }

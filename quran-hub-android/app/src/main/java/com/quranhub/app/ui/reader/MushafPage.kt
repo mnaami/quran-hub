@@ -63,9 +63,10 @@ import com.quranhub.app.data.DevPack
 import com.quranhub.app.data.LayoutLine
 import com.quranhub.app.data.PageGeometry
 import com.quranhub.app.data.PageLayout
-import com.quranhub.app.data.Riwayah
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.data.packs.PackManager
 import com.quranhub.app.ui.downloads.MissingPage
+import com.quranhub.app.ui.label
 import com.quranhub.app.ui.localized
 
 /**
@@ -73,11 +74,12 @@ import com.quranhub.app.ui.localized
  * hit testing and highlights): words are glyph codes drawn with the page's font
  * (Hafs QPC V2 per-page fonts; Warsh KFGQPC QCF4 fonts, unmodified, with the
  * pack's own surah-name and basmalah glyphs). Long-press selects an ayah; tap toggles chrome.
+ * An edition made of page images is drawn by [ImagePage]; it has no words, so [wordMarks] and [hidden] don't apply.
  */
 @Composable
 fun MushafPage(
     page: Int,
-    riwayah: Riwayah,
+    mushaf: Mushaf,
     pack: DevPack,
     highlight: AyahRef?,
     bookmarked: Set<AyahRef>,
@@ -99,14 +101,17 @@ fun MushafPage(
     val packs = remember { PackManager.get(pack.context) }
     // Reload when packs are installed or removed.
     val revision = packs.revision
-    val store = pack.store(riwayah)
-    val layout = remember(page, riwayah, revision) { store?.page(page) }
-    val typeface = remember(page, riwayah, revision, layout) { pack.pageTypeface(page, riwayah) }
+    val store = pack.store(mushaf)
+    val layout = remember(page, mushaf, revision) { store?.page(page) }
+    val typeface = remember(page, mushaf, revision, layout) { pack.pageTypeface(page, mushaf) }
+    val image = remember(page, mushaf, revision) { if (mushaf.isImages) pack.pageImage(page, mushaf) else null }
     Box(modifier.fillMaxSize().semantics { contentDescription = label }) {
-        if (layout == null || typeface == null) {
-            MissingPage(page, riwayah, packs, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
+        if (store is com.quranhub.app.data.ImagePageStore && image != null) {
+            ImagePage(page, store, image, highlight, bookmarked, onTap, onLongPressAyah, onPageNumberTap)
+        } else if (layout == null || typeface == null) {
+            MissingPage(page, mushaf, packs, Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) })
         } else {
-            TextPage(layout, riwayah, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah, wordMarks, hidden, onTapWord, onLongPressWord, onPageNumberTap)
+            TextPage(layout, mushaf, pack, typeface, highlight, bookmarked, onTap, onLongPressAyah, wordMarks, hidden, onTapWord, onLongPressWord, onPageNumberTap)
         }
     }
 }
@@ -114,7 +119,7 @@ fun MushafPage(
 @Composable
 private fun TextPage(
     layout: PageLayout,
-    riwayah: Riwayah,
+    mushaf: Mushaf,
     pack: DevPack,
     typeface: android.graphics.Typeface,
     highlight: AyahRef?,
@@ -138,30 +143,25 @@ private fun TextPage(
     val surahBand = com.quranhub.app.ui.theme.LocalSurahBand.current
     val ink = pageStyle.ink
     val accent = MaterialTheme.colorScheme.primary
-    val secondary = pageStyle.secondary
-    val store = pack.store(riwayah)
+    val store = pack.store(mushaf)
     val hafsPage1 = remember { pack.pageTypeface(1) }
     val basmalah = remember { pack.hafs?.basmalahGlyphs.orEmpty() }
     val namesFont = remember { pack.surahNamesTypeface?.let { FontFamily(it) } }
 
-    Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 8.dp)) {
-        PageHeader(
-            juz = store?.juzForPage(layout.page),
-            surah = store?.surahForPage(layout.page),
-            color = ink.copy(alpha = 0.78f),
-        )
-        BoxWithConstraints(Modifier.weight(1f)) {
+    PageFrame(layout.page, store, onPageNumberTap) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val widthPx = with(density) { maxWidth.toPx() }
             val heightPx = with(density) { maxHeight.toPx() }
             val insetPx = with(density) { 16.dp.toPx() }
             val geometry = remember(layout, widthPx, heightPx, font) {
-                val ref = TextStyle(fontFamily = font, fontSize = with(density) { 100f.toSp() })
+                // Right to left whatever the app's language: the Muhammadi font has some alefs under digit codes.
+                val ref = TextStyle(fontFamily = font, fontSize = with(density) { 100f.toSp() }, textDirection = TextDirection.Rtl)
                 val unit = layout.lines.map { line ->
                     (line as? LayoutLine.Words)?.words?.map { w ->
                         measurer.measure(w.glyph, ref).size.width / 100f
                     }.orEmpty()
                 }
-                PageGeometry(layout, unit, widthPx, heightPx, PageGeometry.Metrics(horizontalInset = insetPx))
+                PageGeometry(layout, unit, widthPx, heightPx, PageGeometry.Metrics.of(mushaf, horizontalInset = insetPx))
             }
             // Text words measured at the final size, once per page/size.
             // Measures marker glyph ink bounds with the page font.
@@ -169,8 +169,17 @@ private fun TextPage(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = geometry.fontSize }
             }
             val wordLayouts = remember(geometry) {
-                val style = TextStyle(fontFamily = font, fontSize = with(density) { geometry.fontSize.toSp() })
+                val style = TextStyle(fontFamily = font, fontSize = with(density) { geometry.fontSize.toSp() }, textDirection = TextDirection.Rtl)
                 geometry.placedWords.associate { it to measurer.measure(it.word.glyph, style) }
+            }
+            // The Muhammadi text's ayah numbers, hizb dots and sajda signs are drawn as in the print, in colour.
+            val ownMarkers = geometry.metrics.markerWidth != null
+            val numbers = remember(geometry) {
+                if (!ownMarkers) emptyMap() else geometry.placedWords.filter { it.word.isMarker }.associateWith {
+                    val digits = it.word.ayah.toString()
+                    val size = geometry.fontSize * (if (digits.length < 3) 0.36f else 0.29f)
+                    measurer.measure(digits, TextStyle(fontSize = with(density) { size.toSp() }, fontWeight = FontWeight.Bold))
+                }
             }
             Canvas(
                 Modifier.fillMaxSize().pointerInput(geometry) {
@@ -201,7 +210,7 @@ private fun TextPage(
                             Size(r.width + 12f, r.height - 2 * padY), CornerRadius(18f))
                     }
                 }
-                val glyphStroke = Stroke(geometry.fontSize * pageStyle.glyphStroke, join = StrokeJoin.Round)
+                val glyphStroke = Stroke(geometry.fontSize * pageStyle.glyphStroke * (if (ownMarkers) OWN_FONT_STROKE else 1f), join = StrokeJoin.Round)
                 // Test me: read here, in the draw phase, so fading words only redraw the canvas.
                 val shown = hidden?.shown?.invoke() ?: 0f
                 val hintWord = hidden?.hint?.invoke()
@@ -229,6 +238,15 @@ private fun TextPage(
                 }
                 wordLayouts.forEach { (placed, text) ->
                     val topLeft = Offset(placed.frame.midX - text.size.width / 2f, placed.frame.midY - text.size.height / 2f)
+                    if (ownMarkers) {
+                        val signY = topLeft.y + text.firstBaseline - geometry.fontSize * 0.2f
+                        numbers[placed]?.let { drawAyahRosette(placed.frame.midX, signY, geometry.fontSize * 0.44f, it, pageStyle.isDark) }
+                        if (placed.word.isMarker) return@forEach
+                        PrintSigns.of(placed.word)?.let {
+                            drawText(text, color = it.color(pageStyle.isDark), topLeft = topLeft, drawStyle = Fill)
+                            return@forEach
+                        }
+                    }
                     if (placed.word.isMarker) {
                         drawMarkerFill(markerInk, placed.word.glyph, topLeft.x, topLeft.y + text.firstBaseline, pageStyle.markerFill)
                     }
@@ -253,7 +271,7 @@ private fun TextPage(
                 }
                 geometry.rowRects.zip(geometry.rows).forEachIndexed { index, (rect, row) ->
                     val packGlyph = store?.lineGlyph(layout.page, index + 1)
-                    val packFont = packGlyph?.let { pack.fontTypeface(it.fontFile) }
+                    val packFont = packGlyph?.takeIf { it.glyph.isNotEmpty() }?.let { pack.fontTypeface(it.fontFile) }
                     when (row) {
                         is PageGeometry.Row.SurahHeader -> drawSurahHeader(
                             measurer, density, row.surah, store?.surahName(row.surah).orEmpty(), namesFont,
@@ -276,13 +294,24 @@ private fun TextPage(
                 }
             }
         }
+    }
+}
+
+/** A page's juz and surah line above [content] and its number below. */
+@Composable
+internal fun PageFrame(page: Int, store: com.quranhub.app.data.MushafStore?, onPageNumberTap: (() -> Unit)?, content: @Composable () -> Unit) {
+    val pageStyle = com.quranhub.app.ui.theme.LocalPageStyle.current
+    val color = pageStyle.ink.copy(alpha = 0.78f)
+    Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 8.dp)) {
+        PageHeader(juz = store?.juzForPage(page), surah = store?.surahForPage(page), color = color)
+        Box(Modifier.weight(1f)) { content() }
         Text(
-            text = layout.page.localized(),
+            text = page.localized(),
             style = MaterialTheme.typography.labelMedium,
-            color = ink.copy(alpha = 0.78f),
+            color = color,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)
                 .then(if (onPageNumberTap != null) Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onPageNumberTap) else Modifier)
-                .border(1.dp, secondary.copy(alpha = 0.55f), RoundedCornerShape(50))
+                .border(1.dp, pageStyle.secondary.copy(alpha = 0.55f), RoundedCornerShape(50))
                 .padding(horizontal = 18.dp, vertical = 2.dp),
         )
     }
@@ -408,6 +437,38 @@ private fun DrawScope.drawLineGlyph(
     }
 }
 
+/** The Muhammadi font is drawn heavier than the QPC fonts, so it needs less of the extra outline. */
+private const val OWN_FONT_STROKE = 0.4f
+
+/** Signs the Muhammadi mushaf prints in colour. */
+private enum class PrintSigns(private val light: Color, private val dark: Color) {
+    Hizb(Color(0xFFD32F1F), Color(0xFFE5705F)),
+    Sajda(Color(0xFF1F3FBF), Color(0xFF8CA2F0));
+
+    fun color(isDark: Boolean) = if (isDark) dark else light
+
+    companion object {
+        fun of(word: com.quranhub.app.data.LayoutWord): PrintSigns? = when {
+            word.textUthmani == "۞" -> Hizb
+            word.charType == "sajda" -> Sajda
+            else -> null
+        }
+    }
+}
+
+/** An ayah number as the Muhammadi mushaf prints it: a gold disc in a ring of dark petals. */
+private fun DrawScope.drawAyahRosette(cx: Float, cy: Float, radius: Float, number: androidx.compose.ui.text.TextLayoutResult, isDark: Boolean) {
+    val petals = if (isDark) Color(0xFF7C86C4) else Color(0xFF2B2F7E)
+    val gold = if (isDark) Color(0xFFC79A3E) else Color(0xFFF2B01E)
+    repeat(8) { i ->
+        val angle = Math.PI * i / 4
+        drawCircle(petals, radius * 0.27f, Offset(cx + (radius * 0.73f * Math.cos(angle)).toFloat(), cy + (radius * 0.73f * Math.sin(angle)).toFloat()))
+    }
+    drawCircle(petals, radius * 0.8f, Offset(cx, cy))
+    drawCircle(gold, radius * 0.72f, Offset(cx, cy))
+    drawText(number, color = Color(0xFF1B1B1B), topLeft = Offset(cx - number.size.width / 2f, cy - number.size.height / 2f))
+}
+
 /** Small bookmark ribbon in the page margin. */
 fun DrawScope.drawRibbon(color: Color, x: Float, y: Float, w: Float, h: Float) {
     drawPath(Path().apply {
@@ -416,13 +477,13 @@ fun DrawScope.drawRibbon(color: Color, x: Float, y: Float, w: Float, h: Float) {
 }
 
 @Composable
-private fun Placeholder(page: Int, riwayah: Riwayah, modifier: Modifier) {
+private fun Placeholder(page: Int, mushaf: Mushaf, modifier: Modifier) {
     Column(
         modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(stringResource(if (riwayah == Riwayah.Hafs) R.string.hafs else R.string.warsh),
+        Text(stringResource(mushaf.label),
             style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.no_page_data), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)

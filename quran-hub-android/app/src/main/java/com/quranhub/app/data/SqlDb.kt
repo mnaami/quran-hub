@@ -3,6 +3,7 @@ package com.quranhub.app.data
 /** A row of a query result. Columns are 0-based. */
 interface SqlRow {
     fun int(column: Int): Int
+    fun float(column: Int): Float
     fun string(column: Int): String?
     fun isNull(column: Int): Boolean
 }

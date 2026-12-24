@@ -84,7 +84,7 @@ import com.quranhub.app.data.DevPack
 import com.quranhub.app.data.LayoutLine
 import com.quranhub.app.data.PageGeometry
 import com.quranhub.app.data.PageProgress
-import com.quranhub.app.data.Riwayah
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.ui.localized
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -102,7 +102,7 @@ fun PageProgressBar(
     page: Int,
     progress: PageProgress,
     pack: DevPack,
-    riwayah: Riwayah,
+    mushaf: Mushaf,
     onPageChange: (Int) -> Unit,
     onScrubbing: (Boolean) -> Unit,
     /** Debug/screenshot only: show the preview as if scrubbing to this page. */
@@ -139,9 +139,9 @@ fun PageProgressBar(
     ) {
         Box(Modifier.padding(horizontal = if (embedded) 8.dp else 18.dp, vertical = if (embedded) 4.dp else 12.dp)) {
             when (style) {
-                ProgressStyle.Books -> BooksProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage, onScrubPage, showsBubble)
-                ProgressStyle.MushafMap -> MushafMapProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(riwayah), previewPage, onScrubPage, showsBubble)
-                ProgressStyle.Filmstrip -> FilmstripProgress(page, progress, pack, riwayah, onPageChange, onScrubbing)
+                ProgressStyle.Books -> BooksProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(mushaf), previewPage, onScrubPage, showsBubble)
+                ProgressStyle.MushafMap -> MushafMapProgress(page, progress, pack, onPageChange, onScrubbing, pack.store(mushaf), previewPage, onScrubPage, showsBubble)
+                ProgressStyle.Filmstrip -> FilmstripProgress(page, progress, pack, mushaf, onPageChange, onScrubbing)
             }
         }
     }
@@ -377,12 +377,12 @@ private fun MushafMapProgress(
 
 @Composable
 private fun FilmstripProgress(
-    page: Int, progress: PageProgress, pack: DevPack, riwayah: Riwayah,
+    page: Int, progress: PageProgress, pack: DevPack, mushaf: Mushaf,
     onPageChange: (Int) -> Unit, onScrubbing: (Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = page - 1)
     val haptics = LocalHapticFeedback.current
-    val store = pack.store(riwayah)
+    val store = pack.store(mushaf)
     var centered by remember { mutableStateOf(page) }
 
     // Centred page = item under the middle of the strip.
@@ -432,7 +432,7 @@ private fun FilmstripProgress(
                 ) {
                     items(progress.pageCount, key = { it }) { index ->
                         val number = index + 1
-                        PageThumbnail(number, riwayah, pack, number == centered) {
+                        PageThumbnail(number, mushaf, pack, number == centered) {
                             onPageChange(number)
                         }
                     }
@@ -443,9 +443,9 @@ private fun FilmstripProgress(
 }
 
 @Composable
-private fun PageThumbnail(page: Int, riwayah: Riwayah, pack: DevPack, isCurrent: Boolean, onClick: () -> Unit) {
-    val image by produceState<Bitmap?>(ThumbnailCache.cached(riwayah, page), page, riwayah) {
-        if (value == null) value = withContext(Dispatchers.Default) { ThumbnailCache.render(pack, riwayah, page) }
+private fun PageThumbnail(page: Int, mushaf: Mushaf, pack: DevPack, isCurrent: Boolean, onClick: () -> Unit) {
+    val image by produceState<Bitmap?>(ThumbnailCache.cached(mushaf, page), page, mushaf) {
+        if (value == null) value = withContext(Dispatchers.Default) { ThumbnailCache.render(pack, mushaf, page) }
     }
     val ink = MaterialTheme.colorScheme.onSurface
     val scale by animateFloatAsState(if (isCurrent) 1.32f else 1f, label = "thumb")
@@ -471,20 +471,22 @@ private fun PageThumbnail(page: Int, riwayah: Riwayah, pack: DevPack, isCurrent:
 private object ThumbnailCache {
     private val cache = LruCache<String, Bitmap>(300)
 
-    fun cached(riwayah: Riwayah, page: Int): Bitmap? = cache.get("${riwayah.name}-$page")
+    fun cached(mushaf: Mushaf, page: Int): Bitmap? = cache.get("${mushaf.name}-$page")
 
-    fun render(pack: DevPack, riwayah: Riwayah, page: Int): Bitmap? {
-        cached(riwayah, page)?.let { return it }
-        val layout = pack.store(riwayah)?.page(page) ?: return null
+    fun render(pack: DevPack, mushaf: Mushaf, page: Int): Bitmap? {
+        cached(mushaf, page)?.let { return it }
+        if (mushaf.isImages) return pack.pageImage(page, mushaf)?.let { PageImages.inkMask(it, targetWidth = 100) }
+            ?.also { cache.put("${mushaf.name}-$page", it) }
+        val layout = pack.store(mushaf)?.page(page) ?: return null
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 100f
-            typeface = pack.pageTypeface(page, riwayah)
+            typeface = pack.pageTypeface(page, mushaf)
         }
         val unit = layout.lines.map { line ->
             (line as? LayoutLine.Words)?.words?.map { paint.measureText(it.glyph) / 100f }.orEmpty()
         }
         val w = 393f; val h = 700f
-        val geometry = PageGeometry(layout, unit, w, h, PageGeometry.Metrics(horizontalInset = 16f, topInset = 16f, bottomInset = 16f))
+        val geometry = PageGeometry(layout, unit, w, h, PageGeometry.Metrics.of(mushaf, horizontalInset = 16f, topInset = 16f, bottomInset = 16f))
         val s = 0.25f
         val bitmap = Bitmap.createBitmap((w * s * 2).toInt(), (h * s * 2).toInt(), Bitmap.Config.ALPHA_8)
         val canvas = android.graphics.Canvas(bitmap)
@@ -503,7 +505,7 @@ private object ThumbnailCache {
                     rect.midX + rect.width * 0.2f, rect.midY + rect.height * 0.1f, 3f, 3f, fill)
             }
         }
-        cache.put("${riwayah.name}-$page", bitmap)
+        cache.put("${mushaf.name}-$page", bitmap)
         return bitmap
     }
 }

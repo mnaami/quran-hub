@@ -17,7 +17,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.quranhub.app.BuildConfig
 import com.quranhub.app.data.DownloadSettings
-import com.quranhub.app.data.Riwayah
+import com.quranhub.app.data.Mushaf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -74,9 +74,9 @@ class PackManager private constructor(private val context: Context) {
 
     val packs: List<PackInfo> get() = manifest?.usable(APP_VERSION).orEmpty()
 
-    /** Mushaf packs of [riwayah] (null: shared packs). Tafsir packs are left out: the ayah sheet fetches them. */
-    fun packs(riwayah: Riwayah?): List<PackInfo> =
-        packs.filter { it.riwayah == riwayah?.name?.lowercase() && it.kind != "tafsir" }
+    /** Packs of [mushaf] (null: shared packs). Tafsir packs are left out: the ayah sheet fetches them. */
+    fun packs(mushaf: Mushaf?): List<PackInfo> =
+        packs.filter { it.riwayah == mushaf?.packKey && it.kind != "tafsir" }
 
     fun packInfo(id: String) = packs.firstOrNull { it.id == id }
 
@@ -205,15 +205,15 @@ class PackManager private constructor(private val context: Context) {
 
     fun downloadAll(packs: List<PackInfo>) = packs.filter { needsDownload(it.id) }.forEach { download(it.id) }
 
-    /** Packs needed to show [page] in [riwayah]. */
-    fun requiredPacks(page: Int, riwayah: Riwayah): List<PackInfo> = packs.filter { p ->
-        (p.riwayah == riwayah.name.lowercase() || p.kind == "core") &&
-            (p.kind != "fonts" || (p.pages?.contains(page) ?: false))
+    /** Packs needed to show [page] in [mushaf]. */
+    fun requiredPacks(page: Int, mushaf: Mushaf): List<PackInfo> = packs.filter { p ->
+        (p.riwayah == mushaf.packKey || p.kind == "core") &&
+            (!p.isPages || (p.pages?.contains(page) ?: false))
     }
 
     /** Downloads what [page] needs ahead of the rest (expedited work). */
-    fun ensure(page: Int, riwayah: Riwayah) {
-        requiredPacks(page, riwayah).filter { needsDownload(it.id) || state(it.id) == State.Queued }.forEach { download(it.id, priority = true) }
+    fun ensure(page: Int, mushaf: Mushaf) {
+        requiredPacks(page, mushaf).filter { needsDownload(it.id) || state(it.id) == State.Queued }.forEach { download(it.id, priority = true) }
     }
 
     fun cancel(id: String) {
@@ -229,7 +229,7 @@ class PackManager private constructor(private val context: Context) {
         }
     }
 
-    fun deleteAll(riwayah: Riwayah?) = packs(riwayah).filter { isInstalled(it.id) }.forEach { delete(it.id) }
+    fun deleteAll(mushaf: Mushaf?) = packs(mushaf).filter { isInstalled(it.id) }.forEach { delete(it.id) }
 
     // endregion
 

@@ -83,7 +83,11 @@ fun BookmarksScreen(state: AppState, pack: DevPack, bookmarksVersion: Int, modif
                         }
                     },
                 ) {
-                    BookmarkRow(bookmark, pack) { state.openPage(bookmark.page, bookmark.ayah, bookmark.riwayah) }
+                    // The mushaf being read when it has this riwayah, else the one the bookmark was made in.
+                    val mushaf = if (state.riwayah == bookmark.riwayah) state.mushaf else bookmark.mushaf
+                    val store = pack.store(mushaf)
+                    val page = remember(bookmark, mushaf, store) { bookmark.pageIn(mushaf, store) }
+                    BookmarkRow(bookmark, page, store) { state.openPage(page, bookmark.ayah, mushaf) }
                 }
                 HorizontalDivider()
             }
@@ -92,8 +96,8 @@ fun BookmarksScreen(state: AppState, pack: DevPack, bookmarksVersion: Int, modif
 }
 
 @Composable
-private fun BookmarkRow(bookmark: Bookmark, pack: DevPack, onClick: () -> Unit) {
-    val surah = pack.store(bookmark.riwayah)?.surahs?.firstOrNull { it.number == bookmark.ayah.surah }
+private fun BookmarkRow(bookmark: Bookmark, page: Int, store: com.quranhub.app.data.MushafStore?, onClick: () -> Unit) {
+    val surah = store?.surahs?.firstOrNull { it.number == bookmark.ayah.surah }
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -109,7 +113,7 @@ private fun BookmarkRow(bookmark: Bookmark, pack: DevPack, onClick: () -> Unit) 
         }
         Column(horizontalAlignment = Alignment.End) {
             if (!isArabicUi()) Text(surah?.nameArabic.orEmpty(), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.page_n, bookmark.page), style = MaterialTheme.typography.bodySmall,
+            Text(stringResource(R.string.page_n, page), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

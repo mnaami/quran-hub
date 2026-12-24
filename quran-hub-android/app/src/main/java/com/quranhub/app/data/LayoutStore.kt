@@ -5,10 +5,10 @@ package com.quranhub.app.data
  * quran-hub-data/scripts/build_hafs_layout.py) or Warsh (`warsh_layout.db`,
  * KFGQPC's official word layout, build_warsh_layout.py). Same rules as the iOS app.
  */
-class LayoutStore(private val db: SqlDb, override val riwayah: Riwayah = Riwayah.Hafs) : MushafStore {
-    override val surahs: List<SurahInfo>
-    override val juz: List<JuzInfo>
-    override val rubStartPages: List<Int>
+open class LayoutStore(protected val db: SqlDb, final override val mushaf: Mushaf = Mushaf.Hafs) : MushafStore {
+    final override val surahs: List<SurahInfo>
+    final override val juz: List<JuzInfo>
+    final override val rubStartPages: List<Int>
     private val basmalahPre: Map<Int, Boolean>
     private val pageCache = HashMap<Int, PageLayout?>()
     /** Font file per page (KFGQPC packs); empty for the older QPC Hafs pack. */
@@ -71,7 +71,7 @@ class LayoutStore(private val db: SqlDb, override val riwayah: Riwayah = Riwayah
         listOf(ayah.surah, ayah.ayah),
     ) { it.string(0) }.filterNotNull()
 
-    private fun loadPage(page: Int): PageLayout? {
+    protected open fun loadPage(page: Int): PageLayout? {
         val byLine = sortedMapOf<Int, MutableList<LayoutWord>>()
         db.query(
             """SELECT line, position, surah, ayah, word_index, glyph_code, char_type, text_uthmani
@@ -104,7 +104,6 @@ class LayoutStore(private val db: SqlDb, override val riwayah: Riwayah = Riwayah
 
     companion object {
         const val LINES_PER_PAGE = 15
-        const val PAGE_COUNT = 604
 
         fun fillLines(
             byLine: Map<Int, List<LayoutWord>>,

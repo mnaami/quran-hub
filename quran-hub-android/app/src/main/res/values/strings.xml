@@ -7,6 +7,15 @@
     <string name="tab_settings">Settings</string>
     <string name="hafs">Hafs</string>
     <string name="warsh">Warsh</string>
+    <string name="warsh_muhammadi">Warsh – Muhammadi</string>
+    <string name="warsh_muhammadi_text">Warsh – Muhammadi (text)</string>
+    <string name="settings_muhammadi_sub">Moroccan mushaf, 638 pages</string>
+    <string name="muhammadi_pages_as">Show pages as</string>
+    <string name="muhammadi_text">Text</string>
+    <string name="muhammadi_text_sub">Sharp at any size, in your page colours</string>
+    <string name="muhammadi_images">Image</string>
+    <string name="muhammadi_images_sub">Pictures of the printed pages</string>
+    <string name="page_images">Page images</string>
     <string name="mushaf">Mushaf</string>
     <string name="page">Page</string>
     <string name="page_n">Page %1$d</string>
