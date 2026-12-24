@@ -20,6 +20,7 @@ class AndroidSqlDb(file: File) : SqlDb {
 
     private class CursorRow(private val cursor: Cursor) : SqlRow {
         override fun int(column: Int) = cursor.getInt(column)
+        override fun float(column: Int) = cursor.getFloat(column)
         override fun string(column: Int): String? = if (cursor.isNull(column)) null else cursor.getString(column)
         override fun isNull(column: Int) = cursor.isNull(column)
     }

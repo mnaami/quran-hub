@@ -79,7 +79,7 @@ class PageProgress(
         juzStarts.minByOrNull { kotlin.math.abs(it - page) }?.takeIf { kotlin.math.abs(it - page) <= radius }
 
     companion object {
-        fun of(store: MushafStore, pageCount: Int = LayoutStore.PAGE_COUNT) = PageProgress(
+        fun of(store: MushafStore, pageCount: Int = store.mushaf.pageCount) = PageProgress(
             pageCount, store.juz.map { it.startPage }, store.rubStartPages,
             store.surahs.mapNotNull { s -> s.startPage?.let { s.number to it } },
             surahsOnPage = { page ->

@@ -2,7 +2,14 @@ package com.quranhub.app.data
 
 import java.io.File
 
-data class Bookmark(val ayah: AyahRef, val page: Int, val riwayah: Riwayah, val createdAt: Long)
+/** A bookmarked ayah. It belongs to the riwayah, so every mushaf of that riwayah shows it; [page] is the page in [mushaf]. */
+data class Bookmark(val ayah: AyahRef, val page: Int, val mushaf: Mushaf, val createdAt: Long) {
+    val riwayah: Riwayah get() = mushaf.riwayah
+
+    /** The bookmark's page in [target], whose data is [store]. */
+    fun pageIn(target: Mushaf, store: MushafStore?): Int =
+        if (target == mushaf) page else store?.pageOf(ayah) ?: page.coerceAtMost(target.pageCount)
+}
 
 /**
  * Bookmarks kept in a small text file (one per line), newest first.
@@ -24,9 +31,9 @@ class BookmarkStore(private val file: File?) {
 
     fun isBookmarked(ayah: AyahRef, riwayah: Riwayah) = find(ayah, riwayah) != null
 
-    fun add(ayah: AyahRef, page: Int, riwayah: Riwayah, at: Long = System.currentTimeMillis()): Bookmark {
-        find(ayah, riwayah)?.let { return it }
-        return Bookmark(ayah, page, riwayah, at).also {
+    fun add(ayah: AyahRef, page: Int, mushaf: Mushaf, at: Long = System.currentTimeMillis()): Bookmark {
+        find(ayah, mushaf.riwayah)?.let { return it }
+        return Bookmark(ayah, page, mushaf, at).also {
             items += it
             items.sortByDescending { b -> b.createdAt }
             save()
@@ -38,8 +45,8 @@ class BookmarkStore(private val file: File?) {
     }
 
     /** Adds or removes; returns whether the ayah is bookmarked afterwards. */
-    fun toggle(ayah: AyahRef, page: Int, riwayah: Riwayah): Boolean =
-        if (isBookmarked(ayah, riwayah)) { remove(ayah, riwayah); false } else { add(ayah, page, riwayah); true }
+    fun toggle(ayah: AyahRef, page: Int, mushaf: Mushaf): Boolean =
+        if (isBookmarked(ayah, mushaf.riwayah)) { remove(ayah, mushaf.riwayah); false } else { add(ayah, page, mushaf); true }
 
     private fun save() {
         file?.let { f ->
@@ -51,14 +58,17 @@ class BookmarkStore(private val file: File?) {
     }
 
     companion object {
-        fun encode(b: Bookmark) = "${b.riwayah.name}|${b.ayah.surah}|${b.ayah.ayah}|${b.page}|${b.createdAt}"
+        /** `riwayah|surah|ayah|page|createdAt`, then `|mushaf` only for an edition other than the riwayah's own. */
+        fun encode(b: Bookmark) = "${b.riwayah.name}|${b.ayah.surah}|${b.ayah.ayah}|${b.page}|${b.createdAt}" +
+            if (b.mushaf == Mushaf.of(b.riwayah)) "" else "|${b.mushaf.name}"
 
         fun decode(line: String): Bookmark? {
             val p = line.split('|')
-            if (p.size != 5) return null
+            if (p.size !in 5..6) return null
             val riwayah = runCatching { Riwayah.valueOf(p[0]) }.getOrNull() ?: return null
+            val mushaf = if (p.size == 5) Mushaf.of(riwayah) else Mushaf.entries.firstOrNull { it.name == p[5] } ?: return null
             return Bookmark(AyahRef(p[1].toIntOrNull() ?: return null, p[2].toIntOrNull() ?: return null),
-                p[3].toIntOrNull() ?: return null, riwayah, p[4].toLongOrNull() ?: return null)
+                p[3].toIntOrNull() ?: return null, mushaf, p[4].toLongOrNull() ?: return null)
         }
     }
 }

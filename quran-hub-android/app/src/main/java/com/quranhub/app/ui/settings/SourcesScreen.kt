@@ -38,6 +38,8 @@ fun SourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Text(stringResource(R.string.mushaf), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
             KfgqpcCredit()
+            val packs = com.quranhub.app.data.packs.PackManager.get(androidx.compose.ui.platform.LocalContext.current)
+            if (com.quranhub.app.data.Mushaf.entries.any { it.isMuhammadi && packs.packs(it).isNotEmpty() }) MuhammadiCredit(Modifier.padding(top = 16.dp), licence = true)
             Text(stringResource(R.string.tafsir), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
             com.quranhub.app.data.TafsirBook.all.forEach { book ->
@@ -80,6 +82,17 @@ fun KfgqpcCredit(modifier: Modifier = Modifier) {
     }
 }
 
+/** Credits of the Muhammadi mushaf, in both languages; [licence] adds the notice the MIT licence asks to keep. */
+@Composable
+fun MuhammadiCredit(modifier: Modifier = Modifier, licence: Boolean = false) {
+    Column(modifier) {
+        CreditLine("المصحف المحمدي برواية ورش عن نافع: مؤسسة محمد السادس لنشر المصحف الشريف. مواضع الآيات من مشروع mushaf-mauri لإبراهيم بيدي (رخصة MIT).", LayoutDirection.Rtl)
+        CreditLine("Al-Mushaf al-Muhammadi, Warsh ʿan Nāfiʿ: Mohammed VI Foundation for the Publication of the Holy Quran. " +
+            "Ayah positions from mushaf-mauri by Ibrahim BIDI (MIT licence).", LayoutDirection.Ltr, Modifier.padding(top = 6.dp))
+        if (licence) CreditLine(MUSHAF_MAURI_LICENCE, LayoutDirection.Ltr, Modifier.padding(top = 6.dp))
+    }
+}
+
 @Composable
 private fun CreditLine(text: String, direction: LayoutDirection, modifier: Modifier = Modifier) {
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
@@ -87,3 +100,28 @@ private fun CreditLine(text: String, direction: LayoutDirection, modifier: Modif
             textAlign = TextAlign.Start, modifier = modifier.fillMaxWidth())
     }
 }
+
+/** github.com/Zizwar/mushaf-mauri LICENSE. */
+private val MUSHAF_MAURI_LICENCE = """
+MIT License
+
+Copyright (c) 2021 Ibrahim BIDI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+""".trim()

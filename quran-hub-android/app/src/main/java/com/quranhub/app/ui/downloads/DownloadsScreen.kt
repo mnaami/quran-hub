@@ -80,10 +80,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.quranhub.app.BuildConfig
 import com.quranhub.app.R
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.data.Riwayah
 import com.quranhub.app.data.TafsirBook
 import com.quranhub.app.data.packs.PackInfo
 import com.quranhub.app.data.packs.PackManager
+import com.quranhub.app.ui.label
 import com.quranhub.app.ui.localized
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
@@ -104,10 +106,10 @@ import com.quranhub.app.ui.settings.groupedColors
 @Composable
 private fun bytes(size: Long): String = com.quranhub.app.ui.fileSize(LocalContext.current, size)
 
-/** Where Downloads is: the root, one riwayah's mushaf, the reciter list, or one reciter. */
+/** Where Downloads is: the root, one mushaf, the reciter list, or one reciter. */
 private sealed interface DlRoute {
     data object Root : DlRoute
-    data class Mushaf(val riwayah: Riwayah) : DlRoute
+    data class Packs(val mushaf: Mushaf) : DlRoute
     data object Reciters : DlRoute
     data class Reciter(val id: String, val fromList: Boolean) : DlRoute
 }
@@ -132,7 +134,7 @@ fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier =
     Column(modifier.fillMaxSize().background(colors.background)) {
         val title = when (val r = route) {
             DlRoute.Root -> stringResource(R.string.downloads)
-            is DlRoute.Mushaf -> stringResource(riwayahLabel(r.riwayah))
+            is DlRoute.Packs -> stringResource(r.mushaf.label)
             DlRoute.Reciters -> stringResource(R.string.reciters)
             is DlRoute.Reciter -> Reciters.all(LocalContext.current).firstOrNull { it.id == r.id }
                 ?.name(LocalConfiguration.current.locales[0]).orEmpty()
@@ -145,7 +147,7 @@ fun DownloadsScreen(packs: PackManager, onBack: () -> Unit, modifier: Modifier =
         GroupedNavBar(title, backLabel, onBack = back)
         when (val r = route) {
             DlRoute.Root -> DownloadsRoot(packs, onOpen = { route = it })
-            is DlRoute.Mushaf -> MushafPacks(packs, r.riwayah)
+            is DlRoute.Packs -> MushafPacks(packs, r.mushaf)
             DlRoute.Reciters -> AllReciters(onOpen = { route = DlRoute.Reciter(it, fromList = true) })
             is DlRoute.Reciter -> ReciterPage(r.id)
         }
@@ -185,11 +187,11 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
                     onClick = { packs.downloadAll(updates) }, trailing = {})
             }
         }
-        if (packs.packs(Riwayah.Hafs).isNotEmpty() || packs.packs(Riwayah.Warsh).isNotEmpty()) Header(R.string.mushaf)
-        if (packs.packs(Riwayah.Hafs).isNotEmpty() || packs.packs(Riwayah.Warsh).isNotEmpty()) Group {
-            for (riwayah in listOf(Riwayah.Hafs, Riwayah.Warsh)) {
-                val all = packs.packs(riwayah)
-                if (all.isEmpty()) continue
+        val mushafs = Mushaf.entries.filter { packs.packs(it).isNotEmpty() }
+        if (mushafs.isNotEmpty()) Header(R.string.mushaf)
+        if (mushafs.isNotEmpty()) Group {
+            for (mushaf in mushafs) {
+                val all = packs.packs(mushaf)
                 val missing = all.filter { packs.needsDownload(it.id) }
                 val busy = all.any { packs.isBusy(it.id) }
                 val size = bytes(packs.bytes(all))
@@ -199,7 +201,7 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
                     missing.size == all.size -> stringResource(R.string.not_downloaded_size, size)
                     else -> stringResource(R.string.partly_downloaded_size, size)
                 }
-                NavRow(stringResource(riwayahLabel(riwayah)), sub, onClick = { onOpen(DlRoute.Mushaf(riwayah)) }, trailing = {
+                NavRow(stringResource(mushaf.label), sub, onClick = { onOpen(DlRoute.Packs(mushaf)) }, trailing = {
                     if (missing.isEmpty() && !busy) Icon(Icons.Filled.CheckCircle, stringResource(R.string.downloaded), tint = Color(0xFF2E9E5B),
                         modifier = Modifier.padding(start = 8.dp).size(22.dp))
                     Chevron()
@@ -266,13 +268,13 @@ private fun DownloadsRoot(packs: PackManager, onOpen: (DlRoute) -> Unit) {
 
 /** Downloads › Hafs / Warsh: download all, cancel, the packs, page fonts and delete. */
 @Composable
-private fun MushafPacks(packs: PackManager, riwayah: Riwayah) {
+private fun MushafPacks(packs: PackManager, mushaf: Mushaf) {
     var showsFonts by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val all = packs.packs(riwayah)
+    val all = packs.packs(mushaf)
     val missing = all.filter { packs.needsDownload(it.id) }
     val busy = all.filter { packs.isBusy(it.id) }
-    val fonts = all.filter { it.kind == "fonts" }
+    val fonts = all.filter { it.isPages }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         Spacer(Modifier.height(8.dp))
         Group {
@@ -280,9 +282,9 @@ private fun MushafPacks(packs: PackManager, riwayah: Riwayah) {
                 titleColor = MaterialTheme.colorScheme.primary, onClick = { packs.downloadAll(missing) }, trailing = {})
             if (busy.isNotEmpty()) NavRow(stringResource(R.string.cancel_downloads), titleColor = MaterialTheme.colorScheme.error,
                 onClick = { busy.forEach { packs.cancel(it.id) } }, trailing = {})
-            all.filter { it.kind != "fonts" }.forEach { PackItem(it, packs) }
+            all.filter { !it.isPages }.forEach { PackItem(it, packs) }
             if (fonts.isNotEmpty()) {
-                NavRow(stringResource(R.string.page_fonts), value = "${fonts.count { packs.isInstalled(it.id) }.localized()}/${fonts.size.localized()}",
+                NavRow(stringResource(if (mushaf.isImages) R.string.page_images else R.string.page_fonts), value = "${fonts.count { packs.isInstalled(it.id) }.localized()}/${fonts.size.localized()}",
                     onClick = { showsFonts = !showsFonts }, trailing = {
                         Icon(if (showsFonts) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = groupedColors().secondary,
                             modifier = Modifier.padding(start = 4.dp))
@@ -294,7 +296,7 @@ private fun MushafPacks(packs: PackManager, riwayah: Riwayah) {
         if (all.any { packs.isInstalled(it.id) }) {
             Spacer(Modifier.height(24.dp))
             Group {
-                NavRow(stringResource(R.string.delete_riwayah_downloads, stringResource(riwayahLabel(riwayah))),
+                NavRow(stringResource(R.string.delete_riwayah_downloads, stringResource(mushaf.label)),
                     titleColor = MaterialTheme.colorScheme.error, onClick = { confirmDelete = true }, trailing = {})
             }
         }
@@ -305,7 +307,7 @@ private fun MushafPacks(packs: PackManager, riwayah: Riwayah) {
             title = { Text(stringResource(R.string.delete_downloads_title)) },
             text = { Text(stringResource(R.string.delete_downloads_body)) },
             confirmButton = {
-                TextButton(onClick = { packs.deleteAll(riwayah); confirmDelete = false }) {
+                TextButton(onClick = { packs.deleteAll(mushaf); confirmDelete = false }) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -383,7 +385,7 @@ private fun ReciterPage(id: String) {
     var confirmAll by remember { mutableStateOf(false) }
     var noSpace by remember { mutableStateOf<Long?>(null) }
     AudioDownloads.revision
-    val surahs = DevPack.get(context).store(reciter.riwayah)?.surahs?.sortedBy { it.number }.orEmpty()
+    val surahs = DevPack.get(context).store(Mushaf.of(reciter.riwayah))?.surahs?.sortedBy { it.number }.orEmpty()
     val counts = surahs.map { it.number to it.versesCount }
     val all = AudioDownloads.jobs[AudioDownloads.key(reciter, null)]
     val used = AudioFiles.bytesUsed(context, reciter)
@@ -588,7 +590,7 @@ fun WelcomeSheet(packs: PackManager, current: Riwayah, onChoose: (Riwayah) -> Un
             Spacer(Modifier.height(4.dp))
             for (riwayah in listOf(Riwayah.Hafs, Riwayah.Warsh)) {
                 val selected = choice == riwayah
-                val size = packs.bytes(packs.packs(riwayah) + packs.packs(null))
+                val size = packs.bytes(packs.packs(Mushaf.of(riwayah)) + packs.packs(null))
                 Row(
                     Modifier.fillMaxWidth()
                         .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
@@ -634,19 +636,19 @@ fun WelcomeSheet(packs: PackManager, current: Riwayah, onChoose: (Riwayah) -> Un
 
 /** A page whose data isn't downloaded yet: fetches what it needs first and shows progress. */
 @Composable
-fun MissingPage(page: Int, riwayah: Riwayah, packs: PackManager, modifier: Modifier = Modifier) {
-    var refreshed by remember(riwayah) { mutableStateOf(false) }
-    LaunchedEffect(page, riwayah, packs.manifest, NetworkMonitor.isOnline) {
+fun MissingPage(page: Int, mushaf: Mushaf, packs: PackManager, modifier: Modifier = Modifier) {
+    var refreshed by remember(mushaf) { mutableStateOf(false) }
+    LaunchedEffect(page, mushaf, packs.manifest, NetworkMonitor.isOnline) {
         // The page is missing but the cached manifest has nothing left to fetch for it
         // (e.g. it predates the Warsh layout packs): refresh it once.
-        val nothingToFetch = packs.requiredPacks(page, riwayah).all { packs.isInstalled(it.id) }
+        val nothingToFetch = packs.requiredPacks(page, mushaf).all { packs.isInstalled(it.id) }
         if (packs.manifest == null || (nothingToFetch && !refreshed)) {
             refreshed = true
             packs.loadManifest()
         }
-        packs.ensure(page, riwayah)
+        packs.ensure(page, mushaf)
     }
-    val needed = packs.requiredPacks(page, riwayah).filter { !packs.isInstalled(it.id) }
+    val needed = packs.requiredPacks(page, mushaf).filter { !packs.isInstalled(it.id) }
     val failed = needed.any { packs.state(it.id) is PackManager.State.Failed }
     val progress = if (needed.isEmpty()) 0f else needed.map {
         when (val s = packs.state(it.id)) { is PackManager.State.Downloading -> s.fraction; is PackManager.State.Installed -> 1f; else -> 0f }

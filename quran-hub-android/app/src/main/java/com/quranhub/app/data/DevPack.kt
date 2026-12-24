@@ -20,6 +20,8 @@ class DevPack private constructor(val context: Context) {
     @Volatile private var loadedRevision = -1
     private var hafsStore: LayoutStore? = null
     private var warshStore: LayoutStore? = null
+    private var muhammadiStore: LayoutStore? = null
+    private var muhammadiTextStore: LayoutStore? = null
     private var namesTypefaceCache: Typeface? = null
     private val pageFonts = LruCache<Int, Typeface>(40)
     private val missingPageFonts = HashSet<Int>()
@@ -34,7 +36,11 @@ class DevPack private constructor(val context: Context) {
         hafsStore = (packs.file("hafs_layout.db", "layout")?.let(::openFile) ?: openAsset("hafs_layout_sample.db"))
             ?.let { runCatching { LayoutStore(it) }.getOrNull() }
         warshStore = (packs.file("warsh_layout.db", "layout")?.let(::openFile) ?: openAsset("warsh_layout_sample.db"))
-            ?.let { runCatching { LayoutStore(it, Riwayah.Warsh) }.getOrNull() }
+            ?.let { runCatching { LayoutStore(it, Mushaf.Warsh) }.getOrNull() }
+        muhammadiStore = packs.file("muhammadi_layout.db", "layout")?.let(::openFile)
+            ?.let { runCatching { ImagePageStore(it, Mushaf.Muhammadi) }.getOrNull() }
+        muhammadiTextStore = packs.file("muhammadi_text_layout.db", "layout")?.let(::openFile)
+            ?.let { runCatching { LayoutStore(it, Mushaf.MuhammadiText) }.getOrNull() }
         pageFonts.evictAll()
         missingPageFonts.clear()
         namedFonts.clear()
@@ -45,18 +51,23 @@ class DevPack private constructor(val context: Context) {
     val hafs: LayoutStore? get() { refresh(); return hafsStore }
     val warsh: LayoutStore? get() { refresh(); return warshStore }
 
-    fun store(riwayah: Riwayah): MushafStore? = when (riwayah) {
-        Riwayah.Hafs -> hafs
-        Riwayah.Warsh -> warsh
+    fun store(mushaf: Mushaf): MushafStore? = when (mushaf) {
+        Mushaf.Hafs -> hafs
+        Mushaf.Warsh -> warsh
+        Mushaf.Muhammadi -> { refresh(); muhammadiStore }
+        Mushaf.MuhammadiText -> { refresh(); muhammadiTextStore }
     }
+
+    /** The picture of [page] in an edition made of page images; null when it isn't downloaded. */
+    fun pageImage(page: Int, mushaf: Mushaf): File? = packs.file("${mushaf.packKey}_p$page.webp", "pages", page)
 
     /**
      * Font for [page]'s words: the KFGQPC QCF4 font the layout pack names (page_fonts: Warsh, and Hafs
      * since the KFGQPC Hafs layout), else the older Hafs per-page font p<N>.ttf; null if missing.
      */
-    fun pageTypeface(page: Int, riwayah: Riwayah = Riwayah.Hafs): Typeface? {
-        store(riwayah)?.pageFontFile(page)?.let { return fontTypeface(it) }
-        return if (riwayah == Riwayah.Hafs) hafsPageTypeface(page) else null
+    fun pageTypeface(page: Int, mushaf: Mushaf = Mushaf.Hafs): Typeface? {
+        store(mushaf)?.pageFontFile(page)?.let { return fontTypeface(it) }
+        return if (mushaf == Mushaf.Hafs) hafsPageTypeface(page) else null
     }
 
     @Synchronized

@@ -361,9 +361,9 @@ internal fun MushafPreview(state: AppState) {
                     scaleX = 132f / 390f
                     scaleY = 132f / 390f
                 }) {
-                    Crossfade(state.riwayah, label = "riwayah") { riwayah ->
-                        androidx.compose.runtime.key(riwayah) {
-                            com.quranhub.app.ui.reader.MushafPage(page = 1, riwayah = riwayah, pack = pack, highlight = null,
+                    Crossfade(state.mushaf, label = "mushaf") { mushaf ->
+                        androidx.compose.runtime.key(mushaf) {
+                            com.quranhub.app.ui.reader.MushafPage(page = 1, mushaf = mushaf, pack = pack, highlight = null,
                                 bookmarked = emptySet(), onTap = {}, onLongPressAyah = {})
                         }
                     }

@@ -23,7 +23,10 @@ class PackTests(unittest.TestCase):
         expected = ({"core", "hafs-layout", "warsh-layout"} | {f"hafs-fonts-{n:02d}" for n in range(2, 48)}
                     | {f"warsh-fonts-{n:02d}" for n in range(2, 51)})
         tafsir = {i for i in self.packs if i.startswith("tafsir-")}
-        self.assertEqual(set(self.packs) - tafsir, expected)
+        muhammadi = {i for i in self.packs if i.startswith("muhammadi-")}  # --muhammadi, private test
+        muhammadi.discard("muhammadi-text")
+        self.assertIn(muhammadi, (set(), {"muhammadi-layout"} | {f"muhammadi-pages-{n:02d}" for n in range(1, 31)}))
+        self.assertEqual(set(self.packs) - tafsir - muhammadi - {"muhammadi-text"}, expected)
 
     def fonts_cover(self, riwayah: str, numbers: range, first_page: int):
         pages = []

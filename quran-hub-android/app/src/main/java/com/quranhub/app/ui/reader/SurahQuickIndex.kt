@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.quranhub.app.R
 import com.quranhub.app.data.DevPack
 import com.quranhub.app.data.MushafStore
-import com.quranhub.app.data.Riwayah
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.ui.SurahCalligraphy
 import com.quranhub.app.ui.isArabicUi
 import com.quranhub.app.ui.localized
@@ -78,7 +78,7 @@ import com.quranhub.app.ui.theme.LocalPageStyle
  */
 @Composable
 fun SurahQuickIndex(
-    store: MushafStore, pack: DevPack, riwayah: Riwayah, currentSurah: Int,
+    store: MushafStore, pack: DevPack, mushaf: Mushaf, currentSurah: Int,
     onOpen: (page: Int) -> Unit, onDismiss: () -> Unit,
     followPage: Int? = null,
     /** The finger is still on the slider: the dimming steps back so the page stays visible. */
@@ -230,7 +230,7 @@ fun SurahQuickIndex(
                                     val scale = maxWidth / full
                                     Box(Modifier.requiredSize(full, full * 1.62f).graphicsLayer { scaleX = scale; scaleY = scale }) {
                                         androidx.compose.runtime.key(shownPage) {
-                                            MushafPage(page = shownPage, riwayah = riwayah, pack = pack, highlight = null,
+                                            MushafPage(page = shownPage, mushaf = mushaf, pack = pack, highlight = null,
                                                 bookmarked = emptySet(), onTap = {}, onLongPressAyah = {})
                                         }
                                     }

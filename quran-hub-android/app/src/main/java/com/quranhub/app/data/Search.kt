@@ -115,7 +115,7 @@ sealed interface QuickJump {
                 val explicitPage = words.any { it in pageWords }
                 val explicitJuz = words.any { it in juzWords }
                 if (words.isEmpty()) store.surahs.firstOrNull { it.number == n }?.let { jumps += Surah(it) }
-                if ((explicitPage || words.isEmpty()) && n in 1..604) jumps += Page(n)
+                if ((explicitPage || words.isEmpty()) && n in 1..store.mushaf.pageCount) jumps += Page(n)
                 if (explicitJuz || words.isEmpty()) store.juz.firstOrNull { it.number == n }?.let { jumps += Juz(n, it.startPage) }
             }
             if (numbers.isEmpty()) jumps += SurahSearch.filter(store.surahs, raw).take(3).map { Surah(it) }

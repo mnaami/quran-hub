@@ -23,6 +23,9 @@ android {
     defaultConfig {
         // Store id (permanent once on Play). The Kotlin namespace stays com.quranhub.app.
         applicationId = "com.verathic.quranhub.app"
+        // A test build beside the normal app: -PappIdSuffix=.test -PappLabel="Quran Hub Test".
+        applicationIdSuffix = providers.gradleProperty("appIdSuffix").orNull
+        manifestPlaceholders["appLabel"] = providers.gradleProperty("appLabel").getOrElse("@string/app_name")
         minSdk = 26
         targetSdk = 37
         // Play needs a higher versionCode for every upload: -PversionCode=N (or bump the default here).

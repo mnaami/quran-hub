@@ -50,8 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.quranhub.app.R
 import com.quranhub.app.data.AyahRef
 import com.quranhub.app.data.DevPack
-import com.quranhub.app.data.LayoutStore
-import com.quranhub.app.data.Riwayah
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.ui.localized
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -65,7 +64,7 @@ import kotlinx.coroutines.isActive
 @Composable
 fun AutoScrollReader(
     startPage: Int,
-    riwayah: Riwayah,
+    mushaf: Mushaf,
     pack: DevPack,
     speed: Int,
     running: Boolean,
@@ -122,17 +121,17 @@ fun AutoScrollReader(
             state = listState,
             modifier = Modifier.fillMaxSize().pinchZoom(zoom, panVertically = false).zoomed(zoom),
         ) {
-            items(LayoutStore.PAGE_COUNT, key = { it }) { index ->
+            items(mushaf.pageCount, key = { it }) { index ->
                 val page = index + 1
                 Box(Modifier.fillMaxWidth().height(pageHeight)) {
                     MushafPage(
-                        page = page, riwayah = riwayah, pack = pack, highlight = highlight(page),
+                        page = page, mushaf = mushaf, pack = pack, highlight = highlight(page),
                         bookmarked = bookmarked(page),
                         onTap = { onRunningChange(!running) },
                         onLongPressAyah = { onLongPressAyah(page, it) },
                     )
                     // A hairline where one page meets the next.
-                    if (page < LayoutStore.PAGE_COUNT) Box(
+                    if (page < mushaf.pageCount) Box(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.6f).height(1.dp)
                             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                     )

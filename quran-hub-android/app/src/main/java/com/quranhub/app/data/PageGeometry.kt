@@ -31,7 +31,18 @@ class PageGeometry(
         val bottomInset: Float = 0f,
         val wordGap: Float = 0.12f,
         val maxFontToRow: Float = 0.62f,
-    )
+        /** The widest gap a line is stretched to; a line that needs more is centred. */
+        val maxWordGap: Float = Float.POSITIVE_INFINITY,
+        /** Width of an ayah marker the reader draws itself; null: the marker is a glyph of the font. */
+        val markerWidth: Float? = null,
+    ) {
+        companion object {
+            /** [mushaf]'s own rules, for every place that lays out a page. */
+            fun of(mushaf: Mushaf, horizontalInset: Float, topInset: Float = 0f, bottomInset: Float = 0f) =
+                if (mushaf == Mushaf.MuhammadiText) Metrics(horizontalInset, topInset, bottomInset, maxWordGap = 0.8f, markerWidth = 0.95f)
+                else Metrics(horizontalInset, topInset, bottomInset)
+        }
+    }
 
     class PlacedWord(val word: LayoutWord, val frame: Box)
 
@@ -53,7 +64,14 @@ class PageGeometry(
         val available = maxOf(height - metrics.topInset - metrics.bottomInset, 1f)
         val rowCount = if (opening) layout.lines.size + 4 else LayoutStore.LINES_PER_PAGE
         lineHeight = available / rowCount
-        val fits = unitWidths.filter { it.isNotEmpty() }.map { w -> textWidth / (w.sum() + metrics.wordGap * (w.size - 1)) }
+        val units = metrics.markerWidth?.let { own ->
+            layout.lines.mapIndexed { i, line ->
+                val widths = unitWidths.getOrElse(i) { emptyList() }
+                val words = (line as? LayoutLine.Words)?.words
+                if (words?.size == widths.size) widths.mapIndexed { w, width -> if (words[w].isMarker) own else width } else widths
+            }
+        } ?: unitWidths
+        val fits = units.filter { it.isNotEmpty() }.map { w -> textWidth / (w.sum() + metrics.wordGap * (w.size - 1)) }
         fontSize = minOf(fits.minOrNull() ?: lineHeight, lineHeight * metrics.maxFontToRow)
 
         val blockHeight = lineHeight * layout.lines.size
@@ -70,12 +88,13 @@ class PageGeometry(
                 is LayoutLine.SurahHeader -> Row.SurahHeader(line.surah)
                 LayoutLine.Basmalah -> Row.Basmalah
                 is LayoutLine.Words -> {
-                    val widths = unitWidths.getOrElse(index) { emptyList() }.map { it * fontSize }
+                    val widths = units.getOrElse(index) { emptyList() }.map { it * fontSize }
                     if (widths.size != line.words.size) Row.Words(emptyList()) else {
                         val natural = widths.sum()
                         val gaps = maxOf(line.words.size - 1, 1)
                         val minGap = fontSize * metrics.wordGap
-                        val spacing = if (opening) minGap else maxOf((textWidth - natural) / gaps, minGap)
+                        val stretched = maxOf((textWidth - natural) / gaps, minGap)
+                        val spacing = if (opening) minGap else minOf(stretched, fontSize * metrics.maxWordGap)
                         val total = natural + spacing * (line.words.size - 1)
                         var x = rect.midX + total / 2 // right to left
                         Row.Words(line.words.zip(widths).map { (word, w) ->

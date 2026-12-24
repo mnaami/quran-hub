@@ -7,6 +7,15 @@
     <string name="tab_settings">الإعدادات</string>
     <string name="hafs">حفص</string>
     <string name="warsh">ورش</string>
+    <string name="warsh_muhammadi">ورش – المصحف المحمدي</string>
+    <string name="warsh_muhammadi_text">ورش – المصحف المحمدي (نص)</string>
+    <string name="settings_muhammadi_sub">المصحف المغربي، ٦٣٨ صفحة</string>
+    <string name="muhammadi_pages_as">عرض الصفحات</string>
+    <string name="muhammadi_text">نص</string>
+    <string name="muhammadi_text_sub">واضح بكل الأحجام وبألوان الصفحة التي تختارها</string>
+    <string name="muhammadi_images">صورة</string>
+    <string name="muhammadi_images_sub">صور الصفحات المطبوعة</string>
+    <string name="page_images">صور الصفحات</string>
     <string name="mushaf">المصحف</string>
     <string name="page">الصفحة</string>
     <string name="page_n">صفحة %1$d</string>

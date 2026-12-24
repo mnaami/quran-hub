@@ -1,5 +1,7 @@
 package com.quranhub.app
 
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -53,10 +55,24 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         NotificationPermission.register(this)
         com.quranhub.app.audio.AudioDownloads.attach(this)
+        if (BuildConfig.DEBUG) intent?.getStringExtra("debug.mushaf")?.let { n ->
+            com.quranhub.app.data.Mushaf.entries.firstOrNull { it.name == n }?.let(AppState(this)::updateMushaf)
+        }
         setContent { QuranHubApp() }
+        // Debug: `--es debug.mushaf Muhammadi` switches the mushaf (persists; read before the UI starts).
+        // Debug: `--es debug.downloadAll Muhammadi` downloads every pack of that mushaf and the shared ones.
+        if (BuildConfig.DEBUG) intent?.getStringExtra("debug.downloadAll")?.let { n ->
+            com.quranhub.app.data.Mushaf.entries.firstOrNull { it.name == n }?.let { mushaf ->
+                val packs = com.quranhub.app.data.packs.PackManager.get(this)
+                lifecycleScope.launch {
+                    packs.loadManifest()
+                    packs.downloadAll(packs.packs(mushaf) + packs.packs(null))
+                }
+            }
+        }
         // Debug: `--ei debug.page 301` opens that page.
         if (BuildConfig.DEBUG) intent?.getIntExtra("debug.page", 0)?.takeIf { it > 0 }?.let { page ->
-            AppState(this).let { it.pageShown(it.riwayah, page) }
+            AppState(this).let { it.pageShown(it.mushaf, page) }
         }
         // Debug: `--es debug.tafsir 2:3` opens that ayah's tafsir.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.tafsir")?.split(":")?.mapNotNull { it.toIntOrNull() }
@@ -86,14 +102,14 @@ class MainActivity : ComponentActivity() {
         // Debug: `--es debug.play 2:255` starts recitation there.
         if (BuildConfig.DEBUG) intent?.getStringExtra("debug.play")?.split(":")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.size == 2 }?.let { (s, a) ->
-                val riwayah = AppState(this).riwayah
+                val mushaf = AppState(this).mushaf
                 // `--es debug.reciter yassin_warsh` picks the reciter (of its riwayah).
                 intent?.getStringExtra("debug.reciter")?.let { id ->
                     com.quranhub.app.audio.Reciters.all(this).firstOrNull { it.id == id }?.let { com.quranhub.app.audio.Reciters.select(this, it) }
                 }
-                val store = com.quranhub.app.data.DevPack.get(this).store(riwayah)
+                val store = com.quranhub.app.data.DevPack.get(this).store(mushaf)
                 val ayah = com.quranhub.app.data.AyahRef(s, a)
-                com.quranhub.app.ui.audio.playFrom(this, ayah, riwayah, store)
+                com.quranhub.app.ui.audio.playFrom(this, ayah, mushaf.riwayah, store)
                 // `--ez debug.recitationOptions true` opens the recitation options.
                 com.quranhub.app.ui.audio.debugOpenOptions = intent?.getBooleanExtra("debug.recitationOptions", false) == true
                 // `--ez debug.repeatPage true` loops the page of that ayah.
@@ -188,7 +204,7 @@ fun QuranHubApp() {
                 // The chrome's bottom inset is computed, not taken from the Scaffold, so nothing
                 // jumps when the tab bar leaves: tab bar height with the chrome, else the gesture area.
                 Tab.Read -> ReaderScreen(state, pack, bookmarksVersion, com.quranhub.app.ui.reader.ChromeMotion.bottomInset(state.readerChrome && !isLandscape()))
-                Tab.Index -> IndexScreen(state, pack.store(state.riwayah), modifier)
+                Tab.Index -> IndexScreen(state, pack.store(state.mushaf), modifier)
                 Tab.Bookmarks -> BookmarksScreen(state, pack, bookmarksVersion, modifier)
                 Tab.Settings -> SettingsScreen(state, modifier)
             }
@@ -196,7 +212,7 @@ fun QuranHubApp() {
         if (state.showsSearch) {
             val packsForSearch = remember { PackManager.get(context) }
             com.quranhub.app.ui.search.SearchScreen(
-                state, pack.store(state.riwayah), packsForSearch.revision,
+                state, pack.store(state.mushaf), packsForSearch.revision,
                 initialQuery = (context as? android.app.Activity)?.intent?.getStringExtra("debug.search").orEmpty(),
                 onClose = { state.showsSearch = false },
             )
@@ -210,9 +226,10 @@ fun QuranHubApp() {
             WelcomeSheet(
                 packs, state.riwayah,
                 onChoose = { riwayah ->
-                    state.updateRiwayah(riwayah)
-                    packs.ensure(state.lastPage(riwayah), riwayah)
-                    packs.downloadAll(packs.packs(riwayah) + packs.packs(null))
+                    val mushaf = com.quranhub.app.data.Mushaf.of(riwayah)
+                    state.updateMushaf(mushaf)
+                    packs.ensure(state.lastPage(mushaf), mushaf)
+                    packs.downloadAll(packs.packs(mushaf) + packs.packs(null))
                     state.didShowWelcome = true
                     showsWelcome = false
                 },

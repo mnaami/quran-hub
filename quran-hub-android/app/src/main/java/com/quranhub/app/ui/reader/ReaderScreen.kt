@@ -100,7 +100,7 @@ import com.quranhub.app.R
 import com.quranhub.app.data.AyahRef
 import com.quranhub.app.data.AyahText
 import com.quranhub.app.data.DevPack
-import com.quranhub.app.data.LayoutStore
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.data.PageProgress
 import com.quranhub.app.data.Riwayah
 import com.quranhub.app.ui.theme.LocalPaperColor
@@ -134,26 +134,27 @@ private data class Practice(val testMe: Boolean, val surah: Int, val from: Int, 
  */
 @Composable
 fun ReaderScreen(state: AppState, pack: DevPack, bookmarksVersion: Int, bottomInset: Dp) {
-    val riwayah = state.riwayah
-    key(riwayah) {
-        Reader(state, pack, riwayah, bookmarksVersion, bottomInset)
+    val mushaf = state.mushaf
+    key(mushaf) {
+        Reader(state, pack, mushaf, bookmarksVersion, bottomInset)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVersion: Int, bottomInset: Dp) {
-    val pagerState = rememberPagerState(initialPage = state.lastPage(riwayah) - 1) { LayoutStore.PAGE_COUNT }
+private fun Reader(state: AppState, pack: DevPack, mushaf: Mushaf, bookmarksVersion: Int, bottomInset: Dp) {
+    val riwayah = mushaf.riwayah
+    val pagerState = rememberPagerState(initialPage = state.lastPage(mushaf) - 1) { mushaf.pageCount }
     val scope = rememberCoroutineScope()
     var selection by remember { mutableStateOf<AyahSelection?>(null) }
     var flash by remember { mutableStateOf<AyahSelection?>(null) }
     var sheetOpensTafsir by remember { mutableStateOf(false) }
     var autoHide by remember { mutableStateOf<Job?>(null) }
-    val store = pack.store(riwayah)
-    val progress = remember(store) { store?.let { PageProgress.of(it) } ?: PageProgress(LayoutStore.PAGE_COUNT, emptyList()) }
+    val store = pack.store(mushaf)
+    val progress = remember(store) { store?.let { PageProgress.of(it) } ?: PageProgress(mushaf.pageCount, emptyList()) }
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { state.pageShown(riwayah, it + 1) }
+        snapshotFlow { pagerState.currentPage }.collect { state.pageShown(mushaf, it + 1) }
     }
     // Auto-scroll: the strip opens on the pager's page and the pager comes back on the strip's.
     var autoStartPage by remember { mutableIntStateOf(1) }
@@ -322,7 +323,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     }
     LaunchedEffect(store) {
         val (passage, touch, wav) = debugTestMe ?: return@LaunchedEffect
-        val s = store ?: return@LaunchedEffect
+        val s = store?.takeUnless { mushaf.isImages } ?: return@LaunchedEffect
         debugTestMe = null
         s.pageOf(AyahRef(passage.first, passage.second))?.let { pagerState.scrollToPage(it - 1) }
         state.readerChrome = false
@@ -330,7 +331,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     }
     LaunchedEffect(store) {
         val (passage, wav) = debugRecite ?: return@LaunchedEffect
-        val s = store ?: return@LaunchedEffect
+        val s = store?.takeUnless { mushaf.isImages } ?: return@LaunchedEffect
         debugRecite = null
         s.pageOf(AyahRef(passage.first, passage.second))?.let { pagerState.scrollToPage(it - 1) }
         state.readerChrome = false
@@ -459,8 +460,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars()) }
     }
 
-    val bookmarkedByPage = remember(bookmarksVersion, riwayah) {
-        pack.bookmarks.all(riwayah).groupBy({ it.page }, { it.ayah }).mapValues { it.value.toSet() }
+    val bookmarkedByPage = remember(bookmarksVersion, mushaf, store) {
+        pack.bookmarks.all(riwayah).groupBy({ it.pageIn(mushaf, store) }, { it.ayah }).mapValues { it.value.toSet() }
     }
 
     // Theme changes crossfade the paper.
@@ -479,14 +480,14 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
     }) {
         if (state.autoScrolling) {
             AutoScrollReader(
-                startPage = autoStartPage, riwayah = riwayah, pack = pack,
+                startPage = autoStartPage, mushaf = mushaf, pack = pack,
                 speed = state.autoScrollSpeed, running = autoRunning, held = selection != null,
                 bottomInset = bottomInset + if (reciting) 72.dp else 0.dp,
                 highlight = { page -> selection?.takeIf { it.page == page }?.ayah ?: playing },
                 bookmarked = { bookmarkedByPage[it].orEmpty() },
                 onRunningChange = { autoRunning = it; lastTouch = System.currentTimeMillis() },
                 onSpeedChange = state::updateAutoScrollSpeed,
-                onPageInView = { autoPage = it; state.pageShown(riwayah, it) },
+                onPageInView = { autoPage = it; state.pageShown(mushaf, it) },
                 onLongPressAyah = { page, ayah -> selection = AyahSelection(page, ayah, pressY[0]) },
                 onClose = ::exitAutoScroll,
             )
@@ -511,7 +512,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                 LandscapeFit(Modifier.fillMaxSize().padding(bottom = barRoom)) {
                     Box(Modifier.fillMaxSize().pinchZoom(zoom, panVertically = true).zoomed(zoom)) {
                         MushafPage(
-                            page = page, riwayah = riwayah, pack = pack, highlight = highlight,
+                            page = page, mushaf = mushaf, pack = pack, highlight = highlight,
                             bookmarked = bookmarkedByPage[page].orEmpty(),
                             onTap = { state.readerChrome = !state.readerChrome },
                             onLongPressAyah = { selection = AyahSelection(page, it, pressY[0]) },
@@ -563,7 +564,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
             TopBar(pagerState.currentPage + 1, store?.surahForPage(pagerState.currentPage + 1),
                 store?.juzForPage(pagerState.currentPage + 1), onSearch = { state.showsSearch = true },
                 onAutoScroll = ::enterAutoScroll,
-                onRecite = { practiceSheet = true },
+                // Test me and Recite and check work word by word, which page images don't have.
+                onRecite = if (mushaf.isImages) null else ({ practiceSheet = true }),
                 onSurahTap = { sliderPage = null; quickIndex = true },
                 playing = RecitationController.isPlaying && reciting,
                 onPlay = {
@@ -573,7 +575,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
                 AnimatedVisibility(quickIndex && store != null, enter = fadeIn(), exit = fadeOut()) {
             store?.let { s ->
-                SurahQuickIndex(s, pack, riwayah, s.surahForPage(pagerState.currentPage + 1)?.number ?: 1,
+                SurahQuickIndex(s, pack, mushaf, s.surahForPage(pagerState.currentPage + 1)?.number ?: 1,
                     onOpen = { page -> closeQuickIndex(); scope.launch { pagerState.scrollToPage(page - 1) } },
                     onDismiss = ::closeQuickIndex,
                     followPage = sliderPage, dragging = sliderDragging, currentPage = pagerState.currentPage + 1,
@@ -586,7 +588,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
                             page = pagerState.currentPage + 1,
                             progress = progress,
                             pack = pack,
-                            riwayah = riwayah,
+                            mushaf = mushaf,
                             onPageChange = { scope.launch { pagerState.scrollToPage(it - 1) } },
                             onScrubbing = { scrubbing = it },
                             showsBubble = false,
@@ -643,7 +645,7 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         }
 
     androidx.activity.compose.BackHandler(enabled = quickIndex) { closeQuickIndex() }
-    if (goToPage) GoToPageDialog(pagerState.currentPage + 1, onGo = { p -> goToPage = false; scope.launch { pagerState.scrollToPage(p - 1) } },
+    if (goToPage) GoToPageDialog(pagerState.currentPage + 1, mushaf.pageCount, onGo = { p -> goToPage = false; scope.launch { pagerState.scrollToPage(p - 1) } },
         onDismiss = { goToPage = false })
     LaunchedEffect(store) {
         val tafsir = debugTafsir
@@ -667,8 +669,8 @@ private fun Reader(state: AppState, pack: DevPack, riwayah: Riwayah, bookmarksVe
         },
     )
     selection?.let { sel ->
-        AyahSheet(sel, riwayah, pack, state.ayahSheetStyle, startOnTafsir = sheetOpensTafsir,
-            onTestMe = { ayah -> selection = null; testMeFrom(ayah) },
+        AyahSheet(sel, mushaf, pack, state.ayahSheetStyle, startOnTafsir = sheetOpensTafsir,
+            onTestMe = if (mushaf.isImages) null else ({ ayah -> selection = null; testMeFrom(ayah) }),
             onDismiss = { selection = null; sheetOpensTafsir = false })
     }
     if (practiceSheet) store?.let { s ->
@@ -748,11 +750,11 @@ private fun TopBar(page: Int, surah: com.quranhub.app.data.SurahInfo?, juz: Int?
     }
 }
 
-/** Go to page: a number from 1 to 604; Go jumps there. */
+/** Go to page: a number from 1 to [pageCount]; Go jumps there. */
 @Composable
-private fun GoToPageDialog(current: Int, onGo: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun GoToPageDialog(current: Int, pageCount: Int, onGo: (Int) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
-    val target = text.toIntOrNull()?.takeIf { it in 1..LayoutStore.PAGE_COUNT }
+    val target = text.toIntOrNull()?.takeIf { it in 1..pageCount }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     androidx.compose.material3.AlertDialog(
@@ -763,7 +765,7 @@ private fun GoToPageDialog(current: Int, onGo: (Int) -> Unit, onDismiss: () -> U
                 value = text,
                 onValueChange = { v -> text = v.filter { it.isDigit() }.take(3) },
                 singleLine = true,
-                placeholder = { Text(stringResource(R.string.go_to_page_hint, current.localized(), LayoutStore.PAGE_COUNT.localized(), 1.localized())) },
+                placeholder = { Text(stringResource(R.string.go_to_page_hint, current.localized(), pageCount.localized(), 1.localized())) },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Go),
@@ -779,9 +781,9 @@ private fun GoToPageDialog(current: Int, onGo: (Int) -> Unit, onDismiss: () -> U
 
 /** The sheet for a long-pressed ayah, in the style chosen in Settings › Reading › Ayah long-press. */
 @Composable
-private fun AyahSheet(selection: AyahSelection, riwayah: Riwayah, pack: DevPack, style: AyahSheetStyle, startOnTafsir: Boolean,
-                      onTestMe: (AyahRef) -> Unit, onDismiss: () -> Unit) {
-    val actions = rememberAyahActions(pack, riwayah, selection.page, selection.ayah)
+private fun AyahSheet(selection: AyahSelection, mushaf: Mushaf, pack: DevPack, style: AyahSheetStyle, startOnTafsir: Boolean,
+                      onTestMe: ((AyahRef) -> Unit)?, onDismiss: () -> Unit) {
+    val actions = rememberAyahActions(pack, mushaf, selection.page, selection.ayah)
     actions.onTestMe = onTestMe
     when (style) {
         AyahSheetStyle.Card -> AyahCardSheet(pack, actions, startOnTafsir, onDismiss)

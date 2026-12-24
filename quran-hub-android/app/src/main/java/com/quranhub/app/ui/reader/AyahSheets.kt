@@ -72,6 +72,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -112,6 +113,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -123,6 +125,7 @@ import com.quranhub.app.data.AyahText
 import com.quranhub.app.data.DevPack
 import com.quranhub.app.data.LayoutLine
 import com.quranhub.app.data.MushafStore
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.data.Riwayah
 import com.quranhub.app.data.TafsirBook
 import com.quranhub.app.data.TafsirEntry
@@ -146,11 +149,12 @@ enum class AyahSheetStyle {
 internal class AyahActions(
     private val context: Context,
     private val pack: DevPack,
-    val riwayah: Riwayah,
+    val mushaf: Mushaf,
     val store: MushafStore?,
     private val pressedPage: Int,
     private val pressed: AyahRef,
 ) {
+    private val riwayah: Riwayah get() = mushaf.riwayah
     var ayah by mutableStateOf(pressed)
         private set
     var copied by mutableStateOf(false)
@@ -190,13 +194,13 @@ internal class AyahActions(
         context.startActivity(Intent.createChooser(send, context.getString(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    fun toggleBookmark() { bookmarked = pack.bookmarks.toggle(ayah, page, riwayah) }
+    fun toggleBookmark() { bookmarked = pack.bookmarks.toggle(ayah, page, mushaf) }
 }
 
 @Composable
-internal fun rememberAyahActions(pack: DevPack, riwayah: Riwayah, page: Int, ayah: AyahRef): AyahActions {
+internal fun rememberAyahActions(pack: DevPack, mushaf: Mushaf, page: Int, ayah: AyahRef): AyahActions {
     val context = LocalContext.current
-    return remember(riwayah, page, ayah) { AyahActions(context, pack, riwayah, pack.store(riwayah), page, ayah) }
+    return remember(mushaf, page, ayah) { AyahActions(context, pack, mushaf, pack.store(mushaf), page, ayah) }
 }
 
 // ---------------------------------------------------------------- shared pieces
@@ -208,11 +212,11 @@ internal class AyahGlyphs(val font: FontFamily, val words: String, val end: Stri
 @Composable
 internal fun rememberAyahGlyphs(pack: DevPack, actions: AyahActions, ayah: AyahRef = actions.ayah): AyahGlyphs? {
     val page = if (ayah == actions.ayah) actions.page else actions.store?.pageOf(ayah) ?: actions.page
-    return remember(actions.riwayah, page, ayah) {
+    return remember(actions.mushaf, page, ayah) {
         val words = actions.store?.page(page)?.lines.orEmpty().filterIsInstance<LayoutLine.Words>()
             .flatMap { it.words }.filter { it.surah == ayah.surah && it.ayah == ayah.ayah }
         if (words.isEmpty() || words.first().wordIndex > 1 || words.none { it.charType == "end" }) return@remember null
-        val typeface = pack.pageTypeface(page, actions.riwayah) ?: return@remember null
+        val typeface = pack.pageTypeface(page, actions.mushaf) ?: return@remember null
         AyahGlyphs(FontFamily(typeface), words.joinToString(" ") { it.glyph }, words.firstOrNull { it.charType == "end" }?.glyph)
     }
 }
@@ -222,7 +226,7 @@ internal fun rememberAyahGlyphs(pack: DevPack, actions: AyahActions, ayah: AyahR
 internal fun AyahVerse(pack: DevPack, actions: AyahActions, fontSize: Int, modifier: Modifier = Modifier,
                        ayah: AyahRef = actions.ayah, maxLines: Int = Int.MAX_VALUE) {
     val glyphs = rememberAyahGlyphs(pack, actions, ayah)
-    val fallback = remember(ayah, actions.riwayah) { actions.store?.ayahWords(ayah).orEmpty().joinToString(" ") }
+    val fallback = remember(ayah, actions.mushaf) { actions.store?.ayahWords(ayah).orEmpty().joinToString(" ") }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Text(
             glyphs?.words ?: fallback,
@@ -245,7 +249,8 @@ internal fun AyahMedal(pack: DevPack, actions: AyahActions) {
     val gold = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFD2AE68) else Color(0xFFA8843B)
     Box(Modifier.widthIn(min = 44.dp), contentAlignment = Alignment.Center) {
         if (glyphs?.end != null) {
-            Text(glyphs.end, fontFamily = glyphs.font, fontSize = 34.sp, color = gold, softWrap = false)
+            Text(glyphs.end, fontFamily = glyphs.font, fontSize = 34.sp, color = gold, softWrap = false,
+                style = LocalTextStyle.current.copy(textDirection = TextDirection.Rtl))
         } else {
             Box(Modifier.size(36.dp).background(gold.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
                 Text("${actions.ayah.ayah}", color = gold, style = MaterialTheme.typography.labelLarge)

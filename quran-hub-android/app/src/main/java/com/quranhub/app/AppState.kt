@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.quranhub.app.data.AyahRef
 import com.quranhub.app.data.DigitStyle
-import com.quranhub.app.data.LayoutStore
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.data.Riwayah
 
 enum class Tab { Read, Index, Bookmarks, Settings }
@@ -44,8 +44,10 @@ class AppState(context: Context) {
     private val oldSepia = prefs.getString(KEY_THEME, null) == "Sepia"
     var theme by mutableStateOf(if (oldSepia) ThemeChoice.Light else enumPref(KEY_THEME, ThemeChoice.System))
         private set
-    var riwayah by mutableStateOf(enumPref(KEY_RIWAYAH, Riwayah.Hafs))
+    /** The mushaf being read (Settings › Mushaf). */
+    var mushaf by mutableStateOf(enumPref(KEY_MUSHAF, Mushaf.Hafs))
         private set
+    val riwayah: Riwayah get() = mushaf.riwayah
     var progressStyle by mutableStateOf(enumPref(KEY_PROGRESS, ProgressStyle.Books))
         private set
     var digitStyle by mutableStateOf(enumPref(KEY_DIGITS, DigitStyle.Automatic))
@@ -103,11 +105,11 @@ class AppState(context: Context) {
         private set
     private var nextRequestId by mutableIntStateOf(0)
 
-    fun lastPage(riwayah: Riwayah): Int =
-        prefs.getInt("$KEY_LAST_PAGE.${riwayah.name}", 1).coerceIn(1, LayoutStore.PAGE_COUNT)
+    fun lastPage(mushaf: Mushaf): Int =
+        prefs.getInt("$KEY_LAST_PAGE.${mushaf.name}", 1).coerceIn(1, mushaf.pageCount)
 
-    fun pageShown(riwayah: Riwayah, page: Int) {
-        prefs.edit().putInt("$KEY_LAST_PAGE.${riwayah.name}", page).apply()
+    fun pageShown(mushaf: Mushaf, page: Int) {
+        prefs.edit().putInt("$KEY_LAST_PAGE.${mushaf.name}", page).apply()
     }
 
     fun updateTheme(choice: ThemeChoice) { theme = choice; save(KEY_THEME, choice.name) }
@@ -117,7 +119,12 @@ class AppState(context: Context) {
     )
         private set
     fun updatePageTheme(choice: PageTheme) { pageTheme = choice; save(KEY_PAGE_THEME, choice.name) }
-    fun updateRiwayah(choice: Riwayah) { riwayah = choice; save(KEY_RIWAYAH, choice.name) }
+    fun updateMushaf(choice: Mushaf) {
+        // The text and image forms of one mushaf have the same pages: stay where the reader is.
+        if (choice != mushaf && choice.isMuhammadi && mushaf.isMuhammadi) pageShown(choice, lastPage(mushaf))
+        mushaf = choice
+        save(KEY_MUSHAF, choice.name)
+    }
     fun updateProgressStyle(choice: ProgressStyle) { progressStyle = choice; save(KEY_PROGRESS, choice.name) }
     /** Settings › Appearance › Surah headers. */
     var surahBand by mutableStateOf(enumPref(KEY_SURAH_BAND, com.quranhub.app.ui.reader.SurahBandStyle.Stars))
@@ -130,10 +137,10 @@ class AppState(context: Context) {
     fun updateDigitStyle(choice: DigitStyle) { digitStyle = choice; save(KEY_DIGITS, choice.name) }
 
     /** Switch to the reader and show [page], optionally flashing [highlight]. */
-    fun openPage(page: Int, highlight: AyahRef? = null, riwayah: Riwayah = this.riwayah) {
-        if (riwayah != this.riwayah) updateRiwayah(riwayah)
+    fun openPage(page: Int, highlight: AyahRef? = null, mushaf: Mushaf = this.mushaf) {
+        if (mushaf != this.mushaf) updateMushaf(mushaf)
         nextRequestId++
-        pageRequest = PageRequest(page.coerceIn(1, LayoutStore.PAGE_COUNT), highlight, nextRequestId)
+        pageRequest = PageRequest(page.coerceIn(1, mushaf.pageCount), highlight, nextRequestId)
         tab = Tab.Read
     }
 
@@ -145,7 +152,8 @@ class AppState(context: Context) {
     private companion object {
         const val KEY_THEME = "settings.theme"
         const val KEY_PAGE_THEME = "settings.pageTheme"
-        const val KEY_RIWAYAH = "settings.riwayah"
+        /** Named before editions; holds a [Mushaf] name. */
+        const val KEY_MUSHAF = "settings.riwayah"
         const val KEY_PROGRESS = "settings.progressStyle"
         const val KEY_FOLLOW_SWIPES = "audio.followsSwipes"
         const val KEY_KEEP_SCREEN_ON = "reading.keepScreenOn"

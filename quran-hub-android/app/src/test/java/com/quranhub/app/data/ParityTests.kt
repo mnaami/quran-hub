@@ -10,7 +10,7 @@ import java.io.File
 import java.nio.file.Files
 
 private val hafs by lazy { LayoutStore(JdbcSqlDb(File("src/main/assets/devpack/hafs_layout_sample.db"))) }
-private val warsh by lazy { LayoutStore(JdbcSqlDb(File("src/main/assets/devpack/warsh_layout_sample.db")), Riwayah.Warsh) }
+private val warsh by lazy { LayoutStore(JdbcSqlDb(File("src/main/assets/devpack/warsh_layout_sample.db")), Mushaf.Warsh) }
 
 /** Width proxy for glyph codes (JVM tests have no fonts): one unit per code point. */
 private fun unitWidths(layout: PageLayout) = layout.lines.map { line ->
@@ -98,20 +98,39 @@ class BookmarkStoreTest {
     fun addListRemoveTogglePersist() {
         val file = Files.createTempFile("bookmarks", ".txt").toFile().also { it.delete() }
         val store = BookmarkStore(file)
-        store.add(AyahRef(2, 255), 42, Riwayah.Hafs, at = 1_000)
-        store.add(AyahRef(18, 1), 293, Riwayah.Hafs, at = 2_000)
-        store.add(AyahRef(1, 1), 1, Riwayah.Warsh, at = 3_000)
+        store.add(AyahRef(2, 255), 42, Mushaf.Hafs, at = 1_000)
+        store.add(AyahRef(18, 1), 293, Mushaf.Hafs, at = 2_000)
+        store.add(AyahRef(1, 1), 1, Mushaf.Warsh, at = 3_000)
         assertEquals(listOf(AyahRef(18, 1), AyahRef(2, 255)), store.all(Riwayah.Hafs).map { it.ayah })
-        store.add(AyahRef(2, 255), 42, Riwayah.Hafs)
+        store.add(AyahRef(2, 255), 42, Mushaf.Hafs)
         assertEquals(2, store.all(Riwayah.Hafs).size)
         store.remove(AyahRef(2, 255), Riwayah.Hafs)
         assertFalse(store.isBookmarked(AyahRef(2, 255), Riwayah.Hafs))
-        assertTrue(store.toggle(AyahRef(36, 1), 440, Riwayah.Hafs))
-        assertFalse(store.toggle(AyahRef(36, 1), 440, Riwayah.Hafs))
+        assertTrue(store.toggle(AyahRef(36, 1), 440, Mushaf.Hafs))
+        assertFalse(store.toggle(AyahRef(36, 1), 440, Mushaf.Hafs))
         // Reloads from disk, newest first.
         val reloaded = BookmarkStore(file)
         assertEquals(listOf(AyahRef(1, 1), AyahRef(18, 1)), reloaded.all().map { it.ayah })
         assertEquals(Riwayah.Warsh, reloaded.all().first().riwayah)
+    }
+
+    @Test
+    fun bookmarksFromBeforeEditionsStillLoadAndPagesFollowTheEdition() {
+        val file = Files.createTempFile("bookmarks", ".txt").toFile()
+        file.writeText("Hafs|2|255|42|1000\nWarsh|1|1|1|2000")
+        val store = BookmarkStore(file)
+        assertEquals(listOf(Mushaf.Warsh, Mushaf.Hafs), store.all().map { it.mushaf })
+        store.add(AyahRef(2, 5), 3, Mushaf.Muhammadi, at = 3_000)
+        // The usual editions keep the old line format.
+        assertEquals(listOf("Muhammadi", "Warsh|1|1|1|2000", "Hafs|2|255|42|1000"),
+            file.readLines().map { if (it.count { c -> c == '|' } == 5) it.substringAfterLast('|') else it })
+        val reloaded = BookmarkStore(file).all(Riwayah.Warsh)
+        assertEquals(listOf(Mushaf.Muhammadi, Mushaf.Warsh), reloaded.map { it.mushaf })
+        // One bookmark per ayah of the riwayah, whichever edition shows it.
+        assertTrue(store.isBookmarked(AyahRef(2, 5), Riwayah.Warsh))
+        assertEquals(3, reloaded[0].pageIn(Mushaf.Muhammadi, null))
+        assertEquals(warsh.pageOf(AyahRef(2, 5)), reloaded[0].pageIn(Mushaf.Warsh, warsh))
+        assertEquals(604, Bookmark(AyahRef(114, 1), 638, Mushaf.Muhammadi, 0).pageIn(Mushaf.Warsh, null))
     }
 
     @Test

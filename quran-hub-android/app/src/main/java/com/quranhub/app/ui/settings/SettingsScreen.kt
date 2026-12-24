@@ -46,7 +46,9 @@ import com.quranhub.app.data.packs.PackManager
 import com.quranhub.app.ui.downloads.DownloadsScreen
 import com.quranhub.app.ThemeChoice
 import com.quranhub.app.data.DigitStyle
+import com.quranhub.app.data.Mushaf
 import com.quranhub.app.data.Riwayah
+import com.quranhub.app.ui.label
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -156,7 +158,7 @@ private fun SettingsRoot(state: AppState, onOpen: (Topic) -> Unit, modifier: Mod
         Text(stringResource(R.string.tab_settings), fontSize = 36.sp,
             modifier = Modifier.padding(start = 8.dp, top = 40.dp, bottom = 24.dp))
         Group {
-            TopicRow(Icons.Outlined.MenuBook, Tint.Mushaf, R.string.mushaf, stringResource(riwayahName(state.riwayah))) { onOpen(Topic.Mushaf) }
+            TopicRow(Icons.Outlined.MenuBook, Tint.Mushaf, R.string.mushaf, stringResource(state.mushaf.label)) { onOpen(Topic.Mushaf) }
             val paper = stringResource(pageThemeName(state.pageTheme))
             TopicRow(Icons.Outlined.Contrast, Tint.Appearance, R.string.settings_appearance,
                 if (state.theme == ThemeChoice.System) paper else paper + " · " + stringResource(themeName(state.theme))) { onOpen(Topic.Appearance) }
@@ -263,14 +265,32 @@ internal fun <T> GroupScope.ChoiceRows(options: List<Triple<T, String, String?>>
 private fun MushafPage(state: AppState) {
     Spacer(Modifier.height(8.dp))
     Group { MushafPreview(state) }
+    // Editions beyond Hafs and Warsh show only when the pack server offers them, so look at a fresh list.
+    val context = LocalContext.current
+    val packs = remember { PackManager.get(context) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { packs.loadManifest() }
+    // The Muhammadi mushaf is one row; below it, whether to read it as text or as page images.
+    val forms = listOf(Mushaf.MuhammadiText, Mushaf.Muhammadi).filter { packs.packs(it).isNotEmpty() || state.mushaf == it }
+    val muhammadi = if (state.mushaf.isMuhammadi) state.mushaf else forms.firstOrNull()
     Header(R.string.riwayah)
     Group {
-        ChoiceRows(listOf(
-            Triple(Riwayah.Hafs, stringResource(R.string.hafs), stringResource(R.string.settings_hafs_from_asim)),
-            Triple(Riwayah.Warsh, stringResource(R.string.warsh), stringResource(R.string.settings_warsh_from_nafi)),
-        ), state.riwayah, state::updateRiwayah)
+        ChoiceRows(listOfNotNull(
+            Triple(Mushaf.Hafs, stringResource(R.string.hafs), stringResource(R.string.settings_hafs_from_asim)),
+            Triple(Mushaf.Warsh, stringResource(R.string.warsh), stringResource(R.string.settings_warsh_from_nafi)),
+            muhammadi?.let { Triple(it, stringResource(R.string.warsh_muhammadi), stringResource(R.string.settings_muhammadi_sub)) },
+        ), state.mushaf, state::updateMushaf)
     }
-    KfgqpcCredit(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+    if (state.mushaf.isMuhammadi && forms.size > 1) {
+        Header(R.string.muhammadi_pages_as)
+        Group {
+            ChoiceRows(listOf(
+                Triple(Mushaf.MuhammadiText, stringResource(R.string.muhammadi_text), stringResource(R.string.muhammadi_text_sub)),
+                Triple(Mushaf.Muhammadi, stringResource(R.string.muhammadi_images), stringResource(R.string.muhammadi_images_sub)),
+            ), state.mushaf, state::updateMushaf)
+        }
+    }
+    if (state.mushaf.isMuhammadi) MuhammadiCredit(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+    else KfgqpcCredit(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
 }
 
 @Composable
@@ -282,8 +302,9 @@ private fun AppearancePage(state: AppState) {
     }
     Header(R.string.settings_paper)
     Group { Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) { PageThemeSwatches(state.pageTheme, state::updatePageTheme) } }
-    Header(R.string.surah_headers)
-    Group {
+    // Page images have their own surah titles.
+    if (!state.mushaf.isImages) Header(R.string.surah_headers)
+    if (!state.mushaf.isImages) Group {
         com.quranhub.app.ui.reader.SurahBandStyle.entries.forEachIndexed { i, style ->
             Separator(0.dp)
             SurahBandOption(style, selected = state.surahBand == style) { state.updateSurahBand(style) }

@@ -2,10 +2,10 @@ package com.quranhub.app.data
 
 /**
  * What the reader, index and chrome need from a riwayah's data pack.
- * [LayoutStore] implements it for Hafs (QPC V2 glyphs) and Warsh (KFGQPC QCF4 glyphs).
+ * [LayoutStore] implements it for Hafs (QPC V2 glyphs) and Warsh (KFGQPC QCF4 glyphs), [ImagePageStore] for page images.
  */
 interface MushafStore {
-    val riwayah: Riwayah
+    val mushaf: Mushaf
     val surahs: List<SurahInfo>
     val juz: List<JuzInfo>
     /** Start pages of the 240 quarter-hizb marks (index 0 = rub 1); may be empty. */
