@@ -9,7 +9,7 @@ struct ReciterPickerView: View {
     @State private var player = RecitationPlayer.shared
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(Recitation.favoritesKey) private var favoriteIDs = ""
+    @AppStorage(Recitation.favoritesKey) private var favoriteIDs = Recitation.defaultHafs
     @State private var query = ""
     @State private var selectedID: String?
     @State private var chosen = 0

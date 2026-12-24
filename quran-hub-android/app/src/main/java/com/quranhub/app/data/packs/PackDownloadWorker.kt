@@ -3,6 +3,7 @@ package com.quranhub.app.data.packs
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
@@ -41,10 +42,12 @@ class PackDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
             part.delete(); etagFile.delete()
             Result.success()
         } catch (e: PackException) {
+            Log.w(TAG, "pack $id rejected", e)
             // A corrupt or mismatched file: start from scratch next time.
             part.delete(); etagFile.delete()
             Result.failure(workDataOf(KEY_ERROR to (e.message ?: "checksum mismatch")))
         } catch (e: Exception) {
+            Log.w(TAG, "pack $id failed", e)
             if (isStopped) Result.failure() // cancelled: keep the partial file for resume
             else if (runAttemptCount < 3) Result.retry()
             else Result.failure(workDataOf(KEY_ERROR to (e.message ?: e.javaClass.simpleName)))

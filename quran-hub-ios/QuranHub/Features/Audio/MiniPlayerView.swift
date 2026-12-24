@@ -2,10 +2,14 @@ import SwiftUI
 
 /// Recitation controls shared by the reader bar, the ayah sheet and the mini player.
 enum Recitation {
-    /// The reciter chosen for `riwayah` (the first one by default).
+    /// Saad Al-Ghamdi: the Hafs reciter until one is chosen, and the first favourite.
+    static let defaultHafs = "ghamdi"
+
+    /// The reciter chosen for `riwayah` (Ghamdi for Hafs, else the first one, by default).
     static func reciter(for riwayah: Riwayah) -> Reciter? {
-        Reciters.reciter(id: UserDefaults.standard.string(forKey: "audio.reciter.\(riwayah.rawValue)"))
-            ?? Reciters.for(riwayah).first
+        let list = Reciters.for(riwayah)
+        return Reciters.reciter(id: UserDefaults.standard.string(forKey: "audio.reciter.\(riwayah.rawValue)"))
+            ?? list.first { $0.id == defaultHafs } ?? list.first
     }
 
     static func setReciter(_ reciter: Reciter) {

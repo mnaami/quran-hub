@@ -14,7 +14,7 @@ import androidx.work.NetworkType
 object DownloadSettings {
     private const val KEY = "wifiOnly"
     private const val KEEP_KEY = "keepPlayed"
-    var wifiOnly by mutableStateOf(true); private set
+    var wifiOnly by mutableStateOf(false); private set
     /** A streamed file, once fully fetched, is saved with the downloads. */
     var keepPlayed by mutableStateOf(true); private set
     private var loaded = false
@@ -23,7 +23,7 @@ object DownloadSettings {
         if (loaded) return
         loaded = true
         val prefs = context.applicationContext.getSharedPreferences("downloads", Context.MODE_PRIVATE)
-        wifiOnly = prefs.getBoolean(KEY, true)
+        wifiOnly = prefs.getBoolean(KEY, false)
         keepPlayed = prefs.getBoolean(KEEP_KEY, true)
     }
 

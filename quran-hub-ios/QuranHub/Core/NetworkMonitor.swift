@@ -47,7 +47,7 @@ enum DownloadSettings {
     }
 
     static var wifiOnly: Bool {
-        get { UserDefaults.standard.object(forKey: wifiOnlyKey) as? Bool ?? true }
+        get { UserDefaults.standard.object(forKey: wifiOnlyKey) as? Bool ?? false }
         set { UserDefaults.standard.set(newValue, forKey: wifiOnlyKey) }
     }
 }

@@ -6,7 +6,7 @@ struct DownloadsView: View {
     @Environment(PackManager.self) private var packs
     @Environment(\.locale) private var locale
     @State private var downloads = AudioDownloads.shared
-    @AppStorage(DownloadSettings.wifiOnlyKey) private var wifiOnly = true
+    @AppStorage(DownloadSettings.wifiOnlyKey) private var wifiOnly = false
 
     var body: some View {
         @Bindable var packs = packs
