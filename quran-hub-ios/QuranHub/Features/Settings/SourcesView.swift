@@ -55,6 +55,12 @@ struct SourcesView: View {
                     Text(verbatim: "Recitations from mp3quran.net and everyayah.com; each recitation belongs to its reciter.")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .environment(\.layoutDirection, .leftToRight)
+                    Text(verbatim: "توقيت الآيات للقارئ أحمد كاسب من QUD Technologies - Qur'anic Universal Audio (https://qud.dev)، وتلاوته من موقع way2quran.com. الرخصة: https://github.com/QUD-Technologies/quranic-universal-audio/blob/main/LICENSE")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .rightToLeft)
+                    Text(verbatim: "Ayah timings for Ahmed Kaseb: QUD Technologies - Qur'anic Universal Audio (https://qud.dev). His recitation is from way2quran.com. Licence: https://github.com/QUD-Technologies/quranic-universal-audio/blob/main/LICENSE")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .leftToRight)
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)

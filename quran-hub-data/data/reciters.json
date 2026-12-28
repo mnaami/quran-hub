@@ -1125,6 +1125,43 @@
         }
       },
       "mode": "ayah"
+    },
+    {
+      "id": "kaseb",
+      "name_en": "Ahmed Kaseb",
+      "name_ar": "أحمد كاسب",
+      "riwayah": "hafs",
+      "mode": "surah",
+      "base_url": "https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/",
+      "bitrate_kbps": 120,
+      "file_pattern": "SSS.mp3",
+      "file_map": {
+        "099": "99"
+      },
+      "numbering": "hafs",
+      "note": "VBR MP3s (about 120 kbps average): ayat are opened at their byte (timing \"points\"), not by seeking.",
+      "timing": {
+        "source": "https://github.com/QUD-Technologies/quranic-universal-audio",
+        "qua": {
+          "release": "v5.2.0",
+          "slug": "ahmed_kaseb_way2quran"
+        },
+        "file": "data/timings/kaseb.json",
+        "license": "QUA Dataset License 1.0: free app, credit QUD Technologies, never publish the data. Not in git: scripts/fetch_qua_timings.py"
+      },
+      "basmala": "One gapless file per surah; the basmala is before ayah 1's start_time.",
+      "license": "unknown - dev only (way2quran.com publishes no reuse terms; recording owned by reciter/publisher)",
+      "source": "way2quran.com",
+      "verified": {
+        "date": "2026-12-28",
+        "method": "HTTP HEAD",
+        "status": {
+          "001.mp3": "200 audio/mpeg",
+          "002.mp3": "200 audio/mpeg",
+          "067.mp3": "200 audio/mpeg",
+          "114.mp3": "200 audio/mpeg"
+        }
+      }
     }
   ]
 }

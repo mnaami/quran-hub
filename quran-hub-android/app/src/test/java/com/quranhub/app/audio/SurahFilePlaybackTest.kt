@@ -73,4 +73,29 @@ class SurahFilePlaybackTest {
         assertEquals("002.mp3", r.fileName(RecitationItem(a(2, 255))))
         assertEquals(listOf("067.mp3"), AudioDownloads.files(r, 67, 31))
     }
+
+    // VBR files, opened at an ayah's byte
+
+    @Test fun vbrFileOpensAtTheAyahsPoint() {
+        val vbr = SurahTimings.parse("""{"surahs":{"1":[[5000,8000],[8000,12000]],"2":[[4000,6000]]},"untimed":[],"points":{"1":[[900,4900],[2000,7920]]}}""")
+        assertEquals(SurahTimings.Opening(0, 0), vbr.opening(1, 0))
+        assertEquals(SurahTimings.Opening(900, 4900), vbr.opening(1, 5000))
+        assertEquals(SurahTimings.Opening(2000, 7920), vbr.opening(1, 8000))
+        assertEquals("inside an ayah: its start", SurahTimings.Opening(2000, 7920), vbr.opening(1, 11000))
+        assertEquals("no points: seek as usual", null, vbr.opening(2, 4000))
+    }
+
+    @Test fun offsetTravelsInTheUriFragment() {
+        assertEquals("https://x/002.mp3", AudioOffset.uri("https://x/002.mp3", 0))
+        assertEquals("https://x/002.mp3#from=81234", AudioOffset.uri("https://x/002.mp3", 81234))
+        assertEquals(81234L, AudioOffset.byte("from=81234"))
+        assertEquals(null, AudioOffset.byte(null))
+    }
+
+    @Test fun oddlyNamedSurahFile() {
+        val json = """{"reciters":[{"id":"k","name_en":"K","name_ar":"K","riwayah":"hafs","base_url":"https://x/","mode":"surah","file_map":{"099":"99"}}]}"""
+        val reciter = Reciters.parse(json).single()
+        assertEquals("99.mp3", reciter.fileName(RecitationItem(AyahRef(99, 1))))
+        assertEquals("098.mp3", reciter.fileName(RecitationItem(AyahRef(98, 1))))
+    }
 }

@@ -21,7 +21,8 @@ data class Reciter(
     val bitrateKbps: Int?,
     /** Played before ayah 1 of each surah; null = the reciter's files need none. */
     val basmalaFile: String?,
-    /** "SSSAAA" -> "SSSAAA" where our ayah is in another file (the reciter splits some surahs differently). */
+    /** "SSSAAA" -> "SSSAAA" where our ayah is in another file (the reciter splits some surahs differently);
+     *  "SSS" -> name of a surah file that isn't called SSS.mp3. */
     val fileMap: Map<String, String> = emptyMap(),
     /** One file per surah (SSS.mp3), ayat played by seeking with [SurahTimings]. */
     val surahFiles: Boolean = false,
@@ -31,7 +32,7 @@ data class Reciter(
     fun name(locale: Locale) = if (locale.language == "ar") nameAr else nameEn
 
     fun fileName(item: RecitationItem): String {
-        if (surahFiles) return "%03d.mp3".format(Locale.ROOT, item.ayah.surah)
+        if (surahFiles) return "%03d".format(Locale.ROOT, item.ayah.surah).let { "${fileMap[it] ?: it}.mp3" }
         if (item.isBasmala) return basmalaFile ?: "001001.mp3"
         val name = fileName(item.ayah)
         return fileMap[name.take(6)]?.let { "$it.mp3" } ?: name

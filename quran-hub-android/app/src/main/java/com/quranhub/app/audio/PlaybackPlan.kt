@@ -106,8 +106,26 @@ data class PlaybackPlan(
  * Where each ayah is in a reciter's surah files: [start, end] ms from the file start
  * (quran-hub-data/scripts/fetch_timings.py). Surahs in [untimed] (or missing) have no usable
  * timings: they play whole, with no ayah highlighted. Same as iOS SurahTimings.
+ * [points] (VBR files only, fetch_qua_timings.py): [byte, ms] of an MP3 frame just before each ayah,
+ * where the file is opened instead of seeking.
  */
-class SurahTimings(private val surahs: Map<Int, List<IntArray>>, val untimed: List<Int> = emptyList()) {
+class SurahTimings(
+    private val surahs: Map<Int, List<IntArray>>,
+    val untimed: List<Int> = emptyList(),
+    private val points: Map<Int, List<IntArray>> = emptyMap(),
+) {
+    /** Where to open a file so that it plays from [ms] (its time at [byte]). */
+    data class Opening(val byte: Long, val ms: Long)
+
+    /** The last point at or before the ayah heard at [ms]; null when the file can be seeked. */
+    fun opening(surah: Int, ms: Long): Opening? {
+        val list = points[surah] ?: return null
+        val segments = surahs[surah] ?: return null
+        val index = segments.indexOfLast { it[0] <= ms }
+        return if (ms <= 0 || index < 0) Opening(0, 0) else Opening(list[index][0].toLong(), list[index][1].toLong())
+    }
+
+
     /** [start, end] ms of each ayah of [surah] (index 0 = ayah 1), or null if untimed. */
     fun segments(surah: Int): List<IntArray>? = surahs[surah]
 
@@ -120,15 +138,18 @@ class SurahTimings(private val surahs: Map<Int, List<IntArray>>, val untimed: Li
         /** Parses timing JSON: {"surahs": {"1": [[start, end], ...]}, "untimed": [26, ...]}. */
         fun parse(json: String): SurahTimings {
             val o = org.json.JSONObject(json)
-            val s = o.getJSONObject("surahs")
-            val surahs = s.keys().asSequence().associate { key ->
+            fun pairs(s: org.json.JSONObject) = s.keys().asSequence().associate { key ->
                 val array = s.getJSONArray(key)
                 key.toInt() to (0 until array.length()).map { i ->
                     array.getJSONArray(i).let { intArrayOf(it.getInt(0), it.getInt(1)) }
                 }
             }
             val u = o.optJSONArray("untimed")
-            return SurahTimings(surahs, (0 until (u?.length() ?: 0)).map { u!!.getInt(it) })
+            return SurahTimings(
+                pairs(o.getJSONObject("surahs")),
+                (0 until (u?.length() ?: 0)).map { u!!.getInt(it) },
+                o.optJSONObject("points")?.let { pairs(it) }.orEmpty(),
+            )
         }
     }
 }

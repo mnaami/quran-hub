@@ -80,6 +80,8 @@ final class RecitationPlayer {
     /// (time ticks during a seek still report the old time).
     private var timings: SurahTimings?
     private var loadedSurah: Int?
+    /// Time in the surah's file where the loaded item begins: 0, or the point a VBR file was opened at.
+    private var itemStartMs = 0
     private var seeking = false
     private var timeObserver: Any?
     private var itemStatusObservation: NSKeyValueObservation?
@@ -467,10 +469,13 @@ final class RecitationPlayer {
         self.position = position
         error = nil
         let surah = position.item.ayah.surah
-        if loadedSurah != surah || player.currentItem == nil || player.currentItem?.status == .failed {
+        // A VBR file is opened at the ayah's byte: AVPlayer can't seek in it exactly.
+        let opening = timings?.opening(surah, ms: ms)
+        itemStartMs = opening?.ms ?? 0
+        if opening != nil || loadedSurah != surah || player.currentItem == nil || player.currentItem?.status == .failed {
             player.removeAllItems()
             queued = []
-            let item = AVPlayerItem(url: AudioFiles.url(reciter, item: position.item))
+            let item = AVPlayerItem(asset: OffsetAudio.asset(AudioFiles.url(reciter, item: position.item), offset: opening?.byte ?? 0))
             item.audioTimePitchAlgorithm = .timeDomain
             item.preferredForwardBufferDuration = 30
             player.insert(item, after: nil)
@@ -480,7 +485,7 @@ final class RecitationPlayer {
             lastMs = ms
             // Repeats replay this file: keep a copy from the first pass.
             if keepsCurrentFile, !repeatRangeCovered, !item.isLocalFile { AudioStreamCache.shared.request(reciter, files: [reciter.fileName(position.item)]) }
-            if ms > 0 {
+            if ms > 0, opening == nil {
                 // A new item can't seek until it is ready to play.
                 seeking = true
                 itemStatusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
@@ -501,13 +506,18 @@ final class RecitationPlayer {
         updateNowPlaying()
     }
 
-    /// Playback time of the current item in ms (0 without one).
+    /// Playback time in the current file in ms (0 without one).
     private var currentMs: Int {
         let seconds = player.currentTime().seconds
-        return seconds.isFinite ? Int(seconds * 1000) : 0
+        return itemStartMs + (seconds.isFinite ? Int(seconds * 1000) : 0)
     }
 
     private func seek(ms: Int) {
+        if let position, let reciter, timings?.opening(position.item.ayah.surah, ms: ms) != nil {
+            loadSurahFile(position, ms: ms, reciter: reciter)
+            if wantsToPlay { player.playImmediately(atRate: rate) }
+            return
+        }
         seeking = true
         player.seek(to: CMTime(value: CMTimeValue(ms), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             MainActor.assumeIsolated { self?.seeking = false }
@@ -516,9 +526,14 @@ final class RecitationPlayer {
 
     private func timeTick(_ time: CMTime) {
         guard timings != nil, position != nil, !seeking, time.isNumeric else { return }
-        if player.timeControlStatus == .playing, time.seconds.isFinite { lastMs = Int(time.seconds * 1000) }
+        if player.timeControlStatus == .playing, time.seconds.isFinite { lastMs = currentMs }
         surahStep(fileEnded: false)
-        if let position, let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 {
+        guard let position else { return }
+        let surah = position.item.ayah.surah
+        // The player only guesses a VBR file's length: go by its last ayah.
+        if timings?.opening(surah, ms: 0) != nil, let end = timings?.segments(surah)?.last?[1] {
+            prefetchSurahFiles(position, fraction: Double(currentMs) / Double(end))
+        } else if let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 {
             prefetchSurahFiles(position, fraction: time.seconds / duration)
         }
     }

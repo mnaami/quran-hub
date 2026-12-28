@@ -54,7 +54,7 @@ object RecitationController {
             }
             if (com.quranhub.app.BuildConfig.DEBUG && value != null &&
                 (value.item.ayah != old?.item?.ayah || value.ayahPlay != old.ayahPlay)) {
-                android.util.Log.d("Recitation", "${value.item.ayah.surah}:${value.item.ayah.ayah} play ${value.ayahPlay} at ${player?.currentPosition} ms")
+                android.util.Log.d("Recitation", "${value.item.ayah.surah}:${value.item.ayah.ayah} play ${value.ayahPlay} at ${nowMs()} ms")
             }
         }
     var isPlaying by mutableStateOf(false); private set
@@ -88,6 +88,8 @@ object RecitationController {
     /** Surah-file reciters: their timings (Compose state, so highlighting re-reads it) and the loaded surah. */
     private var timings by mutableStateOf<SurahTimings?>(null)
     private var loadedSurah: Int? = null
+    /** Time in the surah's file where the loaded item begins: 0, or the point a VBR file was opened at. */
+    private var itemStartMs = 0L
     private var tickJob: Job? = null
     private var slowJob: Job? = null
     private var retryJob: Job? = null
@@ -109,6 +111,17 @@ object RecitationController {
             override fun seekToPrevious() = previous()
             override fun seekToPreviousMediaItem() = previous()
             override fun play() = resume()
+            // An item opened inside its file: show and seek in the whole file's time.
+            override fun getCurrentPosition() = itemStartMs + super.getCurrentPosition()
+            override fun getContentPosition() = itemStartMs + super.getContentPosition()
+            override fun getBufferedPosition() = itemStartMs + super.getBufferedPosition()
+            override fun getContentBufferedPosition() = itemStartMs + super.getContentBufferedPosition()
+            override fun getDuration() = fileDurationMs() ?: super.getDuration()
+            override fun getContentDuration() = fileDurationMs() ?: super.getContentDuration()
+            override fun seekTo(positionMs: Long) { if (!openAt(positionMs)) super.seekTo(positionMs) }
+            override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+                if (!openAt(positionMs)) super.seekTo(mediaItemIndex, positionMs)
+            }
             override fun pause() = this@RecitationController.pause()
         }
     }
@@ -128,7 +141,7 @@ object RecitationController {
         .setMediaSourceFactory(
             // Streams go through AudioCache, so a repeat never fetches a file twice.
             DefaultMediaSourceFactory(
-                AudioCache.dataSourceFactory(appContext),
+                OffsetDataSource.Factory(AudioCache.dataSourceFactory(appContext)),
                 DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
             )
         )
@@ -211,6 +224,8 @@ object RecitationController {
         if (position == null) return
         error = null
         wantsToPlay = true
+        // After an error, prepare() would seek inside the item, which a VBR file can't do: open it again.
+        if (exo().playbackState == Player.STATE_IDLE) position?.let { if (isOpenedAtPoints(it)) loadSurahFile(it, nowMs()) }
         exo().apply { setPlaybackSpeed(speed); prepare(); play() }
     }
 
@@ -281,8 +296,11 @@ object RecitationController {
         val current = position ?: return
         val exo = player ?: return
         val start = timings?.let { SurahFilePlayback.startMs(current, it) } ?: 0L
-        if (exo.currentPosition - start > 3000) return exo.seekTo(start)
-        val previous = plan.previous(current) ?: return exo.seekTo(start)
+        val previous = plan.previous(current)
+        if (nowMs() - start > 3000 || previous == null) {
+            if (isOpenedAtPoints(current)) loadSurahFile(current, start) else exo.seekTo(start)
+            return
+        }
         val wasPlaying = isPlaying
         load(previous)
         if (wasPlaying) resume()
@@ -337,6 +355,7 @@ object RecitationController {
         val exo = exo()
         queued.clear()
         position = start
+        itemStartMs = 0
         exo.setMediaItems(listOf(mediaItem(start)))
         queued += start
         refill()
@@ -382,8 +401,8 @@ object RecitationController {
         val reciter = reciter ?: return
         val surah = current.item.ayah.surah
         // A repeat range is already being fetched whole: don't replace that request.
-        if (prefetchedAfter == surah || exo.duration <= 0 || repeatRangeCovered(plan)) return
-        val next = Prefetch.nextSurah(plan, current, exo.currentPosition.toDouble() / exo.duration) ?: return
+        if (prefetchedAfter == surah || (fileDurationMs() ?: exo.duration) <= 0 || repeatRangeCovered(plan)) return
+        val next = Prefetch.nextSurah(plan, current, nowMs().toDouble() / (fileDurationMs() ?: exo.duration)) ?: return
         prefetchedAfter = surah
         val name = reciter.fileName(RecitationItem(com.quranhub.app.data.AyahRef(next, 1)))
         AudioCache.prefetch(appContext, listOf(AudioFiles.uri(appContext, reciter, name)), reciter)
@@ -417,12 +436,39 @@ object RecitationController {
 
     // Surah files
 
+    /** Playback time in the current file (0 without one). */
+    private fun nowMs() = itemStartMs + (player?.currentPosition ?: 0L)
+
+    /** The surah at [position] is a VBR file, opened at an ayah's byte instead of seeking. */
+    private fun isOpenedAtPoints(position: PlaybackPosition) = timings?.opening(position.item.ayah.surah, 0) != null
+
+    /** Length of a VBR surah file from its timings (the player only guesses it); null for other files. */
+    private fun fileDurationMs(): Long? {
+        val current = position?.takeIf { isOpenedAtPoints(it) } ?: return null
+        return timings?.segments(current.item.ayah.surah)?.lastOrNull()?.get(1)?.toLong()
+    }
+
+    /** Notification seek bar in a VBR file: go to the ayah heard at [ms]. False = seek normally. */
+    private fun openAt(ms: Long): Boolean {
+        val surah = position?.takeIf { isOpenedAtPoints(it) }?.item?.ayah?.surah ?: return false
+        val index = timings?.segments(surah)?.indexOfLast { it[0] <= ms } ?: return false
+        jump(AyahRef(surah, maxOf(index, 0) + 1))
+        return true
+    }
+
     /** Play [position] from [ms] in its surah's file, opening the file if another one is loaded. */
     private fun loadSurahFile(position: PlaybackPosition, ms: Long) {
         val exo = exo()
         this.position = position
         val surah = position.item.ayah.surah
-        if (loadedSurah != surah || exo.mediaItemCount == 0) {
+        val opening = timings?.opening(surah, ms)
+        itemStartMs = opening?.ms ?: 0L
+        if (opening != null) {
+            queued.clear()
+            exo.setMediaItem(mediaItem(position, opening.byte), 0L)
+            exo.prepare()
+            loadedSurah = surah
+        } else if (loadedSurah != surah || exo.mediaItemCount == 0) {
             queued.clear()
             exo.setMediaItem(mediaItem(position), ms)
             exo.prepare()
@@ -455,12 +501,15 @@ object RecitationController {
         var ended = fileEnded
         repeat(300) {
             val current = position ?: return
-            when (val step = SurahFilePlayback.step(current, exo.currentPosition, ended, plan, timings)) {
+            when (val step = SurahFilePlayback.step(current, nowMs(), ended, plan, timings)) {
                 SurahFilePlayback.Step.Keep -> return
                 is SurahFilePlayback.Step.Advance -> position = step.position
                 is SurahFilePlayback.Step.Seek -> {
-                    position = step.position
-                    exo.seekTo(step.ms)
+                    if (isOpenedAtPoints(step.position)) loadSurahFile(step.position, step.ms)
+                    else {
+                        position = step.position
+                        exo.seekTo(step.ms)
+                    }
                     return
                 }
                 is SurahFilePlayback.Step.Load -> {
@@ -478,14 +527,14 @@ object RecitationController {
         }
     }
 
-    private fun mediaItem(position: PlaybackPosition): MediaItem {
+    private fun mediaItem(position: PlaybackPosition, fromByte: Long = 0): MediaItem {
         val reciter = reciter!!
         val ayah = position.item.ayah
         // A surah file plays many ayat under one item: name the surah only.
         val title = if (reciter.surahFiles) surahName(ayah.surah).orEmpty()
         else "${surahName(ayah.surah).orEmpty()} · ${ayah.surah}:${ayah.ayah}"
         return MediaItem.Builder()
-            .setUri(AudioFiles.uri(appContext, reciter, position.item))
+            .setUri(AudioOffset.uri(AudioFiles.uri(appContext, reciter, position.item), fromByte))
             .setMediaId(
                 if (reciter.surahFiles) "${reciter.id}/${reciter.fileName(position.item)}"
                 else "${reciter.id}/${reciter.fileName(position.item)}/${position.ayahPlay}/${position.rangePass}"

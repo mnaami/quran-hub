@@ -19,7 +19,8 @@ struct Reciter: Identifiable, Hashable, Decodable {
     let bitrateKbps: Int?
     /// The surah's first ayah file has no basmala; it is played from `basmalaFile` first.
     let basmalaFile: String?
-    /// "SSSAAA" -> "SSSAAA" where our ayah is in another file (the reciter's files split some surahs differently).
+    /// "SSSAAA" -> "SSSAAA" where our ayah is in another file (the reciter's files split some surahs differently);
+    /// "SSS" -> name of a surah file that isn't called SSS.mp3.
     let fileMap: [String: String]?
     let mode: Mode
     /// Same files at a lower bitrate, used for streaming on a costly network (`low_bitrate_url`). None yet.
@@ -52,7 +53,10 @@ struct Reciter: Identifiable, Hashable, Decodable {
 
     /// File for an item: the ayah, or the basmala before it.
     func fileName(_ item: RecitationItem) -> String {
-        if mode == .surah { return String(format: "%03d.mp3", item.ayah.surah) }
+        if mode == .surah {
+            let name = String(format: "%03d", item.ayah.surah)
+            return "\(fileMap?[name] ?? name).mp3"
+        }
         if item.isBasmala { return basmalaFile ?? "001001.mp3" }
         let name = Self.fileName(item.ayah)
         return fileMap?[String(name.prefix(6))].map { "\($0).mp3" } ?? name

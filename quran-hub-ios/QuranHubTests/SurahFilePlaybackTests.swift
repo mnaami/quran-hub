@@ -81,4 +81,31 @@ final class SurahFilePlaybackTests: XCTestCase {
         XCTAssertEqual(timings.segments(67)?.count, 31)
         XCTAssertTrue(timings.untimed.isEmpty)
     }
+
+    // MARK: VBR files, opened at an ayah's byte
+
+    func testVBRFileOpensAtTheAyahsPoint() {
+        let vbr = SurahTimings(surahs: [1: [[5000, 8000], [8000, 12000]], 2: [[4000, 6000]]],
+                               points: [1: [[900, 4900], [2000, 7920]]])
+        XCTAssertEqual(vbr.opening(1, ms: 0), .init(byte: 0, ms: 0))
+        XCTAssertEqual(vbr.opening(1, ms: 5000), .init(byte: 900, ms: 4900))
+        XCTAssertEqual(vbr.opening(1, ms: 8000), .init(byte: 2000, ms: 7920))
+        XCTAssertEqual(vbr.opening(1, ms: 11000), .init(byte: 2000, ms: 7920), "inside an ayah: its start")
+        XCTAssertNil(vbr.opening(2, ms: 4000), "no points: seek as usual")
+    }
+
+    func testOddlyNamedSurahFile() throws {
+        let kaseb = try XCTUnwrap(Reciters.reciter(id: "kaseb"))
+        XCTAssertEqual(kaseb.fileName(.ayah(a(99, 1))), "99.mp3")
+        XCTAssertEqual(kaseb.fileName(.ayah(a(98, 1))), "098.mp3")
+    }
+
+    func testOffsetReadStartsAtTheByte() async throws {
+        let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try Data(0..<100).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let (data, total) = try await OffsetAudio.read(url, from: 90, count: 20)
+        XCTAssertEqual(Array(data), Array(90..<100))
+        XCTAssertEqual(total, 100)
+    }
 }

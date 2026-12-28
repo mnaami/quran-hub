@@ -12,6 +12,11 @@ __pycache__/
 quran-hub-data/out/
 # Line breaks of the printed Muhammadi mushaf: private until their use is cleared
 quran-hub-data/scripts/muhammadi_lines.json
+# Ayah timings from Quranic Universal Audio: the licence forbids publishing them, even converted.
+# Make them with quran-hub-data/scripts/fetch_qua_timings.py, then app_reciters.py.
+quran-hub-data/data/timings/kaseb.json
+quran-hub-ios/QuranHub/Resources/Timings/timing_kaseb.json
+quran-hub-android/app/src/main/assets/timings/kaseb.json
 # Full dev pack installed by quran-hub-data/scripts/install_devpack.sh (large, dev-only).
 # Only the samples (hafs_layout_sample.db, warsh_text_sample.db, small fonts) are committed.
 quran-hub-ios/QuranHub/Resources/DevPack/hafs_layout.db

@@ -96,7 +96,10 @@ def write(path, data):
     surahs = data["surahs"]
     lines = ['{"read": %d, "riwayah": "%s",' % (data["read"], data["riwayah"]),
              ' "untimed": ' + json.dumps(data["untimed"], ensure_ascii=False) + ",",
-             ' "intro": ' + json.dumps(data["intro"], separators=(",", ":")) + ",", ' "surahs": {']
+             ' "intro": ' + json.dumps(data["intro"], separators=(",", ":")) + ","]
+    if "points" in data:
+        lines.append(' "points": ' + json.dumps(data["points"], separators=(",", ":")) + ",")
+    lines.append(' "surahs": {')
     lines += [f'  "{s}": {json.dumps(t, separators=(",", ":"))}' + ("," if i < len(surahs) - 1 else "")
               for i, (s, t) in enumerate(surahs.items())]
     path.write_text("\n".join(lines) + "\n }}\n", encoding="utf-8")

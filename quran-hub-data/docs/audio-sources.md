@@ -292,6 +292,24 @@ every surah with our Hafs count, or mp3quran surah files whose ayat_timing has o
 Not added: Bandar Baleela, Faisal Ghazzawi, Badr Al-Turki (no everyayah folder, no mp3quran
 ayah timings); Ahmad Talib bin Humaid (mp3quran read 137 times only 107 surahs).
 
+### Ahmed Kaseb (2026-12-28)
+
+`kaseb`, Ahmed Kaseb / أحمد كاسب, Hafs murattal. Not on everyayah or mp3quran.
+
+- **Audio:** way2quran.com, `https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/SSS.mp3`, about 120 kbps VBR.
+  Surah 99 is named `99.mp3` (`file_map`). No reuse terms are published: dev only until cleared. Before a
+  release, also add way2quran.com to the audio hosts on the website's privacy page.
+- **Timings:** [Quranic Universal Audio](https://github.com/QUD-Technologies/quranic-universal-audio) v5.2.0,
+  QUA Dataset License 1.0, accepted by Mohammed on 2026-12-28. The app must be free, ads may not interrupt the
+  recitation, QUD Technologies is credited on the Sources screen, and **the timings may not be published, raw or
+  converted**. They are gitignored; make them with `scripts/fetch_qua_timings.py kaseb`, then
+  `scripts/app_reciters.py`. A build without them plays his surahs whole.
+- **VBR:** seeking by the Xing table is off by up to 36 s in al-Baqarah. The timing file has a `points` table
+  (byte and time of an MP3 frame just before each ayah) and the apps open the file there (Android
+  `OffsetDataSource`, iOS `OffsetAudio`). Sampled audio was within 34 ms of the stated time.
+- **Checks:** 114 surahs timed, median r=0.94, 0 flagged. 37:179 is missing from the dataset but recited: it
+  uses the 4 s gap between 37:178 and 37:180. Not ear-checked.
+
 ### Reciter picker
 
 The picker lists only the reciters of the current mushaf's riwayah (this was already the

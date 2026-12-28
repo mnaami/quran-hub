@@ -120,7 +120,7 @@ def main():
     reciters = json.loads((ROOT / "data/reciters.json").read_text(encoding="utf-8"))["reciters"]
     wanted = set(sys.argv[1:])
     for reciter in reciters:
-        if "timing" in reciter and (not wanted or reciter["id"] in wanted):
+        if "read" in reciter.get("timing", {}) and (not wanted or reciter["id"] in wanted):
             run(reciter)
 
 

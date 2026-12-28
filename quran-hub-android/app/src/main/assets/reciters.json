@@ -425,6 +425,19 @@
    "bitrate_kbps": 64,
    "mode": "ayah",
    "basmala_file": "001001.mp3"
+  },
+  {
+   "id": "kaseb",
+   "name_en": "Ahmed Kaseb",
+   "name_ar": "أحمد كاسب",
+   "riwayah": "hafs",
+   "base_url": "https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/",
+   "bitrate_kbps": 120,
+   "mode": "surah",
+   "basmala_file": null,
+   "file_map": {
+    "099": "99"
+   }
   }
  ]
 }

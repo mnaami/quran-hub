@@ -122,17 +122,34 @@ struct PlaybackPlan {
 /// Where each ayah is in a reciter's surah files: [start, end] in ms from the file start
 /// (from quran-hub-data/scripts/fetch_timings.py). Surahs in `untimed` (or missing) have no
 /// usable timings: they play whole, with no ayah highlighted.
+/// `points` (VBR files only, fetch_qua_timings.py): [byte, ms] of an MP3 frame just before each
+/// ayah, where the file is opened instead of seeking.
 struct SurahTimings: Decodable {
     private let surahs: [String: [[Int]]]
     let untimed: [Int]
+    private let points: [String: [[Int]]]?
 
-    init(surahs: [Int: [[Int]]], untimed: [Int] = []) {
+    init(surahs: [Int: [[Int]]], untimed: [Int] = [], points: [Int: [[Int]]] = [:]) {
+        self.points = Dictionary(uniqueKeysWithValues: points.map { (String($0.key), $0.value) })
         self.surahs = Dictionary(uniqueKeysWithValues: surahs.map { (String($0.key), $0.value) })
         self.untimed = untimed
     }
 
     /// [start, end] ms of each ayah of `surah` (index 0 = ayah 1), or nil if untimed.
     func segments(_ surah: Int) -> [[Int]]? { surahs[String(surah)] }
+
+    /// Where to open a file so that it plays from `ms` (its time at `byte`).
+    struct Opening: Equatable {
+        let byte: Int64
+        let ms: Int
+    }
+
+    /// The point of the ayah heard at `ms`; nil when the file can be seeked.
+    func opening(_ surah: Int, ms: Int) -> Opening? {
+        guard let list = points?[String(surah)], let segments = segments(surah) else { return nil }
+        guard ms > 0, let index = segments.lastIndex(where: { $0[0] <= ms }) else { return Opening(byte: 0, ms: 0) }
+        return Opening(byte: Int64(list[index][0]), ms: list[index][1])
+    }
 
     func isTimed(_ surah: Int) -> Bool { segments(surah) != nil }
 

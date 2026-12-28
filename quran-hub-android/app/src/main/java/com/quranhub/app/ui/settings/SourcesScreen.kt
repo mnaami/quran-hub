@@ -60,6 +60,8 @@ fun SourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
             CreditLine("التلاوات من موقع mp3quran.net وموقع everyayah.com، ولكل قارئ حقوق تلاوته.", LayoutDirection.Rtl)
             CreditLine("Recitations from mp3quran.net and everyayah.com; each recitation belongs to its reciter.", LayoutDirection.Ltr, Modifier.padding(top = 4.dp))
+            CreditLine("توقيت الآيات للقارئ أحمد كاسب من QUD Technologies - Qur'anic Universal Audio (https://qud.dev)، وتلاوته من موقع way2quran.com. الرخصة: https://github.com/QUD-Technologies/quranic-universal-audio/blob/main/LICENSE", LayoutDirection.Rtl, Modifier.padding(top = 8.dp))
+            CreditLine("Ayah timings for Ahmed Kaseb: QUD Technologies - Qur'anic Universal Audio (https://qud.dev). His recitation is from way2quran.com. Licence: https://github.com/QUD-Technologies/quranic-universal-audio/blob/main/LICENSE", LayoutDirection.Ltr, Modifier.padding(top = 4.dp))
             Text(stringResource(R.string.recite_check), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
             Text(stringResource(R.string.recite_credit), style = MaterialTheme.typography.bodySmall,
