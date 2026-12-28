@@ -204,7 +204,8 @@ def main() -> int:
             "size": target.stat().st_size,
             "installedSize": sum(f.stat().st_size for f in spec["files"]),
             "files": [f.name for f in spec["files"]],
-            "minAppVersion": args.min_app_version,
+            # The iPhone app (0.1.0) would list these among its shared packs.
+            "minAppVersion": "1.0.0" if spec["id"].startswith("muhammadi-") else args.min_app_version,
         })
         changed = "" if old and old["version"] == version else "  (new version)"
         print(f"{name}: {entries[-1]['size'] / 1e6:.1f} MB{changed}", file=sys.stderr)
