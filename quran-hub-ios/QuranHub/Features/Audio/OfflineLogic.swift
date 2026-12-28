@@ -110,6 +110,10 @@ enum KeepPlayed {
         return StorageCheck.hasRoom(needed: length, free: free)
     }
 
+    /// Whether a file fetched ahead is saved as soon as it is fetched. Ayah files: yes, they are
+    /// small and about to play. Surah files: no, only once listened through to the end.
+    static func keepsFetchedAhead(surahFiles: Bool) -> Bool { !surahFiles }
+
     /// The copy is whole: exactly `length` bytes.
     static func isWhole(size: Int64, length: Int64?) -> Bool {
         guard let length, length > 0 else { return false }

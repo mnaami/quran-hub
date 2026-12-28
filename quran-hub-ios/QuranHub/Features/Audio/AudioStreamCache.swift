@@ -72,7 +72,8 @@ final class AudioStreamCache {
                 self?.active[path] = nil
                 // Fetched for the plan being played: keep it with the downloads.
                 // (Full quality only, as a download would be: not a lower-bitrate stream.)
-                if next.url == next.reciter.baseURL.appending(path: next.file) {
+                if next.url == next.reciter.baseURL.appending(path: next.file),
+                   KeepPlayed.keepsFetchedAhead(surahFiles: next.reciter.mode == .surah) {
                     Self.keepAndNotify(next.reciter, file: next.file)
                 }
                 self?.pump()
