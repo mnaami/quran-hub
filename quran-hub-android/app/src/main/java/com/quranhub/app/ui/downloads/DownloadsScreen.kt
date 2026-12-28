@@ -502,7 +502,11 @@ private fun GroupScope.PackItem(pack: PackInfo, packs: PackManager, title: Strin
     val size = bytes(pack.size)
     val sub = when (state) {
         PackManager.State.NotInstalled -> size
-        PackManager.State.Queued -> stringResource(if (NetworkMonitor.isOnline) R.string.waiting else R.string.waiting_for_internet)
+        PackManager.State.Queued -> stringResource(when {
+            !NetworkMonitor.isOnline -> R.string.waiting_for_internet
+            pack.kind != "tafsir" && DownloadSettings.wifiOnly && NetworkMonitor.isExpensive -> R.string.waiting_for_wifi
+            else -> R.string.waiting
+        })
         PackManager.State.Retrying -> stringResource(R.string.retrying)
         is PackManager.State.Downloading -> stringResource(R.string.percent_of, (state.fraction * 100).toInt().localized(), size)
         is PackManager.State.Installed -> stringResource(R.string.downloaded)

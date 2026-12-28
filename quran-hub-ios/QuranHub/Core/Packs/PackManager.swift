@@ -238,7 +238,7 @@ final class PackManager {
     /// The Wi-Fi setting changed: running bulk downloads restart under the new rule
     /// (a task's rule can't change, and resume data would bring the old one back).
     func applyNetworkSetting() {
-        for (id, task) in active where !urgent.contains(id) {
+        for (id, task) in active where !urgent.contains(id) && packs.first(where: { $0.id == id })?.kind != "tafsir" {
             task.cancel()
             active[id] = nil
             try? FileManager.default.removeItem(at: resumeURL(id))
@@ -257,7 +257,8 @@ final class PackManager {
                 continue
             }
             let task: URLSessionDownloadTask
-            let wifiOnly = DownloadSettings.wifiOnly && !urgent.contains(id)
+            // "Wi-Fi only" covers reciters and mushaf packs (as its footer says); tafsir books are small and load anywhere.
+            let wifiOnly = DownloadSettings.wifiOnly && !urgent.contains(id) && pack.kind != "tafsir"
             // Resume data carries its original network rule: only reuse it when that can't block the reader.
             if !urgent.contains(id) || !NetworkMonitor.shared.isExpensive, let resume = try? Data(contentsOf: resumeURL(id)) {
                 task = session.downloadTask(withResumeData: resume)

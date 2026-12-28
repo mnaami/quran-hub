@@ -174,9 +174,9 @@ class PackManager private constructor(private val context: Context) {
             .setInputData(workDataOf(PackDownloadWorker.KEY_ID to id))
             .addTag(PackDownloadWorker.TAG)
             .addTag("pack:$id")
-            // Wi-Fi only applies to bulk downloads: a page or tafsir the reader has open still loads on mobile data.
+            // Wi-Fi only applies to bulk downloads: a page the reader has open, and tafsir books, still load on mobile data.
             .setConstraints(Constraints.Builder().setRequiredNetworkType(
-                if (priority) NetworkType.CONNECTED else DownloadSettings.networkType(context)).build())
+                if (priority || !followsWifiOnly(info)) NetworkType.CONNECTED else DownloadSettings.networkType(context)).build())
             .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
             .apply { if (priority) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
             .build()
@@ -193,7 +193,7 @@ class PackManager private constructor(private val context: Context) {
 
     /** The Wi-Fi setting changed: downloads waiting or running continue under the new rule. */
     fun applyNetworkSetting() {
-        packs.filter { isBusy(it.id) }.forEach { pack ->
+        packs.filter { isBusy(it.id) && followsWifiOnly(it) }.forEach { pack ->
             val request = OneTimeWorkRequestBuilder<PackDownloadWorker>()
                 .setInputData(workDataOf(PackDownloadWorker.KEY_ID to pack.id))
                 .addTag(PackDownloadWorker.TAG)
@@ -204,6 +204,9 @@ class PackManager private constructor(private val context: Context) {
             work.enqueueUniqueWork("pack-${pack.id}", ExistingWorkPolicy.REPLACE, request)
         }
     }
+
+    /** "Wi-Fi only" covers reciters and mushaf packs (as its footer says); tafsir books are small and load anywhere. */
+    private fun followsWifiOnly(pack: PackInfo) = pack.kind != "tafsir"
 
     fun downloadAll(packs: List<PackInfo>) = packs.filter { needsDownload(it.id) }.forEach { download(it.id) }
 
