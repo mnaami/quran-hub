@@ -11,8 +11,8 @@
 # Only packs cleared for release go out: the Hafs and Warsh mushaf packs (KFGQPC, used with
 # permission) and the tafsir books (published 2026-12-17 at Mohammed's request). The core pack
 # (Quran.com surah-name font; the apps bundle it) stays local until its licence is confirmed.
-# The Muhammadi page images went out on 2026-12-28 (Mohammed: "I have the permission"); its text pack stays
-# local, because it holds a font whose permission isn't confirmed.
+# The Muhammadi page images and the text version with its font went out on 2026-12-28; Mohammed
+# confirmed the permission covers them.
 # Packs go first and the manifest last, so a phone never sees a manifest that points at a
 # missing pack. Pack files are immutable (a new version gets a new name); old ones stay for
 # phones on an older manifest.
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 readonly TARGET="deploy@169.58.74.238:/opt/flowise/sites/quranhub"
-readonly RELEASED='^((hafs|warsh)-(layout|fonts-[0-9]+)|tafsir-[a-z]+|muhammadi-(layout|pages-[0-9]+))$'
+readonly RELEASED='^((hafs|warsh)-(layout|fonts-[0-9]+)|tafsir-[a-z]+|muhammadi-(text|layout|pages-[0-9]+))$'
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 test -f public/manifest.json || { echo "No public/manifest.json: run quran-hub-data/scripts/build_packs.py first" >&2; exit 1; }
